@@ -2,12 +2,11 @@
 
 // TOOLS > NETPLAY (guest links, design-notes "Guest links", Andrés
 // 2026-11-22; NETPLAY, the mockup docs/mockups/netplay, Andrés 2026-12-28):
-// one window with two sections that fold, HOST THIS GAME and JOIN A ROOM, one
-// open at a time and no tabs (Andrés, 2026-12-29). It opens on HOST THIS GAME
-// while a game runs, else on JOIN A ROOM.
+// one window with two tabs, HOST THIS GAME and JOIN A ROOM, like PAIR's two
+// modes. It opens on HOST THIS GAME while a game runs, else on JOIN A ROOM.
 //
 //   +- NETPLAY ----------------------------------------------+
-//   |  v HOST THIS GAME                                         |
+//   |  [ HOST THIS GAME          ][ JOIN A ROOM              ] |
 //   |  [ preview  ]  GAME                                       |
 //   |  [   16:9   ]  TEENAGE MUTANT NINJA TURTLES IV            |
 //   |  MODE   [ STREAM ]     (NETPLAY on, a netpacket core)     |
@@ -19,15 +18,14 @@
 //   |  | IN NOW        PLAYERS 1 OF 2   SPECTATORS 0 OF 2     | |
 //   |  | KITCHEN PC    PLAYER, PORT 2     ping  [KICK] [BAN]  | |
 //   |  [ STOP NETPLAY              ][ CLOSE                   ] |
-//   |  > JOIN A ROOM                                            |
 //   |  (the focused item's help, with keys or a gamepad)        |
 //   +-----------------------------------------------------------+
 //
 //   +- NETPLAY ----------------------------------------------+
-//   |  > HOST THIS GAME                                         |
-//   |  v JOIN A ROOM                                            |
+//   |  [ HOST THIS GAME          ][ JOIN A ROOM              ] |
 //   |  LINK  [ PICCOLO://JOIN/...                ] [ PASTE ]   |
-//   |  [ JOIN                      ][ CLOSE                   ] |
+//   |  [ JOIN                                                 ] |
+//   |  [ CLOSE                                                ] |
 //   +-----------------------------------------------------------+
 //
 // HOST THIS GAME: before the link the QR's square says NO LINK YET and the
@@ -60,16 +58,21 @@
 //   |  ASKING TO JOIN                                         |
 //   |  BRAVE OTTER    LOCAL NETWORK       [ACCEPT] [REFUSE]   |
 //
-// JOIN A ROOM has two parts, each under its heading, while EXPERIMENTAL
-// FEATURES > NETPLAY is on (the mockup's 3A and 3C; PUBLIC ROOMS, 3B, isn't
-// built yet, so it isn't shown): LOCAL NETWORK, then PASTE LINK. Without
-// NETPLAY, and in the browser (no LAN there), it's the link alone.
+// JOIN A ROOM has two sections that fold while EXPERIMENTAL FEATURES >
+// NETPLAY is on (the mockup's 3A and 3C; PUBLIC ROOMS, 3B, isn't built yet,
+// so it isn't shown): LOCAL NETWORK and PASTE LINK, both open at first. Not
+// tabs: a tab has none inside, L / R switch the window's (Andrés,
+// 2026-12-29). Without NETPLAY, and in the browser (no LAN there), it's the
+// link alone, with no header.
 //
-//   |  LOCAL NETWORK ------------------------------------------ |
+//   |  v LOCAL NETWORK                                         |
 //   |  HOST        GAME          CORE    MODE  SEATS    PING   |
 //   |  LIVING ROOM POKEMON EMER. mGBA    LINK  2 FREE   3 MS   |
-//   |  [ ASK TO JOIN               ][ REFRESH                 ] |
-//   |  PASTE LINK --------------------------------------------- |
+//   |  [ ASK TO JOIN              ][ REFRESH                 ] |
+//   |  v PASTE LINK                                            |
+//   |  LINK  [ PICCOLO://JOIN/...                ] [ PASTE ]   |
+//   |  [ JOIN                                                ] |
+//   |  [ CLOSE                                               ] |
 //
 // LOCAL NETWORK lists the LINK rooms with a core installed here (the app
 // scans while the section is open, app_join.cpp); ASK TO JOIN asks the picked
@@ -91,7 +94,7 @@
 // them back to app_guest.cpp. PASTE and JOIN are the app's alone:
 // guest_apply takes them before apply is called.
 //
-// The window keeps only what it shows: whether it is open, its section, the
+// The window keeps only what it shows: whether it is open, its tab, the
 // preview, the link's QR and the link being typed.
 
 #include <cstdint>
@@ -126,13 +129,10 @@ enum class GuestWindowPress
     refresh_rooms,     // LOCAL NETWORK's REFRESH: the LAN is asked again
 };
 
-// The window's sections, one open at a time (Andrés, 2026-12-29: a window has
-// no tabs inside, its parts fold).
-enum class GuestWindowSection
+enum class GuestWindowTab
 {
-    none,   // both folded
     host,   // HOST THIS GAME
-    join,   // JOIN A ROOM: LOCAL NETWORK, then PASTE LINK
+    join,   // JOIN A ROOM
 };
 
 struct GuestWindow
@@ -147,8 +147,10 @@ struct GuestWindow
     bool                  preview_pending = false;
     bool                  has_preview = false;
     QrView                qr;                    // INVITE's link
-    GuestWindowSection    section = GuestWindowSection::host;
+    GuestWindowTab        tab = GuestWindowTab::host;
+    bool                  select_tab = false;    // the tab bar takes `tab` on the next frame
     char                  join_link[NET_GUEST_MAX_LINK + 1] = {};   // JOIN A ROOM's field
+    bool                  rooms_open = true;     // LOCAL NETWORK's section isn't folded
     NetAddress            room_pick;             // LOCAL NETWORK's picked room, by its host's address
     bool                  room_picked = false;
 };

@@ -5892,11 +5892,11 @@ msgctxt "status_guests_ended"
 msgid "NETPLAY ENDED"
 msgstr "TERMINÓ NETPLAY"
 
-msgctxt "guests_host_section"
+msgctxt "guests_tab_host"
 msgid "HOST THIS GAME"
 msgstr "SER ANFITRIÓN"
 
-msgctxt "guests_join_section"
+msgctxt "guests_tab_join"
 msgid "JOIN A ROOM"
 msgstr "ENTRAR A UNA SALA"
 

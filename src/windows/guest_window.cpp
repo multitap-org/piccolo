@@ -146,7 +146,10 @@ static float content_width(const Localization* strings)
                   retro_ui_text_width(piccolo_text(strings, Str::guests_spectators)) + 2.0f * (number_width() + gap) + 2.0f * font;
     float invite = qr_side() + gap + wider(retro_ui_button_width(piccolo_text(strings, Str::guests_make)),
                                            retro_ui_button_width(piccolo_text(strings, Str::guests_new)));
-    return wider(wider(seats, invite), font * 43.0f);
+    float host_tab = retro_ui_text_width(piccolo_text(strings, Str::guests_tab_host));
+    float join_tab = retro_ui_text_width(piccolo_text(strings, Str::guests_tab_join));
+    float tabs = (wider(host_tab, join_tab) + font * 2.0f) * 2.0f;
+    return wider(wider(wider(seats, invite), tabs), font * 43.0f);
 }
 
 const char* guest_window_create_blocked(const GuestSession* session, const GuestWindowState* state)
@@ -527,6 +530,42 @@ static void draw_guest_section(const GuestSession* session, const GuestWindowSta
     draw_guests(players, spectators, state, action);
 }
 
+// The two tabs, splitting the full width (as PAIR's modes). PAGE LEFT /
+// RIGHT switch them as every window's tabs (retro_ui_tab_switch).
+static void draw_tabs(GuestWindow* window, const Localization* strings)
+{
+    if (!retro_ui_begin_tabs("netplay_tabs"))
+    {
+        return;
+    }
+    int current = window->tab == GuestWindowTab::join ? 1 : 0;
+    int asked = retro_ui_tab_switch(current, 2);
+    if (asked >= 0 && asked != current && !window->select_tab)
+    {
+        window->tab = asked == 1 ? GuestWindowTab::join : GuestWindowTab::host;
+        window->select_tab = true;
+    }
+    bool select = window->select_tab;
+    window->select_tab = false;
+    GuestWindowTab shown = window->tab;
+    if (retro_ui_begin_tab("host", piccolo_text(strings, Str::guests_tab_host), select && window->tab == GuestWindowTab::host))
+    {
+        shown = GuestWindowTab::host;
+        retro_ui_end_tab();
+    }
+    if (retro_ui_begin_tab("join", piccolo_text(strings, Str::guests_tab_join), select && window->tab == GuestWindowTab::join))
+    {
+        shown = GuestWindowTab::join;
+        retro_ui_end_tab();
+    }
+    retro_ui_end_tabs();
+    if (select)
+    {
+        return;   // the bar takes the new tab on the next frame and reports the old one on this one
+    }
+    window->tab = shown;
+}
+
 // HOST THIS GAME: the game, MODE, INVITE, GUESTS, then STOP NETPLAY (or
 // ENABLE NETWORK...) and CLOSE, splitting the full width.
 static void draw_host(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
@@ -568,9 +607,9 @@ static void draw_host(GuestWindow* window, const GuestSession* session, const Gu
     }
 }
 
-// PASTE LINK (the mockup's 3C): LINK's field and PASTE, then JOIN and
-// CLOSE. Enter in the field is JOIN too. JOIN is greyed until the text
-// looks like an invite link; app_guest.cpp checks the rest.
+// PASTE LINK (the mockup's 3C): LINK's field and PASTE, then JOIN. Enter in
+// the field is JOIN too. JOIN is greyed until the text looks like an invite
+// link; app_guest.cpp checks the rest.
 static void draw_paste(GuestWindow* window, const GuestWindowState* state, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
@@ -604,21 +643,15 @@ static void draw_paste(GuestWindow* window, const GuestWindowState* state, Guest
     retro_ui_disabled_item_tooltip(piccolo_text(strings, paste_help));
     retro_ui_end_disabled();
     retro_ui_spacing();
-    RetroUiRowButton buttons[2];
-    buttons[0].id = "guest_join";
-    buttons[0].label = piccolo_text(strings, Str::join_join);
-    buttons[0].enabled = looks_like;
-    buttons[0].help = piccolo_text(strings, looks_like ? Str::guests_join_help : Str::guests_join_blocked);
-    buttons[1].id = "guest_join_close";
-    buttons[1].label = piccolo_text(strings, Str::guests_close);
-    int32_t pressed = retro_ui_equal_buttons(buttons, 2, 0.0f);
-    if ((pressed == 0 || enter) && looks_like)
+    RetroUiRowButton join;
+    join.id = "guest_join";
+    join.label = piccolo_text(strings, Str::join_join);
+    join.enabled = looks_like;
+    join.help = piccolo_text(strings, looks_like ? Str::guests_join_help : Str::guests_join_blocked);
+    bool pressed = retro_ui_equal_buttons(&join, 1, 0.0f) == 0;
+    if ((pressed || enter) && looks_like)
     {
         action->press = GuestWindowPress::join;
-    }
-    else if (pressed == 1)
-    {
-        window->open = false;
     }
 }
 
@@ -724,30 +757,33 @@ static void draw_rooms(GuestWindow* window, const GuestWindowState* state, Guest
     }
 }
 
-// JOIN A ROOM: LOCAL NETWORK, then PASTE LINK, under headings as HOST THIS
-// GAME's parts; the link alone when there's no LAN list (NETPLAY off, or the
-// browser).
+// JOIN A ROOM: LOCAL NETWORK and PASTE LINK as sections that fold, or the
+// link alone when there's no LAN list (NETPLAY off, or the browser), then
+// CLOSE.
 static void draw_join(GuestWindow* window, const GuestWindowState* state, GuestWindowAction* action)
 {
+    const Localization* strings = state->strings;
+    bool paste_open = true;
     if (state->lan)
     {
-        retro_ui_separator_text(piccolo_text(state->strings, Str::guests_local_network));
-        draw_rooms(window, state, action);
-        retro_ui_separator_text(piccolo_text(state->strings, Str::guests_join_paste_link));
+        window->rooms_open = retro_ui_section_header("join_lan", piccolo_text(strings, Str::guests_local_network), true);
+        if (window->rooms_open)
+        {
+            draw_rooms(window, state, action);
+        }
+        paste_open = retro_ui_section_header("join_paste", piccolo_text(strings, Str::guests_join_paste_link), true);
     }
-    draw_paste(window, state, action);
-}
-
-// A section's header, folding the other one when it opens. True while it's open.
-static bool section_open(GuestWindow* window, GuestWindowSection section, const char* id, const char* label)
-{
-    bool was_open = window->section == section;
-    bool open = retro_ui_section_header_open(id, label, was_open);
-    if (open != was_open)
+    if (paste_open)
     {
-        window->section = open ? section : GuestWindowSection::none;
+        draw_paste(window, state, action);
     }
-    return open;
+    RetroUiRowButton close;
+    close.id = "guest_join_close";
+    close.label = piccolo_text(strings, Str::guests_close);
+    if (retro_ui_equal_buttons(&close, 1, 0.0f) == 0)
+    {
+        window->open = false;
+    }
 }
 
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
@@ -772,13 +808,14 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
-        if (section_open(window, GuestWindowSection::host, "host", piccolo_text(strings, Str::guests_host_section)))
-        {
-            draw_host(window, session, state, action);
-        }
-        if (section_open(window, GuestWindowSection::join, "join", piccolo_text(strings, Str::guests_join_section)))
+        draw_tabs(window, strings);
+        if (window->tab == GuestWindowTab::join)
         {
             draw_join(window, state, action);
+        }
+        else
+        {
+            draw_host(window, session, state, action);
         }
     }
     retro_ui_window_end();
@@ -796,14 +833,15 @@ void guest_window_open(GuestWindow* window, bool game)
 {
     if (!window->open)
     {
-        window->section = game ? GuestWindowSection::host : GuestWindowSection::join;
+        window->tab = game ? GuestWindowTab::host : GuestWindowTab::join;
+        window->select_tab = true;
     }
     window->open = true;
 }
 
 bool guest_window_shows_rooms(const GuestWindow* window, bool lan)
 {
-    return lan && window->open && window->section == GuestWindowSection::join;
+    return lan && window->open && window->tab == GuestWindowTab::join && window->rooms_open;
 }
 
 const LanRoomRow* guest_window_picked_room(const GuestWindow* window, const GuestWindowState* state)
