@@ -628,6 +628,7 @@ void hud_fill(App* app, UiView* view)
     facts.slow_motion = game_running(app) && core_session_slow_motion(&app->session) && !words;
     facts.played_from_ms = app->game.played_from_ms;
     facts.resumed_ms = app->game.resumed_ms;
+    facts.refused_ms = app->game.refused_ms;
     // TEST: trying a remap; its key held (the ring) goes back (Andrés, 2026-12-17).
     char test_key[12] = {};
     if (app->input_state.remap_trip && game_running(app) && ui_top(&app->ui) == UiLayer::none)

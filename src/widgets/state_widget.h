@@ -7,7 +7,9 @@
 //
 //   [||]   PAUSED (any cause)
 //   [<<]   REWINDING (the REWIND hotkey held; in the DVR its strip says it)
-//   [(/)]  the NO sign and the seconds left: no input is taken (MEASURE AGAIN)
+//   [(/)]  the NO sign and the seconds left: no input is taken (MEASURE AGAIN);
+//          alone, for a moment: what was asked for is off while consoles are
+//          linked (REWIND, FAST FORWARD, a state...; Andrés, 2026-12-29)
 //   [ >]   PLAY: the game plays on after the DVR's FORK FROM HERE (2.5 s),
 //          or after the player's pause is lifted (1 s; testing round 3)
 //   [>>]   FAST FORWARD
@@ -23,6 +25,7 @@ struct Localization;
 
 constexpr uint64_t STATE_WIDGET_PLAY_MS = 2500;     // PLAY shows this long after FORK FROM HERE...
 constexpr uint64_t STATE_WIDGET_RESUMED_MS = 1000;  // ...and this long after the player lifts a pause
+constexpr uint64_t STATE_WIDGET_REFUSED_MS = 1500;  // the NO sign, after the last refusal (a held key keeps it up)
 
 enum class StateIcon
 {
@@ -47,6 +50,7 @@ struct StateFacts
     bool     slow_motion = false;
     uint64_t played_from_ms = 0;       // the DVR's last FORK FROM HERE (0 = none)
     uint64_t resumed_ms = 0;           // the player's pause last lifted (0 = never)
+    uint64_t refused_ms = 0;           // the link last refused something (0 = never)
     const char* test_key = nullptr;    // the remapper's TEST: the key held to go back (nullptr = not testing)
 };
 

@@ -37,6 +37,7 @@ struct AppGame
     bool      pending_close_game = false;   // CLOSE GAME: done at the top of the next loop (like starts)
     // PAUSE WHEN CONTROLLERS DISCONNECT: what played last, and the pause it set.
     uint64_t   resumed_ms = 0;   // the player's pause last lifted: PLAY shows a moment (state_widget.h)
+    uint64_t   refused_ms = 0;   // the link last refused something: the NO sign shows a moment
     bool       played_with_gamepad = false;   // the last game input came from a local gamepad (CONTROLLERS cause)
     bool       android_background = false;    // the app is in the background (BACKGROUND cause)
     MessageWidget messages = {};   // what piccolo reports, as HUD cards (set_status)

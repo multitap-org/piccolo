@@ -166,9 +166,12 @@ bool app_second_linked(const App* app);
 // more (no card of its own).
 bool app_second_rewind_off(const App* app);
 bool app_second_refuse_rewind(App* app);
-// Fast forward while linked, when the core asked the frontend not to
-// (SET_FASTFORWARDING_OVERRIDE): refused with rewind's notice, true.
-bool app_second_refuse_fast_forward(App* app);
+// Fast forward and slow motion while linked, refused with rewind's notice,
+// true. Over the network, always: the other device's game runs in real time,
+// so a core either holds itself back (LotusGBA: the effect showed and nothing
+// went faster) or makes the other one wait. Between consoles here, only fast
+// forward, and only when the core asked (SET_FASTFORWARDING_OVERRIDE).
+bool app_second_refuse_speed(App* app, bool fast_forward);
 
 // Console `console`'s picture and sound for remote play (a piccoletto guest
 // plays the console of its port, Andrés 2026-12-16): copied out under its

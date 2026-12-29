@@ -44,6 +44,10 @@ void state_widget_add_hud(const StateFacts* facts, HudStack* stack, uint64_t now
         std::snprintf(seconds, sizeof(seconds), "%u", static_cast<unsigned>((facts->no_input_ms + 999) / 1000));
         hud_view_add_icon(stack, HudIcon::no_input, seconds);
     }
+    else if (facts->refused_ms != 0 && now_ms >= facts->refused_ms && now_ms - facts->refused_ms < STATE_WIDGET_REFUSED_MS)
+    {
+        hud_view_add_icon(stack, HudIcon::no_input, "");
+    }
 }
 
 void state_widget_add_measure_card(const Localization* strings, uint64_t left_ms, uint64_t all_ms, HudStack* stack)

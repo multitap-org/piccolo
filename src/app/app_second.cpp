@@ -489,25 +489,31 @@ bool app_second_rewind_off(const App* app)
            (app_second_linked(app) || (app->session.host != nullptr && libretro_host_linked(app->session.host)));
 }
 
+// Why, on a card, and the NO sign among the state icons.
+static void say_refused(App* app)
+{
+    app->game.refused_ms = SDL_GetTicks();
+    set_status(app, piccolo_text(&app->strings, Str::second_no_rewind));
+}
+
 bool app_second_refuse_rewind(App* app)
 {
     if (!app_second_rewind_off(app))
     {
         return false;
     }
-    set_status(app, piccolo_text(&app->strings, Str::second_no_rewind));
+    say_refused(app);
     return true;
 }
 
-bool app_second_refuse_fast_forward(App* app)
+bool app_second_refuse_speed(App* app, bool fast_forward)
 {
-    // Linked here or over the network (a netplay LINK room), as REWIND.
-    if (!app_second_rewind_off(app) || app->session.host == nullptr ||
-        !libretro_host_fast_forward_inhibited(app->session.host))
+    bool asked = fast_forward && app->session.host != nullptr && libretro_host_fast_forward_inhibited(app->session.host);
+    if (!app_second_rewind_off(app) || (!asked && !libretro_netpacket_net_linked(&app->second.session)))
     {
         return false;
     }
-    set_status(app, piccolo_text(&app->strings, Str::second_no_rewind));
+    say_refused(app);
     return true;
 }
 
