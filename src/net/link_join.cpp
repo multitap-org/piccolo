@@ -177,7 +177,7 @@ LinkJoinGameAction link_join_game(LinkJoin* join, bool ours_running, bool netpac
     if (link_join_in_game(join) && !ours)
     {
         bool connected = join->step != LinkJoinStep::host_left;
-        finish(join, LinkJoinEnd::game_stopped, NetClientRefusal::none, now_ms);
+        finish(join, connected ? LinkJoinEnd::game_stopped : LinkJoinEnd::after_host, NetClientRefusal::none, now_ms);
         return connected ? LinkJoinGameAction::stopped : LinkJoinGameAction::none;
     }
     return LinkJoinGameAction::none;

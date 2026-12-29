@@ -103,6 +103,7 @@ static const char* end_text(App* app, const LinkJoin* join)
         return piccolo_text(&app->strings, Str::status_join_left);
     case LinkJoinEnd::start_failed:
         return piccolo_text(&app->strings, Str::status_join_start_failed);
+    case LinkJoinEnd::after_host:   // THE HOST LEFT was said when it did
     case LinkJoinEnd::none:
         break;
     }
@@ -269,12 +270,14 @@ static void follow_game(App* app, uint64_t now_ms)
     bool ours = false;
     if (join->join.step == LinkJoinStep::starting)
     {
-        // Still on its way: the pending start, or SAFE START asking.
-        if (app->game.has_pending_start || app->files.safe_start_open || app->files.game_starts == join->pressed_starts)
+        // Still on its way: the pending start, or SAFE START asking. With
+        // neither, the start went through or never happened (SAFE START
+        // closed without starting returns before it counts).
+        if (app->game.has_pending_start || app->files.safe_start_open)
         {
             return;
         }
-        if (!room_game_runs(app))
+        if (app->files.game_starts == join->pressed_starts || !room_game_runs(app))
         {
             SDL_Log("Join: the game didn't start, leaving the room");
             link_join_start_failed(&join->join, now_ms);

@@ -271,6 +271,7 @@ static void guest_netplay_off(App* app)
 // net_update: another game, or none).
 void guest_netplay_game_ending(App* app)
 {
+    app->guest.netpacket_failed = false;   // the next game (a RELOAD too) tries again
     if (app->guest.netpacket_net)
     {
         guest_netplay_off(app);

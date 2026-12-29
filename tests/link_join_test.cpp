@@ -246,8 +246,8 @@ static void test_host_left()
     link_join_closed(&join, false, NetClientRefusal::none, NetGuestBye::none, NOW + 70);
     check(join.step == LinkJoinStep::host_left, "host left: a second close changes nothing");
     check(link_join_game(&join, false, false, NOW + 80) == LinkJoinGameAction::none &&
-              join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::game_stopped,
-          "host left, then the game stopped: nobody to tell, ended");
+              join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::after_host,
+          "host left, then the game stopped: nobody to tell, ended without a second word");
     // Silent before the OK, our game running: the same.
     LinkJoin silent = choosing(&room, &cores);
     link_join_pick_game(&silent, "/games/a.nds");

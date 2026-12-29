@@ -72,6 +72,7 @@ enum class LinkJoinEnd
     no_netpacket,   // the game's core gave no netpacket interface: it can't link
     game_stopped,   // our game stopped
     start_failed,   // JOIN's start didn't go through (it failed, or SAFE START was closed)
+    after_host,     // our game stopped after the host had left (that was said already)
 };
 
 // One installed core, as the app finds it (the core catalog and the
