@@ -157,6 +157,7 @@ void app_overlay_update(App* app)
             break;
         }
     }
+    pad->run.forward_on = app->input_state.forward_latch.on;
     pad->extras_editable = !overlay->scopes.core.empty();
     bool playing = app->ui_derived.overlay_active;
     bool started = playing && !overlay->playing;

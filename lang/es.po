@@ -7509,6 +7509,10 @@ msgctxt "help_hotkeys"
 msgid "These work during a game."
 msgstr "Funcionan durante un juego."
 
+msgctxt "help_fast_forward"
+msgid "Pressing FAST FORWARD twice quickly leaves it on. Pressing it once more turns it off."
+msgstr "Si pulsas AVANCE RÁPIDO dos veces seguidas, se queda activado. Púlsalo una vez más para desactivarlo."
+
 msgctxt "help_hotkeys_pad"
 msgid "On a gamepad, hold %s and press the button."
 msgstr "En un gamepad se mantiene %s y se presiona el botón."

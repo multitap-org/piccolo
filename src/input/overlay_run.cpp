@@ -30,12 +30,12 @@ static void make_slots(OverlayRun* run, const PadExtras* extras)
 }
 
 // Whether picking it from a menu turns it on until it's picked again.
-static bool goes_on(const PadExtraAction* action)
+static bool goes_on(const OverlayRun* run, const PadExtraAction* action)
 {
     InputAction hotkey = InputAction::count;
     if (action->kind == PadExtraKind::hotkey && input_action_parse(action->id.c_str(), &hotkey))
     {
-        return hotkey == InputAction::hotkey_fast_forward || hotkey == InputAction::hotkey_rewind ||
+        return (hotkey == InputAction::hotkey_fast_forward && !run->forward_on) || hotkey == InputAction::hotkey_rewind ||
                hotkey == InputAction::hotkey_slow_motion;
     }
     return action->kind == PadExtraKind::turbo;
@@ -102,9 +102,10 @@ static void play_action(OverlayRun* run, OverlaySlot* slot, const PadExtraAction
     case PadExtraKind::hotkey:
     {
         InputAction hotkey = InputAction::count;
-        if (down && input_action_parse(action->id.c_str(), &hotkey) && input_action_is_fired_hotkey(hotkey))
+        bool plays = input_action_parse(action->id.c_str(), &hotkey) && input_action_is_fired_hotkey(hotkey);
+        slot->hotkey = plays ? hotkey : InputAction::count;
+        if (down && plays)
         {
-            slot->hotkey = hotkey;
             run->hotkey_held[static_cast<uint32_t>(hotkey)] = true;
             run->hotkey_pressed[static_cast<uint32_t>(hotkey)] |= !slot->down;
         }
@@ -165,8 +166,9 @@ void overlay_run_update(OverlayRun* run, const PadExtras* extras, const PadExtra
             OverlaySlot* slot = &slots[1 + e];
             if (one->picked == static_cast<int32_t>(e))
             {
-                slot->on = goes_on(action) && !slot->on;
-                slot->tap_left = goes_on(action) ? 0 : OVERLAY_TAP_FRAMES;
+                bool lasts = goes_on(run, action);
+                slot->on = lasts && !slot->on;
+                slot->tap_left = lasts ? 0 : OVERLAY_TAP_FRAMES;
             }
             play_action(run, slot, action, slot->on || slot->tap_left > 0, input);
             slot->tap_left -= slot->tap_left > 0 ? 1u : 0u;
@@ -182,7 +184,11 @@ void overlay_run_update(OverlayRun* run, const PadExtras* extras, const PadExtra
 bool overlay_run_goes_on(const OverlayRun* run, size_t extra, size_t entry)
 {
     size_t slot = extra < run->first.size() ? run->first[extra] + 1 + entry : run->slots.size();
-    return slot < run->slots.size() && run->slots[slot].on;
+    if (slot >= run->slots.size())
+    {
+        return false;
+    }
+    return run->slots[slot].on || (run->forward_on && run->slots[slot].hotkey == InputAction::hotkey_fast_forward);
 }
 
 // A key pressed whose hotkey a menu keeps going stops it.

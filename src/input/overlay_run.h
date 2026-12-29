@@ -8,7 +8,9 @@
 // picked: a short press, a macro to its end. What only acts while held (FAST
 // FORWARD, REWIND, SLOW MOTION, a turbo) goes on until the entry is picked
 // again or, for a hotkey, its own key is pressed (Andrés, 2026-12-26: Space
-// didn't stop the menu's FAST FORWARD); that press does nothing else.
+// didn't stop the menu's FAST FORWARD); that press does nothing else. Picked
+// while a double tap left it on (hold_latch.h), FAST FORWARD is one press,
+// which turns it off.
 
 #include <cstdint>
 #include <vector>
@@ -23,7 +25,7 @@ struct OverlaySlot
 {
     bool     down = false;       // last frame
     bool     on = false;         // picked and going on (FAST FORWARD)
-    InputAction hotkey = InputAction::count;   // what goes on, when it's a hotkey
+    InputAction hotkey = InputAction::count;   // its hotkey, when it plays one
     uint32_t tap_left = 0;
     uint32_t held_frames = 0;    // a turbo's phase
     bool     playing = false;    // a macro
@@ -44,6 +46,7 @@ struct OverlayRun
     bool               key_stopped[INPUT_ACTION_COUNT] = {};   // its key stopped a menu's; nothing more until it's let go
     const std::string* keys[OVERLAY_KEYS_MAX] = {};   // held now, by name (into the set)
     uint32_t           key_count = 0;
+    bool               forward_on = false;   // from the app, before each update: a double tap left FAST FORWARD on
 };
 
 // Everything let go (a menu opened, the game closed, the set changed).

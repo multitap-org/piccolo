@@ -131,6 +131,7 @@ void app_game_ending(App* app)
     app_second_stop_all(app, "the game is ending");   // between game frames: they stand at a frame edge
     app_second_close_kept(app);
     shader_check_end(app);
+    app->input_state.forward_latch.on = false;   // FAST FORWARD left on: for this game only
     save_core_options(app);
     if (game_running(app))
     {

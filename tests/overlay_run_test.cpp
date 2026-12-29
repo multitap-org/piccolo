@@ -112,6 +112,20 @@ int main()
     }
     check(saves == 1 && !run.hotkey_held[save], "SAVE STATE once");
 
+    run.forward_on = true;
+    check(overlay_run_goes_on(&run, 4, 0) && !overlay_run_goes_on(&run, 4, 1), "FAST FORWARD left on by a double tap: the menu says so");
+    play.plays[4].picked = 0;
+    uint32_t presses = 0;
+    for (uint32_t f = 0; f < 10; f++)
+    {
+        overlay_run_update(&run, &extras, &play, &input);
+        presses += run.hotkey_pressed[forward] ? 1 : 0;
+        play.plays[4].picked = -1;
+    }
+    check(presses == 1 && !run.hotkey_held[forward], "picking it then is one press");
+    run.forward_on = false;
+    check(!overlay_run_goes_on(&run, 4, 0), "and it is off");
+
     InputFrame frame;
     play.mouse_dx = 1.5f;
     overlay_run_update(&run, &extras, &play, &input);

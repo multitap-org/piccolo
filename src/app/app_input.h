@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "button_guide.h"
+#include "hold_latch.h"
 #include "input_bindings.h"
 #include "input_hold.h"
 #include "input_layouts.h"
@@ -75,6 +76,7 @@ struct AppInputState
     uint64_t    last_input_ms = 0;     // the last key, button, stick, mouse or touch
     uint64_t    nobody_since_ms = 0;      // PRESS START TO PLAY first showed then (0: somebody is on a port, or no game)
     bool        someone_joined = false;   // a controller joined a port with START since the start (button_guide_play)
+    HoldLatch   forward_latch;            // FAST FORWARD's hotkey: a double tap leaves it on, for this game only
     bool        keyboard_there = false;   // the phone UI: a real keyboard (asked now and then)
     uint64_t    keyboard_asked_ms = 0;    // when it is asked next
     ButtonGuide button_guide;          // who drives the menus, for the line at the bottom (button_guide.h)

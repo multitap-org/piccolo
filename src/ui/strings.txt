@@ -1956,6 +1956,7 @@ help_lines = What the selected setting does, at the bottom of its window.
 # HOTKEY ENABLE on the gamepad
 help_hotkeys = These work during a game.
 help_hotkeys_pad = On a gamepad, hold %s and press the button.
+help_fast_forward = Pressing FAST FORWARD twice quickly leaves it on. Pressing it once more turns it off.
 help_menu_keys = These work in the menus and windows.
 help_hold_title = HOLD A BUTTON
 help_hold = A ring means that the button has to be held until the ring is full. Holding CANCEL on a gamepad closes the whole window.

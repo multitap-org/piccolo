@@ -1235,11 +1235,17 @@ void app_update_input(App* app)
         net_fast_forward = net_fast_forward || app->remote.fast_forward[i];
         net_slow_motion = net_slow_motion || app->remote.slow_motion[i];
     }
-    bool fast_forward =
-        game_running(app) && (frame.held[static_cast<uint32_t>(InputAction::hotkey_fast_forward)] || net_fast_forward);
+    bool forward_held = frame.held[static_cast<uint32_t>(InputAction::hotkey_fast_forward)] || net_fast_forward;
+    bool fast_forward = hold_latch_update(&app->input_state.forward_latch, forward_held, game_has_keyboard(app), SDL_GetTicks());
+    fast_forward = fast_forward && game_running(app);
     // A linked core may forbid it (melonDS DS: its consoles wait for each
     // other in real time).
-    app->session.fast_forward_held = fast_forward && !app_second_refuse_fast_forward(app);
+    if (fast_forward && app_second_refuse_fast_forward(app))
+    {
+        fast_forward = false;
+        app->input_state.forward_latch.on = false;
+    }
+    app->session.fast_forward_held = fast_forward;
     app->session.slow_motion_held =
         game_running(app) && (frame.held[static_cast<uint32_t>(InputAction::hotkey_slow_motion)] || net_slow_motion);
     if (app->session.host != nullptr)

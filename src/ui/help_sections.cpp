@@ -96,6 +96,7 @@ static constexpr HelpPart SCREEN[] = {
 static constexpr HelpPart HOTKEYS[] = {
     keyed_text(Str::help_hotkeys, Str::help_hotkeys_pad, InputAction::hotkey_enable),
     only(HelpPartType::hotkeys),
+    text(Str::help_fast_forward),
     button(Str::help_change_hotkeys, MenuAction::input_hotkeys),
 };
 

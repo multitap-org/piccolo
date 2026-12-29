@@ -308,6 +308,7 @@ set(PICCOLO_SOURCES
     src/input/remap_wizard.cpp
     src/input/remapper.cpp
     src/input/macro_steps.cpp
+    src/input/hold_latch.cpp
     src/input/overlay_run.cpp
     src/input/touch_device.cpp
     # settings/: piccolo's settings and the other small files it keeps
@@ -950,6 +951,10 @@ if(MULTITAP_BUILD_TESTS)
     # The touch pad as a router device (plugging, AUTO hiding, the RetroPad handed over), no GUI and no SDL window.
     piccolo_add_test(touch_device SOURCES tests/touch_device_test.cpp src/input/touch_device.cpp
                      LIBS frontend_common retroui_font PASS "touch device: all checks passed")
+
+    # A hotkey held, or left on by a double tap (FAST FORWARD). No GUI.
+    piccolo_add_test(hold_latch SOURCES tests/hold_latch_test.cpp src/input/hold_latch.cpp
+                     LIBS frontend_common PASS "hold latch: all checks passed")
 
     # The overlay's loose buttons and menus played: combos, macros, turbos, hotkeys, keys, the mouse. No GUI.
     piccolo_add_test(overlay_run SOURCES tests/overlay_run_test.cpp src/input/overlay_run.cpp
