@@ -5892,11 +5892,11 @@ msgctxt "status_guests_ended"
 msgid "NETPLAY ENDED"
 msgstr "TERMINÓ NETPLAY"
 
-msgctxt "guests_tab_host"
+msgctxt "guests_host_section"
 msgid "HOST THIS GAME"
 msgstr "SER ANFITRIÓN"
 
-msgctxt "guests_tab_join"
+msgctxt "guests_join_section"
 msgid "JOIN A ROOM"
 msgstr "ENTRAR A UNA SALA"
 
@@ -6020,7 +6020,7 @@ msgctxt "guests_ask_wants"
 msgid "WANTS TO JOIN"
 msgstr "QUIERE ENTRAR"
 
-msgctxt "guests_join_paste_tab"
+msgctxt "guests_join_paste_link"
 msgid "PASTE LINK"
 msgstr "PEGAR ENLACE"
 

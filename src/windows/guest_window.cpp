@@ -146,10 +146,7 @@ static float content_width(const Localization* strings)
                   retro_ui_text_width(piccolo_text(strings, Str::guests_spectators)) + 2.0f * (number_width() + gap) + 2.0f * font;
     float invite = qr_side() + gap + wider(retro_ui_button_width(piccolo_text(strings, Str::guests_make)),
                                            retro_ui_button_width(piccolo_text(strings, Str::guests_new)));
-    float host_tab = retro_ui_text_width(piccolo_text(strings, Str::guests_tab_host));
-    float join_tab = retro_ui_text_width(piccolo_text(strings, Str::guests_tab_join));
-    float tabs = (wider(host_tab, join_tab) + font * 2.0f) * 2.0f;
-    return wider(wider(wider(seats, invite), tabs), font * 43.0f);
+    return wider(wider(seats, invite), font * 43.0f);
 }
 
 const char* guest_window_create_blocked(const GuestSession* session, const GuestWindowState* state)
@@ -530,42 +527,6 @@ static void draw_guest_section(const GuestSession* session, const GuestWindowSta
     draw_guests(players, spectators, state, action);
 }
 
-// The two tabs, splitting the full width (as PAIR's modes). PAGE LEFT /
-// RIGHT switch them as every window's tabs (retro_ui_tab_switch).
-static void draw_tabs(GuestWindow* window, const Localization* strings)
-{
-    if (!retro_ui_begin_tabs("netplay_tabs"))
-    {
-        return;
-    }
-    int current = window->tab == GuestWindowTab::join ? 1 : 0;
-    int asked = retro_ui_tab_switch(current, 2);
-    if (asked >= 0 && asked != current && !window->select_tab)
-    {
-        window->tab = asked == 1 ? GuestWindowTab::join : GuestWindowTab::host;
-        window->select_tab = true;
-    }
-    bool select = window->select_tab;
-    window->select_tab = false;
-    GuestWindowTab shown = window->tab;
-    if (retro_ui_begin_tab("host", piccolo_text(strings, Str::guests_tab_host), select && window->tab == GuestWindowTab::host))
-    {
-        shown = GuestWindowTab::host;
-        retro_ui_end_tab();
-    }
-    if (retro_ui_begin_tab("join", piccolo_text(strings, Str::guests_tab_join), select && window->tab == GuestWindowTab::join))
-    {
-        shown = GuestWindowTab::join;
-        retro_ui_end_tab();
-    }
-    retro_ui_end_tabs();
-    if (select)
-    {
-        return;   // the bar takes the new tab on the next frame and reports the old one on this one
-    }
-    window->tab = shown;
-}
-
 // HOST THIS GAME: the game, MODE, INVITE, GUESTS, then STOP NETPLAY (or
 // ENABLE NETWORK...) and CLOSE, splitting the full width.
 static void draw_host(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
@@ -677,7 +638,7 @@ static void room_seats_text(const LanRoomRow* row, const Localization* strings, 
 }
 
 // LOCAL NETWORK (the mockup's 3A): the rooms found, a row each (HOST, GAME,
-// CORE, MODE, SEATS, PING), then ASK TO JOIN, REFRESH and CLOSE. A row is
+// CORE, MODE, SEATS, PING), then ASK TO JOIN and REFRESH. A row is
 // picked by a click (ASK TO JOIN then asks its host); activated with keys or
 // a gamepad it's picked and asked at once. The rows' help is the window's.
 static void draw_rooms(GuestWindow* window, const GuestWindowState* state, GuestWindowAction* action)
@@ -743,7 +704,7 @@ static void draw_rooms(GuestWindow* window, const GuestWindowState* state, Guest
     retro_ui_end_list();
     retro_ui_spacing();
     bool may_ask = picked != nullptr && lan_rooms_may_ask(picked);
-    RetroUiRowButton buttons[3];
+    RetroUiRowButton buttons[2];
     buttons[0].id = "guest_rooms_ask";
     buttons[0].label = piccolo_text(strings, Str::guests_rooms_ask);
     buttons[0].enabled = may_ask;
@@ -752,9 +713,7 @@ static void draw_rooms(GuestWindow* window, const GuestWindowState* state, Guest
     buttons[1].label = piccolo_text(strings, Str::guests_rooms_refresh);
     buttons[1].enabled = state->lan_scanning;
     buttons[1].help = piccolo_text(strings, Str::guests_rooms_refresh_help);
-    buttons[2].id = "guest_rooms_close";
-    buttons[2].label = piccolo_text(strings, Str::guests_close);
-    int32_t pressed = retro_ui_equal_buttons(buttons, 3, 0.0f);
+    int32_t pressed = retro_ui_equal_buttons(buttons, 2, 0.0f);
     if (pressed == 0 && may_ask)
     {
         action->press = GuestWindowPress::ask_room;
@@ -763,51 +722,32 @@ static void draw_rooms(GuestWindow* window, const GuestWindowState* state, Guest
     {
         action->press = GuestWindowPress::refresh_rooms;
     }
-    else if (pressed == 2)
-    {
-        window->open = false;
-    }
 }
 
-// JOIN A ROOM: LOCAL NETWORK and PASTE LINK as tabs of their own, or PASTE
-// LINK alone when there's no LAN list (NETPLAY off, or the browser).
+// JOIN A ROOM: LOCAL NETWORK, then PASTE LINK, under headings as HOST THIS
+// GAME's parts; the link alone when there's no LAN list (NETPLAY off, or the
+// browser).
 static void draw_join(GuestWindow* window, const GuestWindowState* state, GuestWindowAction* action)
 {
-    if (!state->lan)
+    if (state->lan)
     {
-        draw_paste(window, state, action);
-        return;
-    }
-    const Localization* strings = state->strings;
-    if (!retro_ui_begin_tabs("netplay_join_tabs"))
-    {
-        return;
-    }
-    GuestWindowJoinTab shown = window->join_tab;
-    bool lan_shown = false;
-    bool paste_shown = false;
-    if (retro_ui_begin_tab("join_lan", piccolo_text(strings, Str::guests_local_network), false))
-    {
-        shown = GuestWindowJoinTab::lan;
-        lan_shown = true;
-        retro_ui_end_tab();
-    }
-    if (retro_ui_begin_tab("join_paste", piccolo_text(strings, Str::guests_join_paste_tab), false))
-    {
-        shown = GuestWindowJoinTab::paste;
-        paste_shown = true;
-        retro_ui_end_tab();
-    }
-    retro_ui_end_tabs();
-    window->join_tab = shown;
-    if (lan_shown)
-    {
+        retro_ui_separator_text(piccolo_text(state->strings, Str::guests_local_network));
         draw_rooms(window, state, action);
+        retro_ui_separator_text(piccolo_text(state->strings, Str::guests_join_paste_link));
     }
-    else if (paste_shown)
+    draw_paste(window, state, action);
+}
+
+// A section's header, folding the other one when it opens. True while it's open.
+static bool section_open(GuestWindow* window, GuestWindowSection section, const char* id, const char* label)
+{
+    bool was_open = window->section == section;
+    bool open = retro_ui_section_header_open(id, label, was_open);
+    if (open != was_open)
     {
-        draw_paste(window, state, action);
+        window->section = open ? section : GuestWindowSection::none;
     }
+    return open;
 }
 
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
@@ -832,14 +772,13 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
-        draw_tabs(window, strings);
-        if (window->tab == GuestWindowTab::join)
-        {
-            draw_join(window, state, action);
-        }
-        else
+        if (section_open(window, GuestWindowSection::host, "host", piccolo_text(strings, Str::guests_host_section)))
         {
             draw_host(window, session, state, action);
+        }
+        if (section_open(window, GuestWindowSection::join, "join", piccolo_text(strings, Str::guests_join_section)))
+        {
+            draw_join(window, state, action);
         }
     }
     retro_ui_window_end();
@@ -857,15 +796,14 @@ void guest_window_open(GuestWindow* window, bool game)
 {
     if (!window->open)
     {
-        window->tab = game ? GuestWindowTab::host : GuestWindowTab::join;
-        window->select_tab = true;
+        window->section = game ? GuestWindowSection::host : GuestWindowSection::join;
     }
     window->open = true;
 }
 
 bool guest_window_shows_rooms(const GuestWindow* window, bool lan)
 {
-    return lan && window->open && window->tab == GuestWindowTab::join && window->join_tab == GuestWindowJoinTab::lan;
+    return lan && window->open && window->section == GuestWindowSection::join;
 }
 
 const LanRoomRow* guest_window_picked_room(const GuestWindow* window, const GuestWindowState* state)

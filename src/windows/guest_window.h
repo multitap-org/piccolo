@@ -2,11 +2,12 @@
 
 // TOOLS > NETPLAY (guest links, design-notes "Guest links", Andrés
 // 2026-11-22; NETPLAY, the mockup docs/mockups/netplay, Andrés 2026-12-28):
-// one window with two tabs, HOST THIS GAME and JOIN A ROOM, like PAIR's two
-// modes. It opens on HOST THIS GAME while a game runs, else on JOIN A ROOM.
+// one window with two sections that fold, HOST THIS GAME and JOIN A ROOM, one
+// open at a time and no tabs (Andrés, 2026-12-29). It opens on HOST THIS GAME
+// while a game runs, else on JOIN A ROOM.
 //
 //   +- NETPLAY ----------------------------------------------+
-//   |  [ HOST THIS GAME          ][ JOIN A ROOM              ] |
+//   |  v HOST THIS GAME                                         |
 //   |  [ preview  ]  GAME                                       |
 //   |  [   16:9   ]  TEENAGE MUTANT NINJA TURTLES IV            |
 //   |  MODE   [ STREAM ]     (NETPLAY on, a netpacket core)     |
@@ -18,11 +19,13 @@
 //   |  | IN NOW        PLAYERS 1 OF 2   SPECTATORS 0 OF 2     | |
 //   |  | KITCHEN PC    PLAYER, PORT 2     ping  [KICK] [BAN]  | |
 //   |  [ STOP NETPLAY              ][ CLOSE                   ] |
+//   |  > JOIN A ROOM                                            |
 //   |  (the focused item's help, with keys or a gamepad)        |
 //   +-----------------------------------------------------------+
 //
 //   +- NETPLAY ----------------------------------------------+
-//   |  [ HOST THIS GAME          ][ JOIN A ROOM              ] |
+//   |  > HOST THIS GAME                                         |
+//   |  v JOIN A ROOM                                            |
 //   |  LINK  [ PICCOLO://JOIN/...                ] [ PASTE ]   |
 //   |  [ JOIN                      ][ CLOSE                   ] |
 //   +-----------------------------------------------------------+
@@ -57,18 +60,19 @@
 //   |  ASKING TO JOIN                                         |
 //   |  BRAVE OTTER    LOCAL NETWORK       [ACCEPT] [REFUSE]   |
 //
-// JOIN A ROOM has two tabs of its own while EXPERIMENTAL FEATURES > NETPLAY
-// is on (the mockup's 3A and 3C; PUBLIC ROOMS, 3B, isn't built yet, so it
-// isn't shown): LOCAL NETWORK and PASTE LINK. Without NETPLAY, and in the
-// browser (no LAN there), JOIN A ROOM is PASTE LINK alone, with no bar.
+// JOIN A ROOM has two parts, each under its heading, while EXPERIMENTAL
+// FEATURES > NETPLAY is on (the mockup's 3A and 3C; PUBLIC ROOMS, 3B, isn't
+// built yet, so it isn't shown): LOCAL NETWORK, then PASTE LINK. Without
+// NETPLAY, and in the browser (no LAN there), it's the link alone.
 //
-//   |  [ LOCAL NETWORK           ][ PASTE LINK               ] |
+//   |  LOCAL NETWORK ------------------------------------------ |
 //   |  HOST        GAME          CORE    MODE  SEATS    PING   |
 //   |  LIVING ROOM POKEMON EMER. mGBA    LINK  2 FREE   3 MS   |
-//   |  [ ASK TO JOIN    ][ REFRESH          ][ CLOSE         ] |
+//   |  [ ASK TO JOIN               ][ REFRESH                 ] |
+//   |  PASTE LINK --------------------------------------------- |
 //
 // LOCAL NETWORK lists the LINK rooms with a core installed here (the app
-// scans while the tab shows, app_join.cpp); ASK TO JOIN asks the picked
+// scans while the section is open, app_join.cpp); ASK TO JOIN asks the picked
 // room's host, and JOIN's window waits for the answer, then goes on as a
 // link's join. The rows' help says how rooms come and that the host accepts
 // each guest; a full room says FULL and can't be asked.
@@ -87,7 +91,7 @@
 // them back to app_guest.cpp. PASTE and JOIN are the app's alone:
 // guest_apply takes them before apply is called.
 //
-// The window keeps only what it shows: whether it is open, its tab, the
+// The window keeps only what it shows: whether it is open, its section, the
 // preview, the link's QR and the link being typed.
 
 #include <cstdint>
@@ -122,16 +126,13 @@ enum class GuestWindowPress
     refresh_rooms,     // LOCAL NETWORK's REFRESH: the LAN is asked again
 };
 
-enum class GuestWindowTab
+// The window's sections, one open at a time (Andrés, 2026-12-29: a window has
+// no tabs inside, its parts fold).
+enum class GuestWindowSection
 {
+    none,   // both folded
     host,   // HOST THIS GAME
-    join,   // JOIN A ROOM
-};
-
-enum class GuestWindowJoinTab
-{
-    lan,     // LOCAL NETWORK
-    paste,   // PASTE LINK
+    join,   // JOIN A ROOM: LOCAL NETWORK, then PASTE LINK
 };
 
 struct GuestWindow
@@ -146,10 +147,8 @@ struct GuestWindow
     bool                  preview_pending = false;
     bool                  has_preview = false;
     QrView                qr;                    // INVITE's link
-    GuestWindowTab        tab = GuestWindowTab::host;
-    bool                  select_tab = false;    // the tab bar takes `tab` on the next frame
+    GuestWindowSection    section = GuestWindowSection::host;
     char                  join_link[NET_GUEST_MAX_LINK + 1] = {};   // JOIN A ROOM's field
-    GuestWindowJoinTab    join_tab = GuestWindowJoinTab::lan;
     NetAddress            room_pick;             // LOCAL NETWORK's picked room, by its host's address
     bool                  room_picked = false;
 };
@@ -192,7 +191,7 @@ struct GuestWindowState
     GuestWindowAsk   asks[NET_ACCESS_MAX_ASKING];   // ASKING TO JOIN
     uint32_t         ask_count = 0;
     // JOIN A ROOM's LOCAL NETWORK (the app fills them: guest_window_fill).
-    bool             lan = false;                // the tab shows: NETPLAY is on, not in a browser
+    bool             lan = false;                // the list exists: NETPLAY is on, not in a browser
     bool             lan_scanning = false;       // its socket opened (else the network couldn't start)
     LanRoomRow       rooms[NET_ROOM_LIST_MAX];
     uint32_t         room_count = 0;
@@ -232,7 +231,7 @@ void guest_window_set_join_link(GuestWindow* window, const char* text);
 void guest_window_state(GuestWindowState* state, const NetAccess* access, const InputNet* input_net,
                         const InputSystem* input, bool game, bool network_enabled, uint16_t port, bool internet,
                         const Localization* strings);
-// LOCAL NETWORK is on screen: the app scans the LAN while it is (`lan`: the tab exists).
+// LOCAL NETWORK is on screen: the app scans the LAN while it is (`lan`: the list exists).
 bool guest_window_shows_rooms(const GuestWindow* window, bool lan);
 // LOCAL NETWORK's picked room among `state`'s rows, or nullptr.
 const LanRoomRow* guest_window_picked_room(const GuestWindow* window, const GuestWindowState* state);
