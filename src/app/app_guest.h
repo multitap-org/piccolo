@@ -38,6 +38,9 @@ void guest_prepare(App* app);
 void guest_load_seats(App* app);
 void guest_apply(App* app, const GuestWindowAction* action);
 void guest_end(App* app, NetAccess* access);
+// JOIN takes the game into another room: a LINK room of our own ends first
+// (its guests are told). Not under the network lock.
+void guest_end_for_join(App* app);
 void guest_update_locked(App* app);
 void guest_hold_accept(App* app, bool held);
 // Netplay LINK mode (NETPLAY's MODE): every loop after net_update, and

@@ -36,6 +36,13 @@ void link_join_ready(LinkJoin* join, uint64_t now_ms)
 
 void link_join_room(LinkJoin* join, const NetGuestNetplayRoom* room, uint8_t seat, uint64_t now_ms)
 {
+    if (join->step == LinkJoinStep::checking || join->step == LinkJoinStep::playing)
+    {
+        join->room = *room;
+        join->seat = seat;
+        go(join, LinkJoinStep::starting, now_ms);
+        return;
+    }
     if (join->step != LinkJoinStep::connecting && join->step != LinkJoinStep::waiting_room)
     {
         return;

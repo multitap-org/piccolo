@@ -117,9 +117,14 @@ void guest_window_fill(App* app, const NetAccess* access, GuestWindowState* stat
 }
 
 // MODE's LINK: NETPLAY is on and the running core gave netpacket (the link
-// session holds the game, console 0).
+// session holds the game, console 0). Not while the game is in someone
+// else's room: it has one netpacket.
 bool guest_link_offered(const App* app)
 {
+    if (app->join.netpacket_net || app->join.join.step == LinkJoinStep::starting)
+    {
+        return false;
+    }
     bool netpacket = app->second.session_made && game_running(app) && app->second.leader.netpacket_given;
     return guest_session_link_offered(settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_NETPLAY), netpacket);
 }
@@ -161,8 +166,18 @@ static void guest_make_link(App* app)
 #endif
     std::string beacon = guest_beacon_host(app);
     NetGuestNetplayRoom room;
-    bool link = guest_session_mode_now(&app->guest.session, guest_link_offered(app)) == GuestSessionMode::link &&
-                guest_netplay_room(app, &room);
+    const GuestSession* session = &app->guest.session;
+    // REFRESH LINK keeps the live room's mode: its guests stay in it.
+    bool link = session->live ? session->netplay
+                              : guest_session_mode_now(session, guest_link_offered(app)) == GuestSessionMode::link;
+    if (link && !guest_netplay_room(app, &room))
+    {
+        if (session->live)
+        {
+            return;   // (the link that is there stays)
+        }
+        link = false;
+    }
     guest_session_make_link(&app->guest.session, &app->net_service.access, beacon.c_str(),
                             app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str(),
                             link ? &room : nullptr, SDL_GetTicks());
@@ -380,6 +395,21 @@ static void guest_netplay_off(App* app)
     SDL_Log("Guest link: the LINK room's netpacket is off the network");
 }
 
+void guest_end_for_join(App* app)
+{
+    if (app->net.running && app->guest.session.live && app->guest.session.netplay)
+    {
+        SDL_Log("Guest link: our LINK room ends, the game joins another");
+        net_service_lock(&app->net_service);
+        guest_end(app, &app->net_service.access);
+        net_service_unlock(&app->net_service);
+    }
+    if (app->guest.netpacket_net)
+    {
+        guest_netplay_off(app);
+    }
+}
+
 // The game ends (app_game_ending): off before its core unloads, so the next
 // game never starts on the room's network (the room itself ends at the next
 // net_update: another game, or none).
@@ -410,6 +440,11 @@ void guest_netplay_follow(App* app)
     }
     if (want && !app->guest.netpacket_net && !app->guest.netpacket_failed)
     {
+        // Guests already linked were in this game's session before a HARD
+        // RESET or a RELOAD: theirs starts over with ours.
+        net_service_lock(&app->net_service);
+        net_access_guest_netplay_restart(&app->net_service.access);
+        net_service_unlock(&app->net_service);
         app_second_set_netplay(app, true);   // the local LINK CABLE's consoles stop first
         app->guest.netpacket_net = netplay_link_on(&app->second.session, &app->net_service.link,
                                                    LibretroNetpacketRole::server, NET_GUEST_NETPLAY_HOST);

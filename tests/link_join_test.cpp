@@ -284,6 +284,20 @@ static void test_cancel()
     NetGuestNetplayRoom other = room_of("gpSP", "0.9", "");
     link_join_room(&again, &other, 3, NOW + 40);
     check(again.seat == 2 && again.game_path == "/games/a.nds", "a second room is ignored");
+    // While linked, the room again is the host's game starting over: our
+    // core is said once more, and we are linked again.
+    check(link_join_press_join(&again, NOW + 50) &&
+              link_join_game(&again, true, true, NOW + 60) == LinkJoinGameAction::send_core,
+          "the game runs, its core said");
+    link_join_core_ok(&again, false, NOW + 70);
+    check(again.step == LinkJoinStep::playing, "linked");
+    link_join_room(&again, &room, 2, NOW + 80);
+    check(again.step == LinkJoinStep::starting && again.game_path == "/games/a.nds", "the room again while linked: over again");
+    check(link_join_game(&again, true, true, NOW + 90) == LinkJoinGameAction::send_core &&
+              again.step == LinkJoinStep::checking,
+          "our core is said again");
+    link_join_core_ok(&again, false, NOW + 100);
+    check(again.step == LinkJoinStep::playing, "and linked again");
 }
 
 // The browser's join panel: its Join was the yes, and its game already runs

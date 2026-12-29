@@ -110,6 +110,9 @@ void link_join_start_ask(LinkJoin* join, uint64_t now_ms);
 // The connection, the host's `ready`.
 void link_join_ready(LinkJoin* join, uint64_t now_ms);
 // The host's netplay room and our seat: choosing (the app checks the core next).
+// Said again while our game is linked, the host's game started over (a HARD
+// RESET, a RELOAD): starting, so link_join_game says our core again and the
+// app puts our netpacket on the network anew. Our game itself isn't touched.
 void link_join_room(LinkJoin* join, const NetGuestNetplayRoom* room, uint8_t seat, uint64_t now_ms);
 // Once a loop: a room that never says it is one ends (stream_room).
 void link_join_update(LinkJoin* join, uint64_t now_ms);

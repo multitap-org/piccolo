@@ -389,8 +389,7 @@ static bool room_core_runs(const App* app)
 // ...and is the picked game.
 static bool room_game_runs(const App* app)
 {
-    return room_core_runs(app) && std::strcmp(host_fs_file_name(app->files.marker_content_path.c_str()),
-                                              host_fs_file_name(app->join.join.game_path.c_str())) == 0;
+    return room_core_runs(app) && app->files.marker_content_path == app->join.join.game_path;
 }
 
 // The game that runs is our game, as if JOIN had started it: no restart.
@@ -488,6 +487,14 @@ static void follow_game(App* app, uint64_t now_ms)
             tell_stopped(app);
             finish(app, piccolo_text(&app->strings, Str::status_join_no_netpacket));
             return;
+        }
+        // The game has one netpacket: a LINK room of our own ends here, and
+        // our core leaves the session it was in (the host's game started over).
+        guest_end_for_join(app);
+        if (join->netpacket_net)
+        {
+            netplay_link_off(&app->second.session, &join->service.link);
+            join->netpacket_net = false;
         }
         // The net and the sink first: the host's packets after its OK find them.
         app_second_set_netplay(app, true);   // the local LINK CABLE's consoles stop first
