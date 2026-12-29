@@ -153,11 +153,11 @@ uint32_t game_room_row_id(const GameRoom* room)
     uint32_t id = 0;
     if (room->place == GameRoomPlace::beacon)
     {
-        std::memcpy(&id, &room->meeting, sizeof(id));
+        std::memcpy(&id, room->meeting.bytes, sizeof(id));
         return id;
     }
     std::memcpy(&id, room->key_id, sizeof(id));
-    return id ^ room->address.port;   // (a device may run two)
+    return id * 31u + room->address.port;   // (a device may run two)
 }
 
 // --- The same game ----------------------------------------------------------

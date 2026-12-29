@@ -35,7 +35,7 @@ static void add_public(NetPublicList* list, const char* host, BeaconRoomMode mod
 {
     BeaconRoomRecord* record = &list->rooms[list->count++];
     *record = BeaconRoomRecord{};
-    std::memset(&record->meeting, meeting, sizeof(record->meeting));
+    std::memset(record->meeting.bytes, meeting, sizeof(record->meeting.bytes));
     std::snprintf(record->name, sizeof(record->name), "%s", host);
     std::snprintf(record->token, sizeof(record->token), "%s", "abcdefghijklmnopqrstuvwxyz");
     BeaconRoomInfo* info = &record->info;
@@ -97,7 +97,7 @@ static void test_rows()
     check(game_room_row_id(&rooms[0]) != game_room_row_id(&rooms[1]) && game_room_row_id(&rooms[2]) != game_room_row_id(&rooms[3]),
           "rows: each its own id");
     GameRoom gone = rooms[2];
-    std::memset(&gone.meeting, 9, sizeof(gone.meeting));
+    std::memset(gone.meeting.bytes, 9, sizeof(gone.meeting.bytes));
     check(game_rooms_find(&rooms, &gone) == -1, "rows: a room that was closed isn't");
 }
 
@@ -146,7 +146,10 @@ static void test_filter()
     check(passing(&rooms, &filter) == 1, "filter: a core and a mode");
     filter = GameRoomFilter{};
     filter.ping_ms = 50;
-    check(passing(&rooms, &filter) == 4, "filter: a ping, and one not measured yet passes");
+    check(passing(&rooms, &filter) == 2, "filter: a ping, and the ones not known don't pass");
+    rooms[2].ping = NetPingResult::measuring;
+    rooms[3].ping = NetPingResult::measuring;
+    check(passing(&rooms, &filter) == 4, "filter: a ping, and one being measured passes");
     rooms[2].ping = NetPingResult::measured;
     rooms[2].ping_ms = 80;
     check(passing(&rooms, &filter) == 3, "filter: a ping too long");

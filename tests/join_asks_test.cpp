@@ -66,6 +66,7 @@ static NetAccess g_access;   // never started: no network
 
 static void test_other_game()
 {
+    g_access.netplay = true;
     net_guest_game_set(&g_access.netplay_room.game, 0x1111, 4096, "Pokemon Emerald");
     NetAccessPeer asking;
     check(join_asks_other_game(&g_access, &asking)[0] == '\0', "game: nothing said, nothing shown");
