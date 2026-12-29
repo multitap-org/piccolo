@@ -26,6 +26,7 @@ struct AppGuest
     // MODE's LINK room has the game's netpacket on the network
     // (netplay_link_on as the server; guest_netplay_follow).
     bool       netpacket_net = false;
+    bool       netpacket_failed = false;   // netplay_link_on failed for this room's game: not tried again until it ends
 };
 
 // The link and its card

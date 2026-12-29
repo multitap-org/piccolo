@@ -507,11 +507,6 @@ void app_web_press(App* app, UiActions* actions)
     app->web.quick = WebQuickAction{};
 }
 
-// The page's ?invite (the home page's TRY NOW: piccoletto beside it joins
-// as a guest, and a phone can scan the link's QR to join as the other).
-// Once the game runs: the network on for this run (nothing saved), a link
-// with two players and no spectators, its guests beside port 1; the page
-// reads the link and its QR when they show (WebShell::invite_link, invite_qr).
 // The page's #join= link: to the links, as one passed to the program
 // (app_guest.cpp's handle_links opens JOIN with it).
 static void follow_join(App* app)
@@ -524,6 +519,11 @@ static void follow_join(App* app)
     }
 }
 
+// The page's ?invite (the home page's TRY NOW: piccoletto beside it joins
+// as a guest, and a phone can scan the link's QR to join as the other).
+// Once the game runs: the network on for this run (nothing saved), a link
+// with two players and no spectators, its guests beside port 1; the page
+// reads the link and its QR when they show (WebShell::invite_link, invite_qr).
 static void follow_invite(App* app)
 {
     WebShell* shell = &app->web.shell;
