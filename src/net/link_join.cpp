@@ -47,10 +47,53 @@ void link_join_update(LinkJoin* join, uint64_t now_ms)
     }
 }
 
+// One installed core against the host's (the host's own rule,
+// net_guest_core_check, on what this device has).
+static LinkJoinCore check_one(const NetGuestCore* host, const LinkJoinInstalled* one)
+{
+    NetGuestCore ours;
+    if (!net_guest_core_set(&ours, one->library_name.c_str(), one->version.c_str(), one->build.c_str()))
+    {
+        // A version or build the wire can't carry: never the host's.
+        return LinkJoinCore::other_version;
+    }
+    switch (net_guest_core_check(host, &ours))
+    {
+    case NetGuestCoreCheck::same_build:
+        return LinkJoinCore::same_build;
+    case NetGuestCoreCheck::unverified:
+        return LinkJoinCore::unverified;
+    case NetGuestCoreCheck::other_build:
+        return LinkJoinCore::other_build;
+    case NetGuestCoreCheck::other_core:
+    case NetGuestCoreCheck::other_version:
+        return LinkJoinCore::other_version;
+    }
+    return LinkJoinCore::other_version;
+}
+
+// How good a match is, best first (the same build, then unverified, then
+// why not), so the best of two files of the core is the one used.
+static int rank(LinkJoinCore core)
+{
+    switch (core)
+    {
+    case LinkJoinCore::same_build:
+        return 0;
+    case LinkJoinCore::unverified:
+        return 1;
+    case LinkJoinCore::other_build:
+        return 2;
+    default:
+        return 3;
+    }
+}
+
 LinkJoinCore link_join_check(const NetGuestCore* host, const LinkJoinInstalled* installed, size_t count,
                              int32_t* index)
 {
     *index = -1;
+    LinkJoinCore best = LinkJoinCore::missing;
     for (size_t i = 0; i < count; i++)
     {
         const LinkJoinInstalled* one = &installed[i];
@@ -58,29 +101,14 @@ LinkJoinCore link_join_check(const NetGuestCore* host, const LinkJoinInstalled* 
         {
             continue;
         }
-        *index = static_cast<int32_t>(i);
-        // The host's own rule (net_guest_core_check), on what this device has.
-        NetGuestCore ours;
-        if (!net_guest_core_set(&ours, one->library_name.c_str(), one->version.c_str(), one->build.c_str()))
+        LinkJoinCore found = check_one(host, one);
+        if (*index < 0 || rank(found) < rank(best))
         {
-            // A version or build the wire can't carry: never the host's.
-            return LinkJoinCore::other_version;
+            best = found;
+            *index = static_cast<int32_t>(i);
         }
-        switch (net_guest_core_check(host, &ours))
-        {
-        case NetGuestCoreCheck::same_build:
-            return LinkJoinCore::same_build;
-        case NetGuestCoreCheck::unverified:
-            return LinkJoinCore::unverified;
-        case NetGuestCoreCheck::other_build:
-            return LinkJoinCore::other_build;
-        case NetGuestCoreCheck::other_core:
-        case NetGuestCoreCheck::other_version:
-            return LinkJoinCore::other_version;
-        }
-        return LinkJoinCore::other_version;
     }
-    return LinkJoinCore::missing;
+    return best;
 }
 
 bool link_join_core_usable(LinkJoinCore core)
@@ -149,10 +177,18 @@ LinkJoinGameAction link_join_game(LinkJoin* join, bool ours_running, bool netpac
     if (link_join_in_game(join) && !ours)
     {
         bool connected = join->step != LinkJoinStep::host_left;
-        finish(join, LinkJoinEnd::game_stopped, NetClientRefusal::none, now_ms);
+        finish(join, connected ? LinkJoinEnd::game_stopped : LinkJoinEnd::after_host, NetClientRefusal::none, now_ms);
         return connected ? LinkJoinGameAction::stopped : LinkJoinGameAction::none;
     }
     return LinkJoinGameAction::none;
+}
+
+void link_join_start_failed(LinkJoin* join, uint64_t now_ms)
+{
+    if (join->step == LinkJoinStep::starting)
+    {
+        finish(join, LinkJoinEnd::start_failed, NetClientRefusal::none, now_ms);
+    }
 }
 
 void link_join_core_ok(LinkJoin* join, bool unverified, uint64_t now_ms)

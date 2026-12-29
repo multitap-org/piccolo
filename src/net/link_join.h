@@ -1,7 +1,7 @@
 #pragma once
 
 // JOIN: this device joins a netplay LINK room by its guest link
-// (EXPERIMENTAL FEATURES > NETPLAY; Andrés, 2026-12-28), with no GUI. Each
+// (Andrés, 2026-12-28), with no GUI. Each
 // device runs its own console, core, game and save; the cores' netpacket
 // crosses the network (net_guest.h, "Netplay rooms"). The window
 // (join_window.h) shows it and passes the presses on; the app (app_join.cpp)
@@ -71,6 +71,8 @@ enum class LinkJoinEnd
     stream_room,    // the room is not a netplay room (a STREAM room is for piccoletto)
     no_netpacket,   // the game's core gave no netpacket interface: it can't link
     game_stopped,   // our game stopped
+    start_failed,   // JOIN's start didn't go through (it failed, or SAFE START was closed)
+    after_host,     // our game stopped after the host had left (that was said already)
 };
 
 // One installed core, as the app finds it (the core catalog and the
@@ -106,9 +108,9 @@ void link_join_room(LinkJoin* join, const NetGuestNetplayRoom* room, uint8_t sea
 // Once a loop: a room that never says it is one ends (stream_room).
 void link_join_update(LinkJoin* join, uint64_t now_ms);
 
-// The room's core among `count` installed cores (pure). The first one with
-// its library_name decides (`index` set to it, -1 when none has it): the
-// same build, or unverified when either build id is unknown, or why not.
+// The room's core among `count` installed cores (pure). Of those with its
+// library_name the best decides (`index` set to it, -1 when none has it):
+// the same build, then unverified (either build id unknown), then why not.
 LinkJoinCore link_join_check(const NetGuestCore* host, const LinkJoinInstalled* installed, size_t count,
                              int32_t* index);
 // The check for the room, while choosing: `core` and `core_path` set.
@@ -135,6 +137,8 @@ enum class LinkJoinGameAction
 // (the one at `core_path`: the app compares the running core's file), and
 // whether that core gave netpacket.
 LinkJoinGameAction link_join_game(LinkJoin* join, bool ours_running, bool netpacket, uint64_t now_ms);
+// In `starting`: JOIN's start didn't go through. The join ends.
+void link_join_start_failed(LinkJoin* join, uint64_t now_ms);
 
 // The host took our core (netplay_core_ok).
 void link_join_core_ok(LinkJoin* join, bool unverified, uint64_t now_ms);

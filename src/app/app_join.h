@@ -1,7 +1,7 @@
 #pragma once
 
 // JOIN: this device joins a netplay LINK room by its invite link
-// (EXPERIMENTAL FEATURES > NETPLAY; Andrés, 2026-12-28). handle_links
+// (Andrés, 2026-12-28; no EXPERIMENTAL check needed). handle_links
 // (app_guest.cpp) hands a parsed guest link here; the connection is a guest
 // NetClientService (frontends-common), its process net/link_join.h, its
 // window windows/join_window.h. Once our game runs with the room's core, its
@@ -26,6 +26,8 @@ struct AppJoin
     bool             netpacket_net = false;  // our game's netpacket is on the network (netplay_link_on as a client)
     bool             picking = false;        // LOAD GAME is open for PICK GAME
     uint64_t         checked_ms = 0;         // when the room's core was last looked for (again while it's missing)
+    uint32_t         pressed_starts = 0;     // AppFiles::game_starts when JOIN was pressed
+    uint32_t         game_starts = 0;        // ...and the start that is the room's game (from `checking` on)
 };
 
 bool app_join_link(App* app, const NetGuestLink* link, const char* beacon);

@@ -7,6 +7,7 @@
 #include <SDL3/SDL_log.h>
 
 #include "clipboard.h"
+#include "host_fs.h"
 #include "net_beacon.h"
 
 void guest_session_title(const char* game_name, const char* core_name, char* title)
@@ -53,12 +54,7 @@ std::string guest_session_beacon_host(const char* setting_text)
 
 std::string guest_session_core_id(const char* core_path)
 {
-    std::string name = core_path;
-    size_t slash = name.find_last_of("/\\");
-    if (slash != std::string::npos)
-    {
-        name = name.substr(slash + 1);
-    }
+    std::string name = host_fs_file_name(core_path);
     size_t dot = name.find('.');
     if (dot != std::string::npos)
     {

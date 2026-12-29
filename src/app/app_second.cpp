@@ -501,7 +501,8 @@ bool app_second_refuse_rewind(App* app)
 
 bool app_second_refuse_fast_forward(App* app)
 {
-    if (!app_second_linked(app) || app->session.host == nullptr ||
+    // Linked here or over the network (a netplay LINK room), as REWIND.
+    if (!app_second_rewind_off(app) || app->session.host == nullptr ||
         !libretro_host_fast_forward_inhibited(app->session.host))
     {
         return false;

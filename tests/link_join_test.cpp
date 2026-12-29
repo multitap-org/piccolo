@@ -68,6 +68,11 @@ static void test_check()
     cores[1].build = "";
     check(link_join_check(&room.core, cores.data(), cores.size(), &index) == LinkJoinCore::other_version,
           "check: another version (a build unknown: the version decides)");
+    // Two files of the core (one by hand, one downloaded): the matching one, wherever it is.
+    cores.push_back(installed("/cores/melondsds2_libretro.so", "melonDS DS", "1.4.0", "a1b2"));
+    check(link_join_check(&room.core, cores.data(), cores.size(), &index) == LinkJoinCore::same_build && index == 2,
+          "check: of two files of the core, the same build");
+    cores.pop_back();
     cores.erase(cores.begin() + 1);
     check(link_join_check(&room.core, cores.data(), cores.size(), &index) == LinkJoinCore::missing && index == -1,
           "check: nothing installed has the room's core");
@@ -145,6 +150,20 @@ static void test_no_netpacket()
     check(link_join_game(&join, true, false, NOW + 40) == LinkJoinGameAction::leave &&
               join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::no_netpacket,
           "a core that gives no netpacket: leave the room");
+}
+
+static void test_start_failed()
+{
+    NetGuestNetplayRoom room = room_of("gpSP", "0.9", "");
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/gpsp_libretro.so", "gpSP", "0.9", "")};
+    LinkJoin join = choosing(&room, &cores);
+    link_join_pick_game(&join, "/games/a.gba");
+    link_join_press_join(&join, NOW + 30);
+    link_join_start_failed(&join, NOW + 40);
+    check(join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::start_failed,
+          "JOIN's start didn't go through: the join ends");
+    link_join_start_failed(&join, NOW + 50);
+    check(join.end == LinkJoinEnd::start_failed, "only from starting");
 }
 
 static void test_core_not_usable()
@@ -227,8 +246,8 @@ static void test_host_left()
     link_join_closed(&join, false, NetClientRefusal::none, NetGuestBye::none, NOW + 70);
     check(join.step == LinkJoinStep::host_left, "host left: a second close changes nothing");
     check(link_join_game(&join, false, false, NOW + 80) == LinkJoinGameAction::none &&
-              join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::game_stopped,
-          "host left, then the game stopped: nobody to tell, ended");
+              join.step == LinkJoinStep::ended && join.end == LinkJoinEnd::after_host,
+          "host left, then the game stopped: nobody to tell, ended without a second word");
     // Silent before the OK, our game running: the same.
     LinkJoin silent = choosing(&room, &cores);
     link_join_pick_game(&silent, "/games/a.nds");
@@ -272,6 +291,7 @@ int main()
     test_to_playing();
     test_another_game_loaded();
     test_no_netpacket();
+    test_start_failed();
     test_core_not_usable();
     test_stream_room();
     test_refusals();

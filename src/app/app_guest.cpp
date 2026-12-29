@@ -304,11 +304,6 @@ void guest_apply(App* app, const GuestWindowAction* action)
 
 // --- Netplay LINK mode, the host's side -----------------------------------
 
-// Every loop, after net_update: while a LINK room is live with its game
-// running, the game's netpacket is on the network as its host (client 0;
-// each seat's guest the client of its seat), through the service's link
-// pipe; when the room ends (STOP, the game closed or changed, NETPLAY off,
-// networking off) it is taken back. Not under the network lock (netplay_link.h).
 // The netpacket off the network (it was on).
 static void guest_netplay_off(App* app)
 {
@@ -323,23 +318,35 @@ static void guest_netplay_off(App* app)
 // net_update: another game, or none).
 void guest_netplay_game_ending(App* app)
 {
+    app->guest.netpacket_failed = false;   // the next game (a RELOAD too) tries again
     if (app->guest.netpacket_net)
     {
         guest_netplay_off(app);
     }
 }
 
+// Every loop, after net_update: while a LINK room is live with its game
+// running, the game's netpacket is on the network as its host (client 0;
+// each seat's guest the client of its seat), through the service's link
+// pipe; when the room ends (STOP, the game closed or changed, NETPLAY off,
+// networking off) it is taken back. Not under the network lock (netplay_link.h).
+// If it can't go on, it isn't tried again until the room or its game ends.
 void guest_netplay_follow(App* app)
 {
     const GuestSession* session = &app->guest.session;
     bool same_game = guest_session_same_game(session, app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str());
     bool want = session->live && session->netplay && same_game && app->net.running && game_running(app) &&
                 app->second.session_made;
-    if (want && !app->guest.netpacket_net)
+    if (!want)
+    {
+        app->guest.netpacket_failed = false;
+    }
+    if (want && !app->guest.netpacket_net && !app->guest.netpacket_failed)
     {
         app_second_set_netplay(app, true);   // the local LINK CABLE's consoles stop first
         app->guest.netpacket_net = netplay_link_on(&app->second.session, &app->net_service.link,
                                                    LibretroNetpacketRole::server, NET_GUEST_NETPLAY_HOST);
+        app->guest.netpacket_failed = !app->guest.netpacket_net;
         app_second_set_netplay(app, app->guest.netpacket_net || app->join.netpacket_net);
     }
     else if (!want && app->guest.netpacket_net)
@@ -401,9 +408,7 @@ void handle_links(App* app)
     while (app_links_next(&app->links, &link))
     {
         SDL_RaiseWindow(app->shell.window);
-        // A guest link (piccolo://join/...): guests play in piccoletto; piccolo
-        // has no player of its own yet (it may get one), so it only says so
-        // (Andrés, testing round 3: no more handing it to the browser).
+        // A guest link (piccolo://join/..., or the beacon's https:// one):
         // piccolo joins it (Andrés, 2026-12-28): a LINK room opens JOIN
         // (app_join.h); a STREAM room says so there. Joining needs no
         // EXPERIMENTAL check, so a link works in the browser too; NETPLAY

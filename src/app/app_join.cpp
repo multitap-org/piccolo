@@ -25,6 +25,7 @@
 #include "app_guest.h"
 #include "app_net.h"
 #include "app_second.h"
+#include "app_settings.h"
 #include "app_share.h"
 
 // While the room's core is missing (or the wrong one) and the window is up,
@@ -100,13 +101,16 @@ static const char* end_text(App* app, const LinkJoin* join)
     case LinkJoinEnd::cancelled:
     case LinkJoinEnd::game_stopped:
         return piccolo_text(&app->strings, Str::status_join_left);
+    case LinkJoinEnd::start_failed:
+        return piccolo_text(&app->strings, Str::status_join_start_failed);
+    case LinkJoinEnd::after_host:   // THE HOST LEFT was said when it did
     case LinkJoinEnd::none:
         break;
     }
     return nullptr;
 }
 
-// A guest link opened while NETPLAY is on (handle_links): a join starts,
+// A guest link opened (handle_links): a join starts,
 // connected as a guest through the link's beacon, and JOIN opens. A join
 // already going is left first (its game, if any, runs on alone). False when
 // the connection can't start (no network: the status says so).
@@ -131,6 +135,8 @@ bool app_join_link(App* app, const NetGuestLink* link, const char* beacon)
     }
     join->service_running = true;
     net_client_service_lock(&join->service);
+    // The host lists us by our NICKNAME (else the device's name), as piccoletto does.
+    net_client_set_name(&join->service.client, app_user_name(app));
     bool joining = net_client_join_guest_named(&join->service.client, beacon, link);
     net_client_service_unlock(&join->service);
     if (!joining)
@@ -244,16 +250,45 @@ static void check_core(App* app, uint64_t now_ms)
     }
 }
 
+// Whether the game that runs is the room's: the room's core with the picked game.
+static bool room_game_runs(const App* app)
+{
+    const AppJoin* join = &app->join;
+    return game_running(app) && app->session.host != nullptr && !join->join.core_path.empty() &&
+           std::strcmp(host_fs_file_name(app->session.host->core_path), host_fs_file_name(join->join.core_path.c_str())) == 0 &&
+           std::strcmp(host_fs_file_name(app->files.marker_content_path.c_str()), host_fs_file_name(join->join.game_path.c_str())) == 0;
+}
+
 // The game the room's join started (from `starting` on): its core said to
 // the host once it runs (our netpacket on the network as our seat's
-// client), the host told when it stops.
+// client), the host told when it stops. Only JOIN's own start counts: a game
+// that ran before it isn't the room's, and a later start (RELOAD, another
+// game) ends the join.
 static void follow_game(App* app, uint64_t now_ms)
 {
     AppJoin* join = &app->join;
     bool ours = false;
-    if (game_running(app) && app->session.host != nullptr && !join->join.core_path.empty())
+    if (join->join.step == LinkJoinStep::starting)
     {
-        ours = std::strcmp(host_fs_file_name(app->session.host->core_path), host_fs_file_name(join->join.core_path.c_str())) == 0;
+        // Still on its way: the pending start, or SAFE START asking. With
+        // neither, the start went through or never happened (SAFE START
+        // closed without starting returns before it counts).
+        if (app->game.has_pending_start || app->files.safe_start_open)
+        {
+            return;
+        }
+        if (app->files.game_starts == join->pressed_starts || !room_game_runs(app))
+        {
+            SDL_Log("Join: the game didn't start, leaving the room");
+            link_join_start_failed(&join->join, now_ms);
+            return;
+        }
+        join->game_starts = app->files.game_starts;
+        ours = true;
+    }
+    else
+    {
+        ours = room_game_runs(app) && app->files.game_starts == join->game_starts;
     }
     LinkJoinGameAction action = link_join_game(&join->join, ours, app->second.leader.netpacket_given, now_ms);
     if (action == LinkJoinGameAction::send_core)
@@ -408,6 +443,7 @@ void app_join_apply(App* app, const JoinWindowAction* action)
         std::snprintf(choice.content_path, sizeof(choice.content_path), "%s", join->join.game_path.c_str());
         app->game.pending_start = choice;
         app->game.has_pending_start = true;
+        join->pressed_starts = app->files.game_starts;
         join->window.open = false;
         SDL_Log("Join: starting %s with %s", choice.content_path, choice.core_path);
     }

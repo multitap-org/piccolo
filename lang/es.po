@@ -6136,6 +6136,10 @@ msgctxt "status_join_left"
 msgid "LEFT THE ROOM"
 msgstr "SALISTE DE LA SALA"
 
+msgctxt "status_join_start_failed"
+msgid "THE GAME DIDN'T START, SO THIS DEVICE LEFT THE ROOM"
+msgstr "EL JUEGO NO ARRANCÓ, ASÍ QUE ESTE DISPOSITIVO SALIÓ DE LA SALA"
+
 msgctxt "status_join_no_network"
 msgid "THE NETWORK COULDN'T START, SO THE ROOM CAN'T BE JOINED"
 msgstr "LA RED NO PUDO INICIARSE, ASÍ QUE NO SE PUEDE ENTRAR A LA SALA"
