@@ -1,6 +1,6 @@
 #pragma once
 
-// REMOTE PLAY's guest-link session, with no GUI: a link live on the
+// NETPLAY's guest-link session, with no GUI: a link live on the
 // NetAccess for one game, its card on the beacon, and what each guest was told.
 // The window (guest_window.h) shows it and passes the presses on; the app
 // (app_guest.cpp) gathers what it knows (the settings, the running game, the
@@ -8,7 +8,7 @@
 //
 // What keeps it: closing the window; a hard reset (the same core and content
 // started again, Andrés, 2026-11-25).
-// What ends it (guest_session_end; the app decides when): STOP REMOTE PLAY,
+// What ends it (guest_session_end; the app decides when): STOP NETPLAY,
 // the game closing, another game or core loading (a guest can't control
 // what's shown, so the host can't swap games under it), networking stopping,
 // and quitting.
@@ -51,7 +51,7 @@
 // MODE: what CREATE LINK opens.
 enum class GuestSessionMode
 {
-    stream,   // guests stream the game in piccoletto (REMOTE PLAY as it was)
+    stream,   // guests stream the game in piccoletto (the guest links as they were before LINK)
     link,     // a netplay LINK room: each guest runs its own console
 };
 

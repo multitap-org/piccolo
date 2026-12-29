@@ -3,7 +3,7 @@
 // A text as a QR code, drawn on a retroui canvas: dark modules on white with the
 // quiet zone scanners want (4 modules), each module a whole number of pixels.
 //
-// REMOTE PLAY > INVITE shows its link as one (Andrés, 2026-12-04).
+// NETPLAY > INVITE shows its link as one (Andrés, 2026-12-04).
 
 #include <cstdint>
 #include <string>

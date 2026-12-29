@@ -45,9 +45,9 @@ struct AppNet
     bool       load_refused = false; // SAFE START was closed (maybe under the lock): the main loop answers the load
     NetRemote  net_remote = {};          // settings and actions from devices (net_remote.h)
     bool       net_remote_ready = false;
-    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY (PAIR, REMOTE PLAY
-    // TOGETHER): ENABLE NETWORKING and INTERNET on for this run only, never
-    // saved; changing the setting in SETTINGS ends them (session_switch.h).
+    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY (PAIR, NETPLAY): ENABLE
+    // NETWORKING and INTERNET on for this run only, never saved; changing
+    // the setting in SETTINGS ends them (session_switch.h).
     SessionSwitch network_switch;
     SessionSwitch internet_switch;
 };

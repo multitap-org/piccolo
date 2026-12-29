@@ -17,9 +17,9 @@
 //   | |T| [SOFT RESET ][HARD RESET   ] |   then the in-game widgets
 //   | |+| [CLOSE GAME                ] |
 //   | |o| ---------------------------- |
-//   | |=| [PORT MANAGER              ] |   tabs: GAME, SAVE STATES, REMOTE PLAY,
-//   | | | [SCREEN MANAGER            ] |   NETPLAY, CHEATS, ACHIEVEMENTS
-//   | | | [GAME DVR                  ] |   (the last three hidden for now),
+//   | |=| [PORT MANAGER              ] |   tabs: GAME, SAVE STATES, NETPLAY,
+//   | | | [SCREEN MANAGER            ] |   CHEATS, ACHIEVEMENTS
+//   | | | [GAME DVR                  ] |   (the last two hidden for now),
 //   | GAME: RESUME, THE QUICK SLOT...  |   CONTROLS, PICTURE, CORE OPTIONS
 //   +----------------------------------+
 //
@@ -76,8 +76,8 @@
 #include "core_config_window.h"   // its state and action: CORE OPTIONS, CONTROLS, SHADER
 #include "core_session.h"
 #include "input_hold.h"
-#include "guest_window.h"   // REMOTE PLAY > INVITE
-#include "net_window.h"     // REMOTE PLAY > PAIRING: the devices
+#include "guest_window.h"   // NETPLAY > INVITE
+#include "net_window.h"     // NETPLAY > PAIRING: the devices
 #include "pair_window.h"    // ... the process
 #include "qr_view.h"        // ... INVITE's link
 #include "localization.h"
@@ -94,7 +94,6 @@ struct AppShell;
 constexpr bool QUICK_MENU_QUICK_SLOTS_ON_LIST = true;    // QUICK SAVE / QUICK LOAD on the main list
 constexpr bool QUICK_MENU_TOUCH_RESUME_FIRST_TAP = true; // touch: RESUME acts on the first tap (BACK and X always do)
 // Not there yet: hidden (Andrés, 2026-12-02). true shows them greyed, IN DEVELOPMENT.
-constexpr bool QUICK_MENU_SHOW_NETPLAY = false;
 constexpr bool QUICK_MENU_SHOW_CHEATS = false;
 constexpr bool QUICK_MENU_SHOW_ACHIEVEMENTS = false;
 
@@ -127,9 +126,9 @@ enum class QuickMenuPress
     undo_load,    // UNDO LOAD: the game back as before the last state load
     image_settings,   // PICTURE: the PICTURE SETTINGS window, at PICTURE's scope
     shader_params,    // PICTURE: the PARAMETERS window, at PICTURE's scope
-    pair_code,    // REMOTE PLAY > PAIRING: GENERATE PAIRING CODE
+    pair_code,    // NETPLAY > PAIRING: GENERATE PAIRING CODE
     pair_device,  // ... PAIR A DEVICE
-    invite,       // REMOTE PLAY > INVITE opened
+    invite,       // NETPLAY > INVITE opened
     screen_manager,   // PICTURE > SCREEN LAYOUT: SCREEN MANAGER (over the menu), writing at SCOPE
     port_manager,     // GAME's widgets: PORT MANAGER, as its hotkey (over the menu)
     screen_manager_widget,   // ... SCREEN MANAGER, as its hotkey (over the menu)
@@ -144,9 +143,8 @@ enum class QuickMenuPage
 {
     list,           // GAME
     states,         // SAVE STATES
-    remote,         // REMOTE PLAY
-    netplay,        // placeholders (QUICK_MENU_SHOW_*): greyed, IN DEVELOPMENT
-    cheats,
+    remote,         // NETPLAY
+    cheats,         // placeholders (QUICK_MENU_SHOW_*): greyed, IN DEVELOPMENT
     achievements,
     controls,       // the ports' core devices; the rest is PORT MANAGER's
     picture,        // the shader, the filter, COLOR and GEOMETRY
@@ -190,7 +188,7 @@ enum class QuickMenuSub
     paired,    // ... PAIRED WITH
     device,    // ... a paired device
     unsigned_build,   // ... the question before granting (net_caps_ui.h)
-    invite,    // REMOTE PLAY: INVITE
+    invite,    // NETPLAY: INVITE
     guest,     // ... a guest
     count,
 };
@@ -227,7 +225,7 @@ struct QuickMenu
     QuickMenuPicker back_to = QuickMenuPicker::none;  // the list closed: the focus goes back to its row
     uint32_t        sub_index = 0;        // which of several rows opened `sub`
     uint32_t        sub_from_index = 0;
-    // REMOTE PLAY: whose page it is, and the UNSIGNED BUILD question.
+    // NETPLAY: whose page it is, and the UNSIGNED BUILD question.
     char            title[QUICK_MENU_TEXT_MAX] = {};
     uint8_t         device_key[NET_KEY_SIZE] = {};
     uint32_t        guest_peer = 0;
@@ -290,7 +288,7 @@ struct QuickMenuState
     char                numbers[QUICK_MENU_SLOTS][4] = {};   // "3": SAVE STATES' row
     char                slot_names[QUICK_MENU_SLOTS][QUICK_MENU_LABEL_MAX] = {};   // "SLOT 3": its help's name
     char                when[QUICK_MENU_LABEL_MAX] = {};   // the selected slot's date and time, "2026-11-25 14:32" ("": empty)
-    // REMOTE PLAY (filled by app_ui.cpp under the network lock); nullptr: not now.
+    // NETPLAY (filled by app_ui.cpp under the network lock); nullptr: not now.
     const NetWindowState*  net = nullptr;          // PAIRING: the paired devices
     const PairWindowState* pair = nullptr;         // ... and the process
     const PairWindow*      pair_window = nullptr;

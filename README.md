@@ -80,7 +80,7 @@ macOS builds but isn't tested.
   game, piccolo hides behind a tray icon).
 - Across the internet through a beacon (IPv6 and IPv4, hole punching);
   WebRTC data channels where libdatachannel is built in.
-- **TOOLS > REMOTE PLAY...**: a link for the game that runs; guests open it
+- **TOOLS > NETPLAY...**: a link for the game that runs; guests open it
   in piccoletto and join as players (each on a free port) or
   spectators. HARD RESET keeps them; changing the game or core ends it.
 - **TOOLS > FILE TRANSFER...**: browse another piccolo's game folders (SHARE

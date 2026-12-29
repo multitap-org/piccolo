@@ -18,7 +18,7 @@
 #include "web_commands.h"
 #include "web_document.h"
 
-// REMOTE PLAY's, filled while its tab is up (nullptr: not there).
+// NETPLAY's, filled while its tab is up (nullptr: not there).
 struct WebQuickRemote
 {
     const GuestSession*     session = nullptr;
@@ -59,7 +59,7 @@ struct WebQuickAction
     uint32_t       slot = 0;
     bool           tab = false;          // go to `page`
     QuickMenuPage  page = QuickMenuPage::list;
-    GuestWindowAction guest;         // REMOTE PLAY
+    GuestWindowAction guest;         // NETPLAY
     CoreOptionsUiAction option;      // CORE SETTINGS: at SAVE TO's layer
     bool           device_picked = false;   // CONTROLS: `port` uses `device`
     uint32_t       port = 0;
@@ -69,7 +69,7 @@ struct WebQuickAction
 // The tabs, in the menu's order.
 uint32_t web_quick_tabs();
 QuickMenuPage web_quick_tab_page(uint32_t index);
-// Is it one of them? (NETPLAY and the others still hidden aren't.)
+// Is it one of them? (CHEATS and the others still hidden aren't.)
 bool web_quick_draws(QuickMenuPage page);
 
 // Each writes its part into a document that is open. A tab of the schema

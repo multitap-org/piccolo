@@ -205,7 +205,9 @@ void guest_update_locked(App* app)
     guest_session_tell_ports(session, access, &app->net.input_net, &app->input);
 }
 
-// JOIN A ROOM's PASTE: the clipboard's text into the field.
+// JOIN A ROOM's PASTE: the clipboard's text into the field. SDL gives ""
+// for an empty clipboard, which leaves the field as it was. (Not in the
+// browser: PASTE is greyed there, guest_window_state.)
 static void guest_paste_link(App* app)
 {
     char* text = SDL_GetClipboardText();

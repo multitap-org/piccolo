@@ -531,7 +531,7 @@ uint32_t screen_color(const App* app, const RetroUiPalette* palette)
 // picture, in the theme's color (Andrés, testing round 3: black looked like
 // the background had gone). One backdrop for everything (testing round 1):
 // with or without a game, and also for the windows that open over the game
-// itself (a pairing request, PAIR, REMOTE PLAY), but never under the DVR.
+// itself (a pairing request, PAIR, NETPLAY), but never under the DVR.
 // Widgets and modals don't dim the screen themselves. ARGB; alpha 0 for none.
 uint32_t menu_backdrop(const App* app)
 {

@@ -79,7 +79,7 @@ static void follow_quick_menu(App* app, const WebQuickAction* action)
     }
 }
 
-// What REMOTE PLAY's tab shows; kept while the documents are written.
+// What NETPLAY's tab shows; kept while the documents are written.
 struct RemoteShown
 {
     GuestWindowState guest;

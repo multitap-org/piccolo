@@ -19,7 +19,7 @@
 //                no tabs of its own (Andrés, 2026-12-21); each opens its window,
 //                as from the menu bar. PORT MANAGER, SCREEN MANAGER and GAME DVR
 //                stay the QUICK MENU's (its GAME tab), as widgets of their own;
-//                PAIR too (its REMOTE PLAY tab)
+//                PAIR too (its NETPLAY tab)
 //   MAIN MENU    no tabs of its own: LOAD GAME, CLOSE GAME, the PICCOLO
 //                group (DEBUG, ABOUT) and QUIT; the game's actions are the
 //                QUICK MENU's (Andrés, 2026-12-21)
@@ -84,7 +84,7 @@ PanelFootTab panel_foot_tab(uint32_t index);
 
 // TOOLS on a phone lists the tools that need no game: false for the game's
 // widgets (PORT MANAGER, SCREEN MANAGER, GAME DVR), which the QUICK MENU's
-// GAME tab opens (Andrés, 2026-12-20), for PAIR, which its REMOTE PLAY tab
+// GAME tab opens (Andrés, 2026-12-20), for PAIR, which its NETPLAY tab
 // has (2026-12-21), and for whatever isn't a tool.
 bool panel_tool_listed(MenuAction action);
 

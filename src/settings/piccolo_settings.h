@@ -124,7 +124,7 @@ constexpr const char* PICCOLO_NET_USER_NAME = "net_user_name";   // who plays he
 constexpr const char* PICCOLO_MINIMIZE_TO_TRAY = "minimize_to_tray";
 constexpr const char* PICCOLO_TRAY_MUTE = "tray_mute";
 constexpr const char* PICCOLO_TRAY_RESTORE = "tray_restore";
-// REMOTE PLAY's PLAYERS and SPECTATORS, as last left there (no rows in SETTINGS).
+// NETPLAY's PLAYERS and SPECTATORS, as last left there (no rows in SETTINGS).
 constexpr const char* PICCOLO_GUEST_PLAYERS = "guest_players";
 constexpr const char* PICCOLO_GUEST_SPECTATORS = "guest_spectators";
 constexpr const char* PICCOLO_NET_INTERNET = "net_internet";   // paired devices from outside, through the beacon
@@ -166,7 +166,7 @@ constexpr const char* PICCOLO_EXPERIMENTAL_LINK_CABLE = "experimental_link_cable
 // row, and the cores run with none (the value is kept).
 constexpr const char* PICCOLO_EXPERIMENTAL_RUN_AHEAD = "experimental_run_ahead";
 // NETPLAY (Andrés, 2026-12-28): playing with other devices over the network,
-// each running its own console (a LINK room: REMOTE PLAY's MODE, the JOIN
+// each running its own console (a LINK room: NETPLAY's MODE, the JOIN
 // window for a guest link; app_guest.h, app_join.h). Off: no MODE, guest
 // links say REMOTE PLAY UNSUPPORTED as before, and a LINK room or a join
 // that runs ends.

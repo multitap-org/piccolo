@@ -57,12 +57,14 @@
 // hidden, as in the QUICK MENU).
 //
 // Split like every window: guest_window_state fills what the window shows
-// from the NetAccess (no GUI), guest_window_draw draws it from the
+// from the NetAccess (no GUI), guest_window_text.cpp has the texts and rules
+// the QUICK MENU and the browser's page share (no GUI), guest_window_draw draws it from the
 // GuestSession (without writing it) and records what was pressed, and
 // guest_window_apply stores the presses that are the session's (GUESTS, ROLE,
 // KICK, the link copied) through guest_session_* under the network lock (no
-// GUI). CREATE LINK, REFRESH LINK, STOP NETPLAY, PASTE and JOIN need the
-// app: apply hands them back to app_guest.cpp.
+// GUI). CREATE LINK, REFRESH LINK and STOP NETPLAY need the app: apply hands
+// them back to app_guest.cpp. PASTE and JOIN are the app's alone:
+// guest_apply takes them before apply is called.
 //
 // The window keeps only what it shows: whether it is open, its tab, the
 // preview, the link's QR and the link being typed.
@@ -141,6 +143,7 @@ struct GuestWindowState
     bool             game = false;               // a game runs (a link needs one)
     bool             internet = false;           // the beacon is on (a link needs it)
     bool             clipboard = true;           // there's one to copy the link to
+    bool             paste = true;               // JOIN A ROOM's PASTE can read it (not in a browser, guest_window_state)
     bool             link_offered = false;       // MODE shows: NETPLAY is on and the core gave netpacket
     GuestWindowGuest guests[NET_MAX_PEERS];
     uint32_t         failures = 0;               // COULDN'T CONNECT
@@ -165,7 +168,8 @@ struct GuestWindowAction
 // Opens the window (the caller has filled the session's `title` and `frame`
 // for the running game): on HOST THIS GAME while `game` runs, else on JOIN A ROOM.
 void guest_window_open(GuestWindow* window, bool game);
-// JOIN A ROOM's field gets `text` (PASTE), its spaces and line breaks around it dropped.
+// JOIN A ROOM's field gets `text` (PASTE), its spaces and line breaks around
+// it dropped. Nothing changes when that leaves nothing (an empty clipboard).
 void guest_window_set_join_link(GuestWindow* window, const char* text);
 
 // Under the network lock (`access` nullptr: the network is off). `game`: a

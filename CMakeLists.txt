@@ -235,6 +235,7 @@ set(PICCOLO_SOURCES
     src/windows/load_game_page.cpp
     src/windows/load_game_rules.cpp
     src/windows/guest_window.cpp
+    src/windows/guest_window_text.cpp
     src/windows/join_window.cpp
     src/windows/adjust_panel.cpp
     src/windows/image_window.cpp
@@ -717,6 +718,7 @@ if(MULTITAP_BUILD_TESTS)
     # SETTINGS in the browser's page (web_shell.h): the documents, their revisions, and the page's commands.
     piccolo_add_test(web_shell
                      SOURCES tests/web_shell_test.cpp src/ui/web_page.cpp src/ui/web_quick.cpp src/ui/web_quick_remote.cpp src/ui/web_shell.cpp
+                             src/windows/guest_window_text.cpp src/net/guest_session.cpp src/net/guest_card.cpp
                              src/ui/web_input.cpp src/ui/web_network.cpp src/ui/web_question.cpp
                              src/ui/web_system.cpp src/ui/help_sections.cpp src/widgets/quick_menu_pages.cpp
                              src/windows/input_window.cpp src/windows/settings_pages.cpp src/windows/panel_strip.cpp src/windows/net_caps_ui.cpp src/windows/net_window.cpp
@@ -901,7 +903,7 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(session_switch SOURCES tests/session_switch_test.cpp src/net/session_switch.cpp
                      PASS "session switch: all checks passed")
 
-    # REMOTE PLAY's guest-link session (its preparing time-out, the card's refresh, ending, GUESTS / ROLE), no GUI.
+    # NETPLAY's guest-link session (its preparing time-out, the card's refresh, ending, GUESTS / ROLE), no GUI.
     # The card's upload fails at once without PICCOLO_GUEST_CARD (no HTTP): no beacon is needed.
     piccolo_add_test(guest_session
                      SOURCES tests/guest_session_test.cpp src/net/guest_session.cpp src/net/guest_card.cpp

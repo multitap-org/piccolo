@@ -1,5 +1,8 @@
-// The QUICK MENU's REMOTE PLAY in the browser's page (web_quick.h): the link
-// for guests and who is in, as the desktop window has them.
+// The QUICK MENU's NETPLAY in the browser's page (web_quick.h): MODE, the
+// link for guests and who is in, as the native QUICK MENU has them
+// (quick_menu_remote.cpp). A browser piccolo can host a LINK room too: its
+// network (WebRTC) and the link session are the same as on desktop, so MODE
+// shows when NETPLAY is on and the core gave netpacket (guest_window.h).
 
 #include "web_quick.h"
 
@@ -40,6 +43,28 @@ static void open_row(WebDocument* document, const char* key, const char* type, c
 static void write_action(WebDocument* document, const char* key, const char* label, const char* help)
 {
     open_row(document, key, "action", label, help);
+    web_document_close(document, '}');
+}
+
+// MODE: STREAM or LINK (guest_window_shows_mode). Its help says what the
+// mode does and, with a link live, that changing it makes a new one.
+static const char* const MODE_IDS[2] = {"stream", "link"};
+
+static void write_mode(WebDocument* document, const Localization* strings, const WebQuickRemote* remote)
+{
+    char help[384] = {};
+    guest_window_mode_help(remote->session, remote->guest, help, sizeof(help));
+    open_row(document, "remote:mode", "enum", piccolo_text(strings, Str::guests_mode), help);
+    web_document_open(document, "options", '[');
+    const Str names[2] = {Str::guests_mode_stream, Str::guests_mode_link};
+    for (uint32_t i = 0; i < 2; i++)
+    {
+        web_document_open(document, nullptr, '{');
+        web_document_string(document, "value", MODE_IDS[i]);
+        web_document_string(document, "label", piccolo_text(strings, names[i]));
+        web_document_close(document, '}');
+    }
+    web_document_close(document, ']');
     web_document_close(document, '}');
 }
 
@@ -101,6 +126,10 @@ static void write_invite(WebDocument* document, const Localization* strings, con
     const GuestWindowState* guests = remote->guest;
     open_section(document, "invite", piccolo_text(strings, Str::quick_menu_invite),
                  piccolo_text(strings, Str::quick_menu_invite_help));
+    if (guest_window_shows_mode(session, guests))
+    {
+        write_mode(document, strings, remote);
+    }
     if (link_shown(session))
     {
         // The page copies it itself: a browser allows that only right after the press.
@@ -116,8 +145,17 @@ static void write_invite(WebDocument* document, const Localization* strings, con
         web_document_close(document, '}');
         write_action(document, "remote:create", piccolo_text(strings, Str::guests_make), "");
     }
-    write_seats(document, "remote:players", piccolo_text(strings, Str::guests_players));
-    write_seats(document, "remote:spectators", piccolo_text(strings, Str::guests_spectators));
+    // A LINK room has its consoles' seats, not PLAYERS and SPECTATORS.
+    if (!guest_window_shows_link(session, guests))
+    {
+        write_seats(document, "remote:players", piccolo_text(strings, Str::guests_players));
+        write_seats(document, "remote:spectators", piccolo_text(strings, Str::guests_spectators));
+    }
+    if (session->live)
+    {
+        open_row(document, "remote:count", "info", piccolo_text(strings, Str::guests_in_now), "");
+        web_document_close(document, '}');
+    }
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
     {
         if (guests->guests[peer].present)
@@ -173,14 +211,20 @@ static void write_seats_value(WebDocument* document, const char* key, int32_t se
     write_text(document, key, text);
 }
 
-// "PLAYER, PORT 2 · 34 MS", or SPECTATOR when it watches.
-static void write_guest_value(WebDocument* document, const Localization* strings, const GuestWindowGuest* guest, uint32_t peer)
+// "PLAYER, PORT 2 · 34 MS", or SPECTATOR when it watches; in a LINK room
+// "CONSOLE 2 · PLAYING · 34 MS", as in the window.
+static void write_guest_value(WebDocument* document, const WebQuickRemote* remote, const Localization* strings,
+                              const GuestWindowGuest* guest, uint32_t peer)
 {
     char key[32];
     char role[96];
     char text[128];
     std::snprintf(key, sizeof(key), "remote:guest:%u", peer);
-    if (guest->port != INPUT_NO_PORT)
+    if (guest_window_shows_link(remote->session, remote->guest))
+    {
+        guest_window_link_role(remote->guest, guest, role, sizeof(role));
+    }
+    else if (guest->port != INPUT_NO_PORT)
     {
         std::snprintf(role, sizeof(role), "%s %d", piccolo_text(strings, Str::guests_player_port), guest->port + 1);
     }
@@ -220,13 +264,34 @@ void web_quick_remote_values(WebDocument* document, const Localization* strings,
         web_document_open(document, "remote:refresh", '{');
         web_document_bool(document, "enabled", ready);
         web_document_close(document, '}');
-        write_seats_value(document, "remote:players", session->players);
-        write_seats_value(document, "remote:spectators", session->spectators);
+        bool link_room = guest_window_shows_link(session, remote->guest);
+        if (guest_window_shows_mode(session, remote->guest))
+        {
+            write_text(document, "remote:mode", MODE_IDS[guest_window_mode(session, remote->guest) == GuestSessionMode::link ? 1 : 0]);
+        }
+        if (!link_room)
+        {
+            write_seats_value(document, "remote:players", session->players);
+            write_seats_value(document, "remote:spectators", session->spectators);
+        }
+        if (session->live)
+        {
+            char count[128];
+            if (link_room)
+            {
+                guest_window_link_count(remote->guest, count, sizeof(count));
+            }
+            else
+            {
+                guest_window_count(remote->guest, session->players, session->spectators, count, sizeof(count));
+            }
+            write_text(document, "remote:count", count);
+        }
         for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
         {
             if (remote->guest->guests[peer].present)
             {
-                write_guest_value(document, strings, &remote->guest->guests[peer], peer);
+                write_guest_value(document, remote, strings, &remote->guest->guests[peer], peer);
             }
         }
         write_seats_value(document, "remote:failures", static_cast<int32_t>(remote->guest->failures));
@@ -235,8 +300,37 @@ void web_quick_remote_values(WebDocument* document, const Localization* strings,
 
 // --- What the page does -----------------------------------------------------------
 
+// MODE: the other mode, picked on the page (guest_apply makes a new link
+// when one of the other mode is live).
+static bool set_mode(const WebQuickRemote* remote, const char* text, GuestWindowAction* action)
+{
+    if (remote->guest == nullptr || !guest_window_shows_mode(remote->session, remote->guest))
+    {
+        return false;
+    }
+    GuestSessionMode mode = GuestSessionMode::stream;
+    if (std::strcmp(text, MODE_IDS[1]) == 0)
+    {
+        mode = GuestSessionMode::link;
+    }
+    else if (std::strcmp(text, MODE_IDS[0]) != 0)
+    {
+        return false;
+    }
+    if (mode != guest_window_mode(remote->session, remote->guest))
+    {
+        action->mode_changed = true;
+        action->mode = mode;
+    }
+    return true;
+}
+
 bool web_quick_remote_set(const WebQuickRemote* remote, const char* key, const char* text, GuestWindowAction* action)
 {
+    if (std::strcmp(key, "remote:mode") == 0 && remote->session != nullptr)
+    {
+        return set_mode(remote, text, action);
+    }
     bool players = std::strcmp(key, "remote:players") == 0;
     if ((!players && std::strcmp(key, "remote:spectators") != 0) || remote->session == nullptr)
     {

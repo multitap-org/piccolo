@@ -492,12 +492,25 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
 }
 
 // The two modes, splitting the full width; the one not in use is greyed out
-// while a step of the other is in progress.
+// while a step of the other is in progress. PAGE LEFT / RIGHT switch them as
+// every window's tabs (retro_ui_tab_switch), never to a greyed one.
 static void draw_modes(PairWindow* window, const Pairing* pairing, const Localization* strings)
 {
     if (!retro_ui_begin_tabs("pair_modes"))
     {
         return;
+    }
+    int current = window->mode == PairMode::code ? 1 : 0;
+    int asked = retro_ui_tab_switch(current, 2);
+    if (asked >= 0 && asked != current && !window->select_mode)
+    {
+        PairMode other = asked == 1 ? PairMode::code : PairMode::device;
+        bool greyed = other == PairMode::code ? device_in_progress(pairing) : code_in_progress(pairing);
+        if (!greyed)
+        {
+            window->mode = other;
+            window->select_mode = true;
+        }
     }
     bool select = window->select_mode;
     window->select_mode = false;

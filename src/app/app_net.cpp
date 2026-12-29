@@ -228,8 +228,8 @@ void net_answer_load_refused(App* app)
 
 // --- ENABLE NETWORK / ENABLE INTERNET DISCOVERY -------------------------------
 
-// The network windows' buttons (PAIR's GENERATE PAIRING CODE, REMOTE PLAY
-// TOGETHER): on for this run, piccolo.cfg untouched (net_update starts it).
+// The network windows' buttons (PAIR's GENERATE PAIRING CODE, NETPLAY): on
+// for this run, piccolo.cfg untouched (net_update starts it).
 void net_enable_for_session(App* app)
 {
     SDL_Log("Network: on for this run (ENABLE NETWORK)");

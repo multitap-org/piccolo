@@ -353,7 +353,7 @@ static void params_window_changes(App* app, const ParamsWindowState* state, cons
     }
 }
 
-// QUICK MENU > REMOTE PLAY: PAIRING's devices and process, INVITE's guests.
+// QUICK MENU > NETPLAY: PAIRING's devices and process, INVITE's guests.
 static void quick_remote_view(App* app, UiView* view)
 {
     const QuickMenu* menu = &app->modes.quick_menu;
@@ -649,7 +649,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         pair_window_state(&view->pair, &app->strings, pair_link, app->net.running, net_enabled_now(app), app->net.port,
                           net_internet_now(app), unreadable);
     }
-    // TOOLS > REMOTE PLAY: reads the NetAccess, so under the lock.
+    // TOOLS > NETPLAY: reads the NetAccess, so under the lock.
     view->guest_shown = app->guest.guest_window.open;
     if (view->guest_shown)
     {

@@ -38,8 +38,8 @@ constexpr float TAB_HEIGHT = 20.0f;
 
 // The tabs' icons, in QuickMenuPage's order.
 static constexpr UiIcon GLYPHS[static_cast<uint32_t>(QuickMenuPage::count)] = {
-    UiIcon::game,         UiIcon::states, UiIcon::remote,  UiIcon::netplay, UiIcon::cheats,
-    UiIcon::achievements, UiIcon::input,  UiIcon::picture, UiIcon::core,
+    UiIcon::game,  UiIcon::states,  UiIcon::remote, UiIcon::cheats, UiIcon::achievements,
+    UiIcon::input, UiIcon::picture, UiIcon::core,
 };
 
 // ---------------------------------------------------------------------------
@@ -432,8 +432,6 @@ QuickTabInfo quick_tab_info(QuickMenuPage page)
         return {Str::quick_menu_tab_states, Str::quick_menu_states_help, true, true};
     case QuickMenuPage::remote:
         return {Str::quick_menu_remote, Str::quick_menu_remote_help, true, true};
-    case QuickMenuPage::netplay:
-        return {Str::quick_menu_netplay, Str::quick_menu_not_yet, QUICK_MENU_SHOW_NETPLAY, false};
     case QuickMenuPage::cheats:
         return {Str::quick_menu_cheats, Str::quick_menu_not_yet, QUICK_MENU_SHOW_CHEATS, false};
     case QuickMenuPage::achievements:
@@ -1601,7 +1599,6 @@ void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenu
     case QuickMenuPage::remote:
         y = quick_menu_draw_remote(&ui, menu, state, &frame, x, width, y, action);
         break;
-    case QuickMenuPage::netplay:
     case QuickMenuPage::cheats:
     case QuickMenuPage::achievements:
         y = draw_not_yet(&ui, state, x, y);

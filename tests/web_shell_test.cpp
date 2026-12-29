@@ -599,7 +599,7 @@ static void test_hud()
     check(piccolo_settings_statistics(&page.settings) == PICCOLO_STATISTICS_FPS, "the square is STATISTICS' switch");
 }
 
-// REMOTE PLAY: the link, its seats and the guests.
+// NETPLAY: MODE, the link, its seats and the guests.
 static void test_quick_remote()
 {
     Page page;
@@ -610,6 +610,7 @@ static void test_quick_remote()
     guests.network_enabled = true;
     guests.internet = true;
     guests.game = true;
+    guests.strings = page.view.strings;
     page.quick.remote.session = &session;
     page.quick.remote.guest = &guests;
     page.quick.on_top = true;
@@ -622,6 +623,7 @@ static void test_quick_remote()
     }
     frame(&page);
     check(has(value_of(&page, "remote:link"), "NO LINK YET") && !says(&page, SCHEMA, "remote:copy"), "no link yet");
+    check(!says(&page, SCHEMA, "remote:mode") && says(&page, SCHEMA, "remote:players"), "no MODE without NETPLAY's LINK");
     send(&page, WebShellCommand::run, 0, "remote:create", nullptr);
     check(frame(&page).quick.guest.press == GuestWindowPress::make_link, "CREATE LINK");
     page.quick.remote.blocked = "NETWORKING IS OFF";
@@ -652,7 +654,27 @@ static void test_quick_remote()
     action = frame(&page);
     check(action.quick.guest.kick && !action.quick.guest.ban && action.quick.guest.kick_peer == 1, "KICK");
     send(&page, WebShellCommand::run, 0, "remote:stop", nullptr);
-    check(frame(&page).quick.guest.press == GuestWindowPress::end, "STOP REMOTE PLAY");
+    check(frame(&page).quick.guest.press == GuestWindowPress::end, "STOP NETPLAY");
+
+    // A LINK room (NETPLAY on, the core gave netpacket): MODE, the consoles
+    // in place of PLAYERS and SPECTATORS, each guest by its console.
+    guests.link_offered = true;
+    session.mode = GuestSessionMode::link;
+    session.netplay = true;
+    guests.guests[1].netplay_seat = 1;
+    guests.guests[1].netplay_ready = true;
+    page.now += WEB_SHELL_INTERVAL_MS;
+    frame(&page);
+    check(says(&page, SCHEMA, "remote:mode") && !says(&page, SCHEMA, "remote:players") &&
+          !says(&page, SCHEMA, "remote:spectators"), "a LINK room: MODE, and no PLAYERS or SPECTATORS");
+    check(has(value_of(&page, "remote:mode"), "\"link\""), "... MODE says LINK");
+    check(has(value_of(&page, "remote:guest:1"), "CONSOLE 2"), "... a guest by its console");
+    check(has(value_of(&page, "remote:count"), "GUESTS 1 OF 3"), "... and how many are in");
+    send(&page, WebShellCommand::set, 0, "remote:mode", "stream");
+    action = frame(&page);
+    check(action.quick.guest.mode_changed && action.quick.guest.mode == GuestSessionMode::stream, "MODE to STREAM");
+    send(&page, WebShellCommand::set, 0, "remote:mode", "link");
+    check(!frame(&page).quick.guest.mode_changed, "... and the mode it is changes nothing");
 }
 
 // The sidebar closed: nothing is written, and what was sent still runs.

@@ -47,6 +47,6 @@ bool quick_sub_row(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, Qu
 // Two labels share a row.
 bool quick_pair_fits(const TouchUi* ui, const char* first, const char* second, float half);
 
-// REMOTE PLAY (quick_menu_remote.cpp).
+// NETPLAY (quick_menu_remote.cpp).
 float quick_menu_draw_remote(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                              float width, float y, QuickMenuAction* action);

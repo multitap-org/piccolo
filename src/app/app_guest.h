@@ -1,6 +1,6 @@
 #pragma once
 
-// REMOTE PLAY's guest links: the link, its card on the beacon, the window;
+// NETPLAY's guest links: the link, its card on the beacon, the window;
 // and piccolo:// links handed to piccolo (a guest link among them).
 // (app_guest.cpp; each function's comment is at its definition.)
 
@@ -15,11 +15,11 @@
 
 struct App;
 
-// REMOTE PLAY's guest links: what app_guest.cpp keeps between frames (app->guest).
+// NETPLAY's guest links: what app_guest.cpp keeps between frames (app->guest).
 struct AppGuest
 {
     GuestSession   session;            // the guest link: what it's for, its card, its guests (guest_session.h)
-    GuestWindow    guest_window;       // TOOLS > REMOTE PLAY (guest links)
+    GuestWindow    guest_window;       // TOOLS > NETPLAY (guest links, JOIN A ROOM)
     char       name[NET_MAX_PEERS][NET_GUEST_MAX_NAME + 1] = {};   // each guest's name: `closed` comes after
                                                                               // the peer was reset, with no name
     bool       beside = false;         // the page's ?invite: its guest plays port 1 beside whoever is there
@@ -36,7 +36,7 @@ void guest_load_seats(App* app);
 void guest_apply(App* app, const GuestWindowAction* action);
 void guest_end(App* app, NetAccess* access);
 void guest_update_locked(App* app);
-// Netplay LINK mode (REMOTE PLAY's MODE): every loop after net_update, and
+// Netplay LINK mode (NETPLAY's MODE): every loop after net_update, and
 // the access's netplay events (app_net.cpp's loop, under the network lock).
 bool guest_link_offered(const App* app);
 void guest_netplay_follow(App* app);

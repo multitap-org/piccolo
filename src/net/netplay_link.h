@@ -1,7 +1,7 @@
 #pragma once
 
 // Netplay LINK mode's plumbing between the network and the game's core, the
-// same on the host (REMOTE PLAY's LINK room, app_guest.cpp) and on a guest
+// same on the host (NETPLAY's LINK room, app_guest.cpp) and on a guest
 // (JOIN, app_join.cpp): host-libretro's netpacket goes out through a service's
 // link pipe (frontends-common's net_link_pipe.h), and what the pipe's sink
 // gets goes into the link session (libretro_netpacket.h).

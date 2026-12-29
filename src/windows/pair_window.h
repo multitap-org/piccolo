@@ -104,7 +104,7 @@ enum class PairMode : uint8_t
 struct PairWindow
 {
     bool            open = false;
-    bool            panel = false;         // QUICK MENU > REMOTE PLAY shows the process instead (never both)
+    bool            panel = false;         // QUICK MENU > NETPLAY shows the process instead (never both)
     PairMode        mode = PairMode::device;
     bool            select_mode = false;   // the drawing switches the tabs to `mode` (a request came)
     bool            raise = false;         // a device asks: the app brings the window over every other one
