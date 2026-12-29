@@ -133,7 +133,8 @@ void join_window_draw(JoinWindow* window, const JoinWindowState* state, RetroUiF
         buttons[0].enabled = state->may_join;
         if (!connecting)   // (nothing to pick before the room is known)
         {
-            buttons[0].help = piccolo_text(strings, state->may_join ? Str::join_join_help : Str::join_join_blocked);
+            Str blocked = state->may_pick ? Str::join_join_blocked : Str::join_pick_blocked;   // the core comes before the game
+            buttons[0].help = piccolo_text(strings, state->may_join ? Str::join_join_help : blocked);
         }
         buttons[1].id = "join_cancel";
         buttons[1].label = piccolo_text(strings, Str::join_cancel);
