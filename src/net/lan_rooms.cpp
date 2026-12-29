@@ -22,6 +22,7 @@ bool lan_rooms_start(LanRoomScan* scan, const uint8_t* public_key)
     }
     net_room_list_set_own_key(&scan->list, public_key);
     scan->running = true;
+    host_log(LogLevel::info, "Netplay: looking for rooms on the local network");
     return true;
 }
 

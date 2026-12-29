@@ -307,6 +307,16 @@ function piccolo_page_join_make_folders(path) {
   }
 }
 
+// Whether a file is there (FS.analyzePath isn't in the build's exports).
+function piccolo_page_file_exists(path) {
+  try {
+    Module.FS.stat(path);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
 // The save where piccolo's start of the game just opened reads it (C++ says
 // where: piccolo_web_opened_save). Asked first when one is there already.
 function piccolo_page_join_write_save(data, name) {
@@ -316,7 +326,7 @@ function piccolo_page_join_write_save(data, name) {
     return;
   }
   try {
-    if (Module.FS.analyzePath(path).exists &&
+    if (piccolo_page_file_exists(path) &&
         !window.confirm(piccolo_web_text('web_join_save_overwrite', { path: path }))) {
       return;
     }
