@@ -174,6 +174,7 @@ enum class QuickMenuPicker
     screen_gap,   // PICTURE: SCREEN GAP
     players,      // INVITE: PLAYERS
     spectators,   // INVITE: SPECTATORS
+    mode,         // INVITE: MODE (STREAM or LINK)
 };
 
 // A tab's sublist (BACK goes up).
@@ -182,7 +183,7 @@ enum class QuickMenuSub
     none,
     settings,  // PICTURE: SETTINGS
     shaders,   // PICTURE: SHADERS
-    pairing,   // REMOTE PLAY: PAIRING
+    pairing,   // NETPLAY: PAIRING
     code,      // ... GENERATE PAIRING CODE
     discover,  // ... PAIR A DEVICE
     typing,    // ... the code shown on it

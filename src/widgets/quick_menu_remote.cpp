@@ -1,6 +1,6 @@
-// QUICK MENU > REMOTE PLAY: PAIRING (one's own devices) and INVITE (a guest
+// QUICK MENU > NETPLAY: PAIRING (one's own devices) and INVITE (a guest
 // link). The panel's drawing of what TOOLS > PAIR, SETTINGS > NETWORK >
-// DEVICES and TOOLS > REMOTE PLAY do: their states, actions and applies
+// DEVICES and TOOLS > NETPLAY do: their states, actions and applies
 // (mockup: piccolo-agents docs/mockups/x1-quick-menu, 1).
 
 #include <cmath>
@@ -639,9 +639,16 @@ static float draw_unsigned(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
 // ---------------------------------------------------------------------------
 // INVITE
 
-// "PLAYER, PORT 2" or "SPECTATOR".
-static const char* guest_role(QuickMenu* menu, const Localization* strings, const GuestWindowGuest* guest)
+// "PLAYER, PORT 2" or "SPECTATOR"; in a LINK room "CONSOLE 2 · PLAYING", as in the window.
+static const char* guest_role(QuickMenu* menu, const QuickMenuState* state, const GuestWindowGuest* guest)
 {
+    const Localization* strings = state->strings;
+    if (guest_window_shows_link(state->session, &state->guest))
+    {
+        char* text = quick_frame_text(menu);
+        guest_window_link_role(&state->guest, guest, text, QUICK_MENU_TEXT_MAX);
+        return text;
+    }
     if (guest->port == INPUT_NO_PORT)
     {
         return piccolo_text(strings, Str::guests_watch);
@@ -671,6 +678,33 @@ static float draw_invite_list(const TouchUi* ui, QuickMenu* menu, const QuickMen
             action->guest.seats_changed = true;
             action->guest.players = players ? count : session->players;
             action->guest.spectators = players ? session->spectators : count;
+            quick_menu_close_picker(menu);
+        }
+    }
+    return y;
+}
+
+// MODE's list: STREAM or LINK (guest_window.h). Picking the other mode with
+// a link live ends it and makes a new one (guest_apply).
+static float draw_mode_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
+                            float width, float y, QuickMenuAction* action)
+{
+    const Localization* strings = state->strings;
+    y = quick_picker_title(ui, piccolo_text(strings, Str::guests_mode), x, width, y);
+    GuestSessionMode now = guest_window_mode(state->session, &state->guest);
+    const GuestSessionMode modes[2] = {GuestSessionMode::stream, GuestSessionMode::link};
+    const Str names[2] = {Str::guests_mode_stream, Str::guests_mode_link};
+    const Str helps[2] = {Str::guests_mode_stream_help, Str::guests_mode_link_help};
+    for (uint32_t i = 0; i < 2; i++)
+    {
+        if (quick_choice_item(ui, menu, frame, i, piccolo_text(strings, names[i]), piccolo_text(strings, helps[i]),
+                              modes[i] == now, x, width, &y))
+        {
+            if (modes[i] != now)
+            {
+                action->guest.mode_changed = true;
+                action->guest.mode = modes[i];
+            }
             quick_menu_close_picker(menu);
         }
     }
@@ -733,7 +767,8 @@ static float draw_link(const TouchUi* ui, QuickMenu* menu, const Localization* s
     return y + row + SIDE_PANEL_GAP;
 }
 
-// The link, PLAYERS, SPECTATORS, who is in.
+// MODE (while it's offered, as in the window), the link, PLAYERS and
+// SPECTATORS (STREAM only: a LINK room has its consoles), who is in.
 static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                          float width, float y, QuickMenuAction* action)
 {
@@ -743,6 +778,21 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     if (menu->picker == QuickMenuPicker::players || menu->picker == QuickMenuPicker::spectators)
     {
         return draw_invite_list(ui, menu, state, frame, x, width, y, action);
+    }
+    if (menu->picker == QuickMenuPicker::mode)
+    {
+        return draw_mode_list(ui, menu, state, frame, x, width, y, action);
+    }
+    bool link_room = guest_window_shows_link(session, guest);
+    bool one_line = !upright(ui);
+    if (guest_window_shows_mode(session, guest))
+    {
+        GuestSessionMode mode = guest_window_mode(session, guest);
+        char* help = quick_frame_text(menu);
+        guest_window_mode_help(session, guest, help, QUICK_MENU_TEXT_MAX);
+        y = quick_choice_row(ui, menu, frame, QuickMenuPicker::mode, 0, piccolo_text(strings, Str::guests_mode),
+                             piccolo_text(strings, mode == GuestSessionMode::link ? Str::guests_mode_link : Str::guests_mode_stream),
+                             help, false, one_line, x, width, y);
     }
     bool ready = session->live && !session->preparing;
     bool fresh = menu->back_to == QuickMenuPicker::none && menu->sub_from == QuickMenuSub::none;
@@ -754,19 +804,28 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     {
         y = dim(ui, piccolo_text(strings, session->preparing ? Str::guests_preparing : Str::guests_no_link), x, width, y);
     }
-    char* players = quick_frame_text(menu);
-    std::snprintf(players, QUICK_MENU_TEXT_MAX, "%d", session->players);
-    char* spectators = quick_frame_text(menu);
-    std::snprintf(spectators, QUICK_MENU_TEXT_MAX, "%d", session->spectators);
-    bool one_line = !upright(ui);
-    y = quick_choice_row(ui, menu, frame, QuickMenuPicker::players, 0, piccolo_text(strings, Str::guests_players), players,
-                         piccolo_text(strings, Str::quick_menu_players_help), false, one_line, x, width, y);
-    y = quick_choice_row(ui, menu, frame, QuickMenuPicker::spectators, 0, piccolo_text(strings, Str::guests_spectators),
-                         spectators, piccolo_text(strings, Str::quick_menu_spectators_help), false, one_line, x, width, y);
+    if (!link_room)
+    {
+        char* players = quick_frame_text(menu);
+        std::snprintf(players, QUICK_MENU_TEXT_MAX, "%d", session->players);
+        char* spectators = quick_frame_text(menu);
+        std::snprintf(spectators, QUICK_MENU_TEXT_MAX, "%d", session->spectators);
+        y = quick_choice_row(ui, menu, frame, QuickMenuPicker::players, 0, piccolo_text(strings, Str::guests_players), players,
+                             piccolo_text(strings, Str::quick_menu_players_help), false, one_line, x, width, y);
+        y = quick_choice_row(ui, menu, frame, QuickMenuPicker::spectators, 0, piccolo_text(strings, Str::guests_spectators),
+                             spectators, piccolo_text(strings, Str::quick_menu_spectators_help), false, one_line, x, width, y);
+    }
     if (session->live)
     {
         char* count = quick_frame_text(menu);
-        guest_window_count(guest, session->players, session->spectators, count, QUICK_MENU_TEXT_MAX);
+        if (link_room)
+        {
+            guest_window_link_count(guest, count, QUICK_MENU_TEXT_MAX);
+        }
+        else
+        {
+            guest_window_count(guest, session->players, session->spectators, count, QUICK_MENU_TEXT_MAX);
+        }
         y = dim(ui, count, x, width, y);
     }
     uint32_t present = 0;
@@ -782,7 +841,7 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
         char* name = quick_frame_text(menu);
         std::snprintf(name, QUICK_MENU_TEXT_MAX, "%s", entry->name[0] != '\0' ? entry->name : "?");
         row.label = name;
-        row.detail = guest_role(menu, strings, entry);
+        row.detail = guest_role(menu, state, entry);
         row.help = piccolo_text(strings, Str::quick_menu_guest_help);
         if (quick_sub_row(ui, menu, frame, QuickMenuSub::guest, i, &row, false, x, width, &y))
         {
@@ -842,7 +901,7 @@ static float draw_guest(const TouchUi* ui, QuickMenu* menu, const QuickMenuState
         quick_menu_back(menu);   // gone
         return y;
     }
-    y = plain(ui, guest_role(menu, strings, guest), x, width, y);
+    y = plain(ui, guest_role(menu, state, guest), x, width, y);
     SidePanelItem kick;
     kick.label = piccolo_text(strings, Str::guests_kick);
     kick.help = piccolo_text(strings, Str::guests_kick_tip);

@@ -1,55 +1,71 @@
 #pragma once
 
-// TOOLS > REMOTE PLAY (guest links, design-notes "Guest links", Andrés
-// 2026-11-22; one layout since testing round 1, item 5): a link friends open
-// in piccoletto to watch the game, and play when they have a seat and a port
-// is free. No pairing, nothing saved. One width throughout:
+// TOOLS > NETPLAY (guest links, design-notes "Guest links", Andrés
+// 2026-11-22; NETPLAY, the mockup docs/mockups/netplay, Andrés 2026-12-28):
+// one window with two tabs, HOST THIS GAME and JOIN A ROOM, like PAIR's two
+// modes. It opens on HOST THIS GAME while a game runs, else on JOIN A ROOM.
 //
-//   +- REMOTE PLAY ------------------------------------------+
+//   +- NETPLAY ----------------------------------------------+
+//   |  [ HOST THIS GAME          ][ JOIN A ROOM              ] |
 //   |  [ preview  ]  GAME                                       |
 //   |  [   16:9   ]  TEENAGE MUTANT NINJA TURTLES IV            |
+//   |  MODE   [ STREAM ]     (NETPLAY on, a netpacket core)     |
 //   |  INVITE ------------------------------------------------- |
 //   |  [QR     ]  [ COPY LINK                                 ] |
 //   |  [       ]  [ REFRESH LINK                              ] |
-//   |  [       ]  Send the link, or scan the QR with a phone.   |
 //   |  GUESTS ------------------------------------------------- |
 //   |  PLAYERS [- 2 +]                    SPECTATORS [- 2 +]    |
 //   |  | IN NOW        PLAYERS 1 OF 2   SPECTATORS 0 OF 2     | |
 //   |  | KITCHEN PC    PLAYER, PORT 2     ping  [KICK] [BAN]  | |
-//   |  [ STOP REMOTE PLAY          ][ CLOSE                   ] |
+//   |  [ STOP NETPLAY              ][ CLOSE                   ] |
+//   |  (the focused item's help, with keys or a gamepad)        |
 //   +-----------------------------------------------------------+
 //
-// (Andrés, 2026-12-17: "la ventana es horrible pero funciona"; the mockup is
-// docs/mockups/remote-play-desktop.) Before the link the QR's square says NO
-// LINK YET and the first button is CREATE LINK. It makes the link and, once
-// it's ready, copies it: the notification cards say LINK COPIED TO THE
-// CLIPBOARD (guest_window_add_hud) when the copy worked (a browser refuses one
-// that isn't right after a click). With no clipboard (KMSDRM, a console) COPY
-// LINK is greyed out and the line says to scan the QR. The host is never
-// counted as a guest.
+//   +- NETPLAY ----------------------------------------------+
+//   |  [ HOST THIS GAME          ][ JOIN A ROOM              ] |
+//   |  LINK  [ PICCOLO://JOIN/...                ] [ PASTE ]   |
+//   |  [ JOIN                      ][ CLOSE                   ] |
+//   +-----------------------------------------------------------+
 //
-// Closing the window keeps the link; STOP REMOTE PLAY, closing the game,
+// HOST THIS GAME: before the link the QR's square says NO LINK YET and the
+// first button is CREATE LINK. It makes the link and, once it's ready,
+// copies it: the notification cards say LINK COPIED TO THE CLIPBOARD
+// (guest_window_add_hud) when the copy worked (a browser refuses one that
+// isn't right after a click). With no clipboard (KMSDRM, a console) COPY LINK
+// is greyed out and its help says to scan the QR. The host is never counted
+// as a guest. Every help (why CREATE LINK is greyed, what MODE does) is the
+// item's tooltip, which the help bar shows for the focused item when keys or
+// a gamepad drive the UI: no description lines under the controls.
+//
+// Closing the window keeps the link; STOP NETPLAY, closing the game,
 // loading another one, networking stopping, or quitting ends the session
 // (guest_session.h: the link, its card, what each guest was told; the app
 // decides when, app_guest.cpp). HARD RESET (the same game and core again)
 // keeps it (Andrés, 2026-11-25).
+//
+// MODE (EXPERIMENTAL FEATURES > NETPLAY, only while the running core gave
+// netpacket; Andrés, 2026-12-28): STREAM or LINK, under the game, as in the
+// mockup's 1A. In LINK the GUESTS part lists the consoles instead of PLAYERS
+// and SPECTATORS: CONSOLE 1 is THIS DEVICE, each seat's guest is the next
+// console (or FREE), with KICK and BAN.
+//
+// JOIN A ROOM (the mockup's 3C, PASTE LINK): an invite link typed or pasted,
+// in either case, and JOIN opens it as a link opened from outside does
+// (handle_links: app_join_link, JOIN's window). It needs no game and no
+// EXPERIMENTAL check. The mockup's LOCAL NETWORK and PUBLIC ROOMS lists
+// aren't built yet, so they aren't shown (tabs that don't exist yet are
+// hidden, as in the QUICK MENU).
 //
 // Split like every window: guest_window_state fills what the window shows
 // from the NetAccess (no GUI), guest_window_draw draws it from the
 // GuestSession (without writing it) and records what was pressed, and
 // guest_window_apply stores the presses that are the session's (GUESTS, ROLE,
 // KICK, the link copied) through guest_session_* under the network lock (no
-// GUI). CREATE LINK, REFRESH LINK and STOP REMOTE PLAY need the frame and the
-// card upload: apply hands them back to app_ui.cpp.
+// GUI). CREATE LINK, REFRESH LINK, STOP NETPLAY, PASTE and JOIN need the
+// app: apply hands them back to app_guest.cpp.
 //
-// MODE (EXPERIMENTAL FEATURES > NETPLAY, only while the running core gave
-// netpacket; Andrés, 2026-12-28): STREAM or LINK, under the game, as in the
-// mockup (docs/mockups/netplay, 1A). In LINK the GUESTS part lists the
-// consoles instead of PLAYERS and SPECTATORS: CONSOLE 1 is THIS DEVICE, each
-// seat's guest is the next console (or FREE), with KICK and BAN.
-//
-// The window keeps only what it shows: whether it is open, the preview and the
-// link's QR.
+// The window keeps only what it shows: whether it is open, its tab, the
+// preview, the link's QR and the link being typed.
 
 #include <cstdint>
 #include <string>
@@ -61,6 +77,7 @@
 #include "localization.h"
 #include "video_texture.h"
 #include "net_access.h"
+#include "net_guest.h"
 #include "qr_view.h"
 
 #include "retro_ui_font.h"
@@ -74,6 +91,14 @@ enum class GuestWindowPress
     end,
     enable_network,    // ENABLE NETWORK: networking on for this run (app_net.cpp)
     enable_internet,   // ENABLE INTERNET DISCOVERY: the beacon on for this run (app_net.cpp)
+    paste,             // JOIN A ROOM's PASTE: the clipboard's text into the link field
+    join,              // JOIN A ROOM's JOIN: the link field's room opens (app_join_link)
+};
+
+enum class GuestWindowTab
+{
+    host,   // HOST THIS GAME
+    join,   // JOIN A ROOM
 };
 
 struct GuestWindow
@@ -88,6 +113,9 @@ struct GuestWindow
     bool                  preview_pending = false;
     bool                  has_preview = false;
     QrView                qr;                    // INVITE's link
+    GuestWindowTab        tab = GuestWindowTab::host;
+    bool                  select_tab = false;    // the tab bar takes `tab` on the next frame
+    char                  join_link[NET_GUEST_MAX_LINK + 1] = {};   // JOIN A ROOM's field
 };
 
 // One guest in the list.
@@ -134,8 +162,11 @@ struct GuestWindowAction
     uint8_t  kick_key[NET_KEY_SIZE] = {};
 };
 
-// Opens the window (the caller has filled the session's `title` and `frame` for the running game).
-void guest_window_open(GuestWindow* window);
+// Opens the window (the caller has filled the session's `title` and `frame`
+// for the running game): on HOST THIS GAME while `game` runs, else on JOIN A ROOM.
+void guest_window_open(GuestWindow* window, bool game);
+// JOIN A ROOM's field gets `text` (PASTE), its spaces and line breaks around it dropped.
+void guest_window_set_join_link(GuestWindow* window, const char* text);
 
 // Under the network lock (`access` nullptr: the network is off). `game`: a
 // game runs, `network_enabled`: ENABLE NETWORKING is on (its setting or this
@@ -153,6 +184,16 @@ void guest_window_count(const GuestWindowState* state, int32_t players, int32_t 
 // The GUESTS part lists a LINK room's consoles: the live link is one, or
 // with none LINK is the mode CREATE LINK opens.
 bool guest_window_shows_link(const GuestSession* session, const GuestWindowState* state);
+// MODE shows (NETPLAY is on and the core gave netpacket, or a LINK room is live).
+bool guest_window_shows_mode(const GuestSession* session, const GuestWindowState* state);
+// MODE's value: the live link's, else the one CREATE LINK opens.
+GuestSessionMode guest_window_mode(const GuestSession* session, const GuestWindowState* state);
+// MODE's help: what the mode does, and with a link live that changing it makes a new one.
+void guest_window_mode_help(const GuestSession* session, const GuestWindowState* state, char* out, size_t out_size);
+// A LINK room: "GUESTS 1 OF 3", and FULL when every seat is taken.
+void guest_window_link_count(const GuestWindowState* state, char* out, size_t out_size);
+// A LINK room's guest: "CONSOLE 2 · PLAYING" (or PICKING A GAME).
+void guest_window_link_role(const GuestWindowState* state, const GuestWindowGuest* guest, char* out, size_t out_size);
 // Under the network lock (`access` nullptr: the network is off): guests,
 // role, KICK, and the link copied when its field was clicked (the card says
 // so from `now_ms`). Returns what app_ui.cpp does itself.

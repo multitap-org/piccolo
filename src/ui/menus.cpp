@@ -204,7 +204,7 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::cores:      return "CORE MANAGER";
         case MenuAction::share:      return "FILE MANAGER";
         case MenuAction::pair:       return "PAIR";
-        case MenuAction::guests:     return "REMOTE PLAY";
+        case MenuAction::guests:     return "NETPLAY";
         case MenuAction::devices:    return "DEVICES";
         case MenuAction::network:    return "NETWORK";
         case MenuAction::separator:    return "SEPARATOR";

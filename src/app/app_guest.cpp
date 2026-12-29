@@ -1,4 +1,4 @@
-// REMOTE PLAY's guest links: the link, its card on the beacon, the window.
+// NETPLAY's guest links: the link, its card on the beacon, the window.
 
 #include "app_guest.h"
 #include "app_ui_modes.h"
@@ -95,7 +95,7 @@ void guest_load_seats(App* app)
                             settings_get_int(&app->settings, PICCOLO_GUEST_SPECTATORS));
 }
 
-// REMOTE PLAY's window state, here and in the QUICK MENU and the browser's page.
+// NETPLAY's window state, here and in the QUICK MENU and the browser's page.
 // Under the network lock when `access` isn't nullptr (the network is off).
 void guest_window_fill(App* app, const NetAccess* access, GuestWindowState* state)
 {
@@ -134,7 +134,7 @@ static bool guest_netplay_room(const App* app, NetGuestNetplayRoom* room)
 void open_guest_window(App* app)
 {
     guest_prepare(app);
-    guest_window_open(&app->guest.guest_window);
+    guest_window_open(&app->guest.guest_window, game_running(app));
 }
 
 // CREATE LINK (or REFRESH LINK: a fresh link, the guests in stay). Under the network lock.
@@ -156,7 +156,7 @@ static void guest_make_link(App* app)
                             link ? &room : nullptr, SDL_GetTicks());
 }
 
-// The session ends: STOP REMOTE PLAY, the game closed or changed, networking off, quitting.
+// The session ends: STOP NETPLAY, the game closed or changed, networking off, quitting.
 // Under the network lock (or with the network stopped: `access` nullptr).
 void guest_end(App* app, NetAccess* access)
 {
@@ -205,10 +205,55 @@ void guest_update_locked(App* app)
     guest_session_tell_ports(session, access, &app->net.input_net, &app->input);
 }
 
-// TOOLS > REMOTE PLAY and QUICK MENU > REMOTE PLAY > INVITE: what was done there.
+// JOIN A ROOM's PASTE: the clipboard's text into the field.
+static void guest_paste_link(App* app)
+{
+    char* text = SDL_GetClipboardText();
+    if (text == nullptr)
+    {
+        return;
+    }
+    guest_window_set_join_link(&app->guest.guest_window, text);
+    SDL_free(text);
+}
+
+// JOIN A ROOM's JOIN: the typed link opens as a link from outside does
+// (handle_links). Joining needs no game and no EXPERIMENTAL check. The field
+// is emptied once the room opens (the link holds the room's key).
+static void guest_join_typed(App* app)
+{
+    GuestWindow* window = &app->guest.guest_window;
+    NetGuestLink guest;
+    char beacon[NET_GUEST_MAX_BEACON];
+    if (!net_guest_link_parse(window->join_link, &guest, beacon, sizeof(beacon)))
+    {
+        SDL_Log("Netplay: the typed link isn't an invite link");
+        set_status(app, piccolo_text(&app->strings, Str::status_guests_join_bad));
+        return;
+    }
+    bool joined = app_join_link(app, &guest, beacon);
+    net_guest_link_wipe(&guest);
+    if (joined)
+    {
+        std::memset(window->join_link, 0, sizeof(window->join_link));
+        window->open = false;   // JOIN's window takes over
+    }
+}
+
+// TOOLS > NETPLAY and QUICK MENU > NETPLAY > INVITE: what was done there.
 void guest_apply(App* app, const GuestWindowAction* action)
 {
-    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY in REMOTE PLAY: for this
+    if (action->press == GuestWindowPress::paste)
+    {
+        guest_paste_link(app);
+        return;
+    }
+    if (action->press == GuestWindowPress::join)
+    {
+        guest_join_typed(app);
+        return;
+    }
+    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY in NETPLAY: for this
     // run, nothing saved (net_update starts what they turn on).
     if (action->press == GuestWindowPress::enable_network)
     {

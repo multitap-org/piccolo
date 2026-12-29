@@ -4077,8 +4077,8 @@ msgid "NETPLAY"
 msgstr "NETPLAY"
 
 msgctxt "experimental_netplay_help"
-msgid "Plays a game with other devices over the network, each one running its own console. REMOTE PLAY gets a LINK mode. Joining a room from its link works without this."
-msgstr "Juega con otros dispositivos por la red, cada uno con su propia consola. JUGAR A DISTANCIA gana un modo LINK. Entrar a una sala con su enlace funciona sin esto."
+msgid "Plays a game with other devices over the network, each one running its own console. TOOLS > NETPLAY gets a LINK mode. Joining a room from its link works without this."
+msgstr "Juega con otros dispositivos por la red, cada uno con su propia consola. HERRAMIENTAS > NETPLAY gana un modo LINK. Entrar a una sala con su enlace funciona sin esto."
 
 msgctxt "experimental_run_ahead_help"
 msgid "Passes the RUN-AHEAD setting to cores that have a run-ahead of their own. Its row shows in SETTINGS > LATENCY, in the app and on the web page."
@@ -4177,8 +4177,8 @@ msgid "RECEIVING"
 msgstr "RECIBIENDO"
 
 msgctxt "share_paused"
-msgid "PAUSED: REMOTE PLAY"
-msgstr "EN PAUSA: JUEGO REMOTO"
+msgid "PAUSED DURING NETPLAY"
+msgstr "EN PAUSA DURANTE NETPLAY"
 
 msgctxt "share_cancel"
 msgid "CANCEL"
@@ -4253,16 +4253,16 @@ msgid "THE HOST REMOVED YOU FROM THIS SESSION"
 msgstr "EL ANFITRIÓN TE SACÓ DE ESTA SESIÓN"
 
 msgctxt "net_refused_guest_netplay_app"
-msgid "THIS NETPLAY ROOM IS FOR PICCOLO ONLY."
-msgstr "ESTA SALA DE NETPLAY ES SOLO PARA PICCOLO."
+msgid "THIS NETPLAY ROOM IS FOR PICCOLO ONLY"
+msgstr "ESTA SALA DE NETPLAY ES SOLO PARA PICCOLO"
 
 msgctxt "net_refused_guest_netplay_core"
-msgid "THE HOST PLAYS WITH ANOTHER CORE OR VERSION."
-msgstr "EL ANFITRIÓN JUEGA CON OTRO CORE U OTRA VERSIÓN."
+msgid "THE HOST PLAYS WITH ANOTHER CORE OR VERSION"
+msgstr "EL ANFITRIÓN JUEGA CON OTRO CORE U OTRA VERSIÓN"
 
 msgctxt "net_refused_guest_netplay_build"
-msgid "THE HOST PLAYS WITH ANOTHER BUILD OF THIS CORE."
-msgstr "EL ANFITRIÓN JUEGA CON OTRA COMPILACIÓN DE ESTE CORE."
+msgid "THE HOST PLAYS WITH ANOTHER BUILD OF THIS CORE"
+msgstr "EL ANFITRIÓN JUEGA CON OTRA COMPILACIÓN DE ESTE CORE"
 
 msgctxt "share_internet"
 msgid "PAIRED, ACROSS THE INTERNET"
@@ -5573,8 +5573,8 @@ msgid "SAVE SLOTS..."
 msgstr "RANURAS DE GUARDADO..."
 
 msgctxt "menu_guests"
-msgid "REMOTE PLAY..."
-msgstr "JUGAR A DISTANCIA..."
+msgid "NETPLAY..."
+msgstr "NETPLAY..."
 
 msgctxt "menu_devices"
 msgid "DEVICES..."
@@ -5737,8 +5737,8 @@ msgid "COULD NOT START: THE CORE REFUSED THAT GAME"
 msgstr "NO PUDO INICIAR: EL NÚCLEO RECHAZÓ ESE JUEGO"
 
 msgctxt "guests_title"
-msgid "REMOTE PLAY"
-msgstr "JUGAR A DISTANCIA"
+msgid "NETPLAY"
+msgstr "NETPLAY"
 
 msgctxt "devices_title"
 msgid "DEVICES"
@@ -5837,8 +5837,8 @@ msgid "REFRESH LINK"
 msgstr "RENOVAR ENLACE"
 
 msgctxt "guests_new_tip"
-msgid "A NEW LINK: THE OLD ONE STOPS WORKING. WHOEVER IS IN STAYS."
-msgstr "UN ENLACE NUEVO: EL VIEJO DEJA DE FUNCIONAR. QUIEN ESTÁ SE QUEDA."
+msgid "MAKES A NEW LINK. THE OLD ONE STOPS WORKING, AND THE GUESTS ALREADY IN STAY."
+msgstr "HACE UN ENLACE NUEVO. EL VIEJO DEJA DE FUNCIONAR, Y LOS INVITADOS QUE YA ESTÁN SE QUEDAN."
 
 msgctxt "guests_kick"
 msgid "KICK"
@@ -5873,16 +5873,56 @@ msgid "GUESTS WHOSE NETWORK AND THIS ONE CAN'T REACH EACH OTHER DIRECTLY. NOTHIN
 msgstr "INVITADOS CUYA RED Y ESTA NO SE ALCANZAN DIRECTAMENTE. NADA SE RETRANSMITE, ASÍ QUE SE LES AVISA."
 
 msgctxt "guests_end"
-msgid "STOP REMOTE PLAY"
-msgstr "DETENER JUGAR A DISTANCIA"
+msgid "STOP NETPLAY"
+msgstr "DETENER NETPLAY"
 
 msgctxt "guests_close"
 msgid "CLOSE"
 msgstr "CERRAR"
 
 msgctxt "status_guests_ended"
-msgid "REMOTE PLAY ENDED"
-msgstr "TERMINÓ JUGAR A DISTANCIA"
+msgid "NETPLAY ENDED"
+msgstr "TERMINÓ NETPLAY"
+
+msgctxt "guests_tab_host"
+msgid "HOST THIS GAME"
+msgstr "SER ANFITRIÓN"
+
+msgctxt "guests_tab_join"
+msgid "JOIN A ROOM"
+msgstr "ENTRAR A UNA SALA"
+
+msgctxt "guests_join_hint"
+msgid "INVITE LINK"
+msgstr "ENLACE DE INVITACIÓN"
+
+msgctxt "guests_join_link_help"
+msgid "THE INVITE LINK THE HOST SENT. IT CAN BE TYPED IN CAPITALS OR IN SMALL LETTERS."
+msgstr "EL ENLACE DE INVITACIÓN QUE ENVIÓ EL ANFITRIÓN. SE PUEDE ESCRIBIR EN MAYÚSCULAS O EN MINÚSCULAS."
+
+msgctxt "guests_join_paste"
+msgid "PASTE"
+msgstr "PEGAR"
+
+msgctxt "guests_join_paste_help"
+msgid "PUTS THE LINK FROM THE CLIPBOARD IN THE FIELD."
+msgstr "PONE EN EL CAMPO EL ENLACE DEL PORTAPAPELES."
+
+msgctxt "guests_join_no_clipboard"
+msgid "THERE IS NO CLIPBOARD HERE, SO THE LINK HAS TO BE TYPED."
+msgstr "AQUÍ NO HAY PORTAPAPELES, ASÍ QUE HAY QUE ESCRIBIR EL ENLACE."
+
+msgctxt "guests_join_help"
+msgid "OPENS THE LINK'S ROOM. A PRIVATE LINK JOINS AT ONCE, WITHOUT ASKING THE HOST."
+msgstr "ABRE LA SALA DEL ENLACE. UN ENLACE PRIVADO ENTRA ENSEGUIDA, SIN PREGUNTARLE AL ANFITRIÓN."
+
+msgctxt "guests_join_blocked"
+msgid "TYPE OR PASTE AN INVITE LINK FIRST."
+msgstr "PRIMERO HAY QUE ESCRIBIR O PEGAR UN ENLACE DE INVITACIÓN."
+
+msgctxt "status_guests_join_bad"
+msgid "THIS ISN'T A VALID INVITE LINK"
+msgstr "ESTE NO ES UN ENLACE DE INVITACIÓN VÁLIDO"
 
 msgctxt "status_guest_joined"
 msgid "%s JOINED THE SESSION"
@@ -7098,8 +7138,8 @@ msgid "Image, scaling, filter and shaders."
 msgstr "Imagen, escalado, filtro y shaders."
 
 msgctxt "quick_menu_remote"
-msgid "Remote play"
-msgstr "Juego remoto"
+msgid "NETPLAY"
+msgstr "NETPLAY"
 
 msgctxt "quick_menu_remote_help"
 msgid "Your own devices, and links for guests."
@@ -7854,12 +7894,12 @@ msgid "PAIR connects a phone or another computer with a code. It can then play f
 msgstr "VINCULAR conecta un teléfono u otra computadora con un código. Después se puede jugar desde ahí con piccoletto."
 
 msgctxt "help_remote_title"
-msgid "REMOTE PLAY"
-msgstr "JUGAR A DISTANCIA"
+msgid "NETPLAY"
+msgstr "NETPLAY"
 
 msgctxt "help_remote"
-msgid "REMOTE PLAY creates a link to invite other people. They join from a browser and nothing has to be installed."
-msgstr "JUGAR A DISTANCIA crea un enlace para invitar a otras personas. Se unen desde un navegador y no hay que instalar nada."
+msgid "NETPLAY creates a link to invite other people to the game that runs, and joins a room from a link. With STREAM, guests join from a browser and nothing has to be installed."
+msgstr "NETPLAY crea un enlace para invitar a otras personas al juego que corre, y entra a una sala desde un enlace. Con STREAM, los invitados se unen desde un navegador y no hay que instalar nada."
 
 msgctxt "help_devices_title"
 msgid "DEVICES"
@@ -7954,8 +7994,8 @@ msgid "OPEN PAIR"
 msgstr "ABRIR VINCULAR"
 
 msgctxt "help_open_remote"
-msgid "OPEN REMOTE PLAY"
-msgstr "ABRIR JUGAR A DISTANCIA"
+msgid "OPEN NETPLAY"
+msgstr "ABRIR NETPLAY"
 
 msgctxt "help_open_sound"
 msgid "OPEN SOUND SETTINGS"

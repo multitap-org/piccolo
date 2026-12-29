@@ -22,7 +22,7 @@
 //   TOOLS             PORT MANAGER, SCREEN MANAGER, GAME DVR, INPUT OVERLAY
 //                     MANAGER (the overlay's editor): the game's, greyed when
 //                     they don't apply (the QUICK MENU's rules), ---, CORE MANAGER, CORE SETTINGS MANAGER, FILE
-//                     MANAGER, ---, PAIR, REMOTE PLAY
+//                     MANAGER, ---, PAIR, NETPLAY
 //   MISC              HELP, DEBUG, ABOUT
 //
 // A --- is a line between items.
@@ -75,7 +75,7 @@ enum class MenuAction
     cores,         // TOOLS > CORE MANAGER (the core downloader)
     share,         // TOOLS > FILE MANAGER (files with another piccolo)
     pair,          // TOOLS > PAIR... (both ways: with a host, with a client)
-    guests,        // TOOLS > REMOTE PLAY (a guest link for the running game)
+    guests,        // TOOLS > NETPLAY (a guest link for the running game, or JOIN A ROOM)
     devices,       // TOOLS > DEVICES (connected and paired devices; was in SETTINGS > NETWORK)
     network,       // SETTINGS > NETWORK (listener, pairing, paired devices)
     game_core_settings,   // GAME > CORE SETTINGS, CONTROLS, PICTURE: the QUICK MENU's pages, for the game that runs

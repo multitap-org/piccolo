@@ -127,7 +127,10 @@ static float content_width(const Localization* strings)
                   retro_ui_text_width(piccolo_text(strings, Str::guests_spectators)) + 2.0f * (number_width() + gap) + 2.0f * font;
     float invite = qr_side() + gap + wider(retro_ui_button_width(piccolo_text(strings, Str::guests_make)),
                                            retro_ui_button_width(piccolo_text(strings, Str::guests_new)));
-    return wider(wider(seats, invite), font * 43.0f);
+    float host_tab = retro_ui_text_width(piccolo_text(strings, Str::guests_tab_host));
+    float join_tab = retro_ui_text_width(piccolo_text(strings, Str::guests_tab_join));
+    float tabs = (wider(host_tab, join_tab) + font * 2.0f) * 2.0f;
+    return wider(wider(wider(seats, invite), tabs), font * 43.0f);
 }
 
 const char* guest_window_create_blocked(const GuestSession* session, const GuestWindowState* state)
@@ -166,7 +169,7 @@ static void draw_qr_square(QrView* qr, const GuestSession* session, const Locali
                          text, palette->text_disabled);
 }
 
-// INVITE: the QR, and beside it CREATE LINK (then COPY LINK), REFRESH LINK and a line on what to do. The link's text is
+// INVITE: the QR, and beside it CREATE LINK (then COPY LINK) and REFRESH LINK, what to do in their help. The link's text is
 // never shown (Andrés, 2026-12-17: "deberia solo mostrar el QR, el link se copia a nadie le sirve verlo").
 static void draw_invite(QrView* qr, const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
 {
@@ -187,6 +190,8 @@ static void draw_invite(QrView* qr, const GuestSession* session, const GuestWind
         {
             action->copy_link = true;
         }
+        Str tip = session->netplay ? Str::guests_link_tip_netplay : Str::guests_link_tip;
+        retro_ui_disabled_item_tooltip(piccolo_text(strings, state->clipboard ? tip : Str::guests_no_clipboard));
         retro_ui_end_disabled();
     }
     else
@@ -196,6 +201,7 @@ static void draw_invite(QrView* qr, const GuestSession* session, const GuestWind
         {
             action->press = GuestWindowPress::make_link;
         }
+        retro_ui_disabled_item_tooltip(blocked != nullptr ? blocked : piccolo_text(strings, Str::guests_invite_help));
         retro_ui_end_disabled();
     }
     retro_ui_begin_disabled(!shown || blocked != nullptr);
@@ -203,19 +209,8 @@ static void draw_invite(QrView* qr, const GuestSession* session, const GuestWind
     {
         action->press = GuestWindowPress::new_link;
     }
-    retro_ui_disabled_item_tooltip(piccolo_text(strings, Str::guests_new_tip));
+    retro_ui_disabled_item_tooltip(blocked != nullptr && shown ? blocked : piccolo_text(strings, Str::guests_new_tip));
     retro_ui_end_disabled();
-    const char* help = piccolo_text(strings, Str::guests_invite_help);
-    if (blocked != nullptr)
-    {
-        help = blocked;
-    }
-    else if (shown)
-    {
-        Str tip = session->netplay ? Str::guests_link_tip_netplay : Str::guests_link_tip;
-        help = piccolo_text(strings, state->clipboard ? tip : Str::guests_no_clipboard);
-    }
-    retro_ui_dim_text_wrapped_at(help, 0.0f);
     retro_ui_end_group();
 }
 
@@ -260,6 +255,51 @@ void guest_window_count(const GuestWindowState* state, int32_t players, int32_t 
                   full ? piccolo_text(strings, Str::guests_full) : "");
 }
 
+// A guest's ping bars, then KICK and BAN, at the right of its line: the
+// same in STREAM's list and in LINK's.
+static void draw_ping_kick_ban(const GuestWindowGuest* guest, uint32_t peer, const Localization* strings,
+                               GuestWindowAction* action)
+{
+    float font = retro_ui_font_size();
+    float block = std::floor(font / 7.0f);
+    block = block < 1.0f ? 1.0f : block;
+    float kick_width = retro_ui_button_width(piccolo_text(strings, Str::guests_kick));
+    float ban_width = retro_ui_button_width(piccolo_text(strings, Str::guests_ban));
+    float buttons = kick_width + retro_ui_item_spacing() + ban_width;
+    float right = retro_ui_right_edge();
+    retro_ui_same_line_at(right - buttons - port_indicators_ping_width(block) - font);
+    retro_ui_ping_bars(guest->ping_known, guest->round_trip_ms, block);
+    retro_ui_same_line_at(right - buttons);
+    if (retro_ui_button(piccolo_text(strings, Str::guests_kick)))
+    {
+        action->kick = true;
+        action->kick_peer = peer;
+        std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
+    }
+    retro_ui_item_tooltip(piccolo_text(strings, Str::guests_kick_tip));
+    retro_ui_same_line_at(right - ban_width);
+    if (retro_ui_button(piccolo_text(strings, Str::guests_ban)))
+    {
+        action->ban = true;
+        action->kick_peer = peer;
+        std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
+    }
+    retro_ui_item_tooltip(piccolo_text(strings, Str::guests_ban_tip));
+}
+
+// COULDN'T CONNECT: n, at the end of either list, when some guest couldn't reach this device.
+static void draw_failures(const GuestWindowState* state)
+{
+    if (state->failures == 0)
+    {
+        return;
+    }
+    const Localization* strings = state->strings;
+    char line[128];
+    std::snprintf(line, sizeof(line), "%s %u", piccolo_text(strings, Str::guests_failures), static_cast<unsigned>(state->failures));
+    retro_ui_dim_text(line, piccolo_text(strings, Str::guests_failures_tip));
+}
+
 // How many are in, then the guests, a line each: the name, its role, the ping, KICK and BAN.
 static void draw_guests(int32_t players, int32_t spectators, const GuestWindowState* state, GuestWindowAction* action)
 {
@@ -299,48 +339,18 @@ static void draw_guests(int32_t players, int32_t spectators, const GuestWindowSt
         {
             retro_ui_dim_text(piccolo_text(strings, Str::guests_watch), nullptr);
         }
-        // Ping bars, then KICK and BAN, at the right.
-        float block = std::floor(retro_ui_font_size() / 7.0f);
-        block = block < 1.0f ? 1.0f : block;
-        float kick_width = retro_ui_button_width(piccolo_text(strings, Str::guests_kick));
-        float ban_width = retro_ui_button_width(piccolo_text(strings, Str::guests_ban));
-        float buttons = kick_width + retro_ui_item_spacing() + ban_width;
-        float right = retro_ui_right_edge();
-        retro_ui_same_line_at(right - buttons - port_indicators_ping_width(block) - retro_ui_font_size());
-        retro_ui_ping_bars(guest->ping_known, guest->round_trip_ms, block);
-        retro_ui_same_line_at(right - buttons);
-        if (retro_ui_button(piccolo_text(strings, Str::guests_kick)))
-        {
-            action->kick = true;
-            action->kick_peer = peer;
-            std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
-        }
-        retro_ui_item_tooltip(piccolo_text(strings, Str::guests_kick_tip));
-        retro_ui_same_line_at(right - ban_width);
-        if (retro_ui_button(piccolo_text(strings, Str::guests_ban)))
-        {
-            action->ban = true;
-            action->kick_peer = peer;
-            std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
-        }
-        retro_ui_item_tooltip(piccolo_text(strings, Str::guests_ban_tip));
+        draw_ping_kick_ban(guest, peer, strings, action);
         retro_ui_pop_id();
     }
     if (shown == 0)
     {
         retro_ui_dim_text(piccolo_text(strings, Str::guests_none), nullptr);
     }
-    if (state->failures > 0)
-    {
-        char line[128];
-        std::snprintf(line, sizeof(line), "%s %u", piccolo_text(strings, Str::guests_failures),
-                      static_cast<unsigned>(state->failures));
-        retro_ui_dim_text(line, piccolo_text(strings, Str::guests_failures_tip));
-    }
+    draw_failures(state);
     retro_ui_end_list();
 }
 
-// STOP REMOTE PLAY (greyed out with no link; while one is made it stops
+// STOP NETPLAY (greyed out with no link; while one is made it stops
 // that). With no link and no network (or no beacon) it is ENABLE NETWORK
 // (ENABLE INTERNET DISCOVERY): on for this run only, nothing saved. What it does.
 static GuestWindowPress stop_button(const GuestSession* session, const GuestWindowState* state, RetroUiRowButton* button)
@@ -375,17 +385,36 @@ bool guest_window_shows_link(const GuestSession* session, const GuestWindowState
     return guest_session_mode_now(session, state->link_offered) == GuestSessionMode::link;
 }
 
+bool guest_window_shows_mode(const GuestSession* session, const GuestWindowState* state)
+{
+    return state->link_offered || session->netplay;
+}
+
+GuestSessionMode guest_window_mode(const GuestSession* session, const GuestWindowState* state)
+{
+    if (session->live)
+    {
+        return session->netplay ? GuestSessionMode::link : GuestSessionMode::stream;
+    }
+    return guest_session_mode_now(session, state->link_offered);
+}
+
+void guest_window_mode_help(const GuestSession* session, const GuestWindowState* state, char* out, size_t out_size)
+{
+    const Localization* strings = state->strings;
+    GuestSessionMode mode = guest_window_mode(session, state);
+    std::snprintf(out, out_size, "%s%s%s",
+                  piccolo_text(strings, mode == GuestSessionMode::link ? Str::guests_mode_link_help : Str::guests_mode_stream_help),
+                  session->live ? " " : "", session->live ? piccolo_text(strings, Str::guests_mode_live_help) : "");
+}
+
 // MODE: STREAM or LINK (only offered while NETPLAY is on and the core gave
 // netpacket). The help says what each does; with a link live, that changing
 // it makes a new one.
 static void draw_mode_row(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
-    GuestSessionMode mode = guest_session_mode_now(session, state->link_offered);
-    if (session->live)
-    {
-        mode = session->netplay ? GuestSessionMode::link : GuestSessionMode::stream;
-    }
+    GuestSessionMode mode = guest_window_mode(session, state);
     const char* names[2] = {piccolo_text(strings, Str::guests_mode_stream), piccolo_text(strings, Str::guests_mode_link)};
     retro_ui_label(piccolo_text(strings, Str::guests_mode));
     retro_ui_same_line_at(retro_ui_font_size() * 8.0f);
@@ -404,14 +433,11 @@ static void draw_mode_row(const GuestSession* session, const GuestWindowState* s
         retro_ui_end_choice();
     }
     char help[384] = {};
-    std::snprintf(help, sizeof(help), "%s%s%s",
-                  piccolo_text(strings, mode == GuestSessionMode::link ? Str::guests_mode_link_help : Str::guests_mode_stream_help),
-                  session->live ? " " : "", session->live ? piccolo_text(strings, Str::guests_mode_live_help) : "");
+    guest_window_mode_help(session, state, help, sizeof(help));
     retro_ui_item_tooltip(help);
 }
 
-// "GUESTS 1 OF 3", and FULL when every seat is taken.
-static void link_count(const GuestWindowState* state, char* out, size_t out_size)
+void guest_window_link_count(const GuestWindowState* state, char* out, size_t out_size)
 {
     uint32_t seated = 0;
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
@@ -425,19 +451,32 @@ static void link_count(const GuestWindowState* state, char* out, size_t out_size
                   full ? piccolo_text(strings, Str::guests_full) : "");
 }
 
+void guest_window_link_role(const GuestWindowState* state, const GuestWindowGuest* guest, char* out, size_t out_size)
+{
+    const Localization* strings = state->strings;
+    Str doing = guest->netplay_ready ? Str::guests_link_playing : Str::guests_link_picking;
+    if (guest->netplay_seat == 0)
+    {
+        std::snprintf(out, out_size, "%s", piccolo_text(strings, doing));
+        return;
+    }
+    std::snprintf(out, out_size, "%s %u · %s", piccolo_text(strings, Str::guests_console),
+                  static_cast<unsigned>(guest->netplay_seat + 1u), piccolo_text(strings, doing));
+}
+
 // A LINK room's consoles: CONSOLE 1 is this device, then each seat's guest
 // (its name, whether it plays yet, the ping, KICK and BAN) or FREE.
 static void draw_link_guests(const GuestWindowState* state, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
     float font = retro_ui_font_size();
-    if (!retro_ui_begin_list("##link_guests", 0.0f, retro_ui_list_height(2u + NET_GUEST_NETPLAY_SEATS)))
+    if (!retro_ui_begin_list("##link_guests", 0.0f, retro_ui_list_height(3u + NET_GUEST_NETPLAY_SEATS)))
     {
         retro_ui_end_list();
         return;
     }
     char count[128] = {};
-    link_count(state, count, sizeof(count));
+    guest_window_link_count(state, count, sizeof(count));
     retro_ui_dim_text(piccolo_text(strings, Str::guests_in_now), nullptr);
     retro_ui_same_line_at(retro_ui_right_edge() - retro_ui_text_width(count));
     retro_ui_dim_text(count, nullptr);
@@ -479,32 +518,10 @@ static void draw_link_guests(const GuestWindowState* state, GuestWindowAction* a
         {
             retro_ui_dim_text(piccolo_text(strings, Str::guests_link_picking), nullptr);
         }
-        float block = std::floor(font / 7.0f);
-        block = block < 1.0f ? 1.0f : block;
-        float kick_width = retro_ui_button_width(piccolo_text(strings, Str::guests_kick));
-        float ban_width = retro_ui_button_width(piccolo_text(strings, Str::guests_ban));
-        float buttons = kick_width + retro_ui_item_spacing() + ban_width;
-        float right = retro_ui_right_edge();
-        retro_ui_same_line_at(right - buttons - port_indicators_ping_width(block) - font);
-        retro_ui_ping_bars(guest->ping_known, guest->round_trip_ms, block);
-        retro_ui_same_line_at(right - buttons);
-        if (retro_ui_button(piccolo_text(strings, Str::guests_kick)))
-        {
-            action->kick = true;
-            action->kick_peer = found;
-            std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
-        }
-        retro_ui_item_tooltip(piccolo_text(strings, Str::guests_kick_tip));
-        retro_ui_same_line_at(right - ban_width);
-        if (retro_ui_button(piccolo_text(strings, Str::guests_ban)))
-        {
-            action->ban = true;
-            action->kick_peer = found;
-            std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
-        }
-        retro_ui_item_tooltip(piccolo_text(strings, Str::guests_ban_tip));
+        draw_ping_kick_ban(guest, found, strings, action);
         retro_ui_pop_id();
     }
+    draw_failures(state);
     retro_ui_end_list();
 }
 
@@ -520,6 +537,113 @@ static void draw_guest_section(const GuestSession* session, const GuestWindowSta
     int32_t spectators = session->spectators;
     draw_seats_row(&players, &spectators, state->strings, action);
     draw_guests(players, spectators, state, action);
+}
+
+// The two tabs, splitting the full width (as PAIR's modes).
+static void draw_tabs(GuestWindow* window, const Localization* strings)
+{
+    if (!retro_ui_begin_tabs("netplay_tabs"))
+    {
+        return;
+    }
+    bool select = window->select_tab;
+    window->select_tab = false;
+    GuestWindowTab shown = window->tab;
+    if (retro_ui_begin_tab("host", piccolo_text(strings, Str::guests_tab_host), select && window->tab == GuestWindowTab::host))
+    {
+        shown = GuestWindowTab::host;
+        retro_ui_end_tab();
+    }
+    if (retro_ui_begin_tab("join", piccolo_text(strings, Str::guests_tab_join), select && window->tab == GuestWindowTab::join))
+    {
+        shown = GuestWindowTab::join;
+        retro_ui_end_tab();
+    }
+    retro_ui_end_tabs();
+    if (select)
+    {
+        return;   // the bar takes the new tab on the next frame and reports the old one on this one
+    }
+    window->tab = shown;
+}
+
+// HOST THIS GAME: the game, MODE, INVITE, GUESTS, then STOP NETPLAY (or
+// ENABLE NETWORK...) and CLOSE, splitting the full width.
+static void draw_host(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
+                      GuestWindowAction* action)
+{
+    const Localization* strings = state->strings;
+    draw_preview(window, preview_width(), strings);
+    retro_ui_same_line();
+    retro_ui_begin_group();
+    retro_ui_dim_text(piccolo_text(strings, Str::guests_game), nullptr);
+    retro_ui_text_wrapped(session->title);
+    retro_ui_end_group();
+    if (guest_window_shows_mode(session, state))
+    {
+        draw_mode_row(session, state, action);
+    }
+    draw_invite(&window->qr, session, state, action);
+    draw_guest_section(session, state, action);
+    retro_ui_spacing();
+    RetroUiRowButton buttons[2];
+    GuestWindowPress first = stop_button(session, state, &buttons[0]);
+    buttons[1].id = "guest_close";
+    buttons[1].label = piccolo_text(strings, Str::guests_close);
+    int32_t pressed = retro_ui_equal_buttons(buttons, 2, 0.0f);
+    if (pressed == 0)
+    {
+        action->press = first;
+    }
+    else if (pressed == 1)
+    {
+        window->open = false;   // the link stays
+    }
+}
+
+// JOIN A ROOM (the mockup's PASTE LINK): LINK's field and PASTE, then JOIN
+// and CLOSE. Enter in the field is JOIN too. JOIN is greyed until the text
+// looks like an invite link; app_guest.cpp checks the rest.
+static void draw_join(GuestWindow* window, const GuestWindowState* state, GuestWindowAction* action)
+{
+    const Localization* strings = state->strings;
+    bool looks_like = net_guest_link_looks_like(window->join_link);
+    retro_ui_spacing();
+    retro_ui_label(piccolo_text(strings, Str::guests_link));
+    retro_ui_same_line_at(retro_ui_font_size() * 8.0f);
+    const char* paste = piccolo_text(strings, Str::guests_join_paste);
+    float paste_width = retro_ui_button_width(paste);
+    retro_ui_next_width(retro_ui_width_left() - paste_width - retro_ui_item_spacing());
+    RetroUiEditField field;
+    field.max_characters = NET_GUEST_MAX_LINK;
+    field.hint = piccolo_text(strings, Str::guests_join_hint);
+    bool enter = retro_ui_edit_field("join_link", window->join_link, sizeof(window->join_link), &field);
+    retro_ui_item_tooltip(piccolo_text(strings, Str::guests_join_link_help));
+    retro_ui_same_line();
+    retro_ui_begin_disabled(!state->clipboard);
+    if (retro_ui_button(paste))
+    {
+        action->press = GuestWindowPress::paste;
+    }
+    retro_ui_disabled_item_tooltip(piccolo_text(strings, state->clipboard ? Str::guests_join_paste_help : Str::guests_join_no_clipboard));
+    retro_ui_end_disabled();
+    retro_ui_spacing();
+    RetroUiRowButton buttons[2];
+    buttons[0].id = "guest_join";
+    buttons[0].label = piccolo_text(strings, Str::join_join);
+    buttons[0].enabled = looks_like;
+    buttons[0].help = piccolo_text(strings, looks_like ? Str::guests_join_help : Str::guests_join_blocked);
+    buttons[1].id = "guest_join_close";
+    buttons[1].label = piccolo_text(strings, Str::guests_close);
+    int32_t pressed = retro_ui_equal_buttons(buttons, 2, 0.0f);
+    if ((pressed == 0 || enter) && looks_like)
+    {
+        action->press = GuestWindowPress::join;
+    }
+    else if (pressed == 1)
+    {
+        window->open = false;
+    }
 }
 
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
@@ -544,48 +668,56 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
     bool closed = false;
     if (retro_ui_window_begin(&frame, scale, &closed))
     {
-        draw_preview(window, preview_width(), strings);
-        retro_ui_same_line();
-        retro_ui_begin_group();
-        retro_ui_dim_text(piccolo_text(strings, Str::guests_game), nullptr);
-        retro_ui_text_wrapped(session->title);
-        retro_ui_end_group();
-        if (state->link_offered || session->netplay)
+        draw_tabs(window, strings);
+        if (window->tab == GuestWindowTab::join)
         {
-            draw_mode_row(session, state, action);
+            draw_join(window, state, action);
         }
-        draw_invite(&window->qr, session, state, action);
-        draw_guest_section(session, state, action);
-        retro_ui_spacing();
-        // STOP REMOTE PLAY (or ENABLE NETWORK...) and CLOSE, splitting the full width.
-        RetroUiRowButton buttons[2];
-        GuestWindowPress first = stop_button(session, state, &buttons[0]);
-        buttons[1].id = "guest_close";
-        buttons[1].label = piccolo_text(strings, Str::guests_close);
-        int32_t pressed = retro_ui_equal_buttons(buttons, 2, 0.0f);
-        if (pressed == 0)
+        else
         {
-            action->press = first;
-        }
-        else if (pressed == 1)
-        {
-            window->open = false;   // the link stays
+            draw_host(window, session, state, action);
         }
     }
     retro_ui_window_end();
     retro_ui_pop_theme();
     if (closed)
     {
-        window->open = false;   // closing keeps a link (STOP REMOTE PLAY ends it)
+        window->open = false;   // closing keeps a link (STOP NETPLAY ends it)
     }
 }
 
 // ---------------------------------------------------------------------------
 // Apply
 
-void guest_window_open(GuestWindow* window)
+void guest_window_open(GuestWindow* window, bool game)
 {
+    if (!window->open)
+    {
+        window->tab = game ? GuestWindowTab::host : GuestWindowTab::join;
+        window->select_tab = true;
+    }
     window->open = true;
+}
+
+void guest_window_set_join_link(GuestWindow* window, const char* text)
+{
+    const char* start = text;
+    while (*start == ' ' || *start == '\t' || *start == '\r' || *start == '\n')
+    {
+        start++;
+    }
+    size_t length = std::strlen(start);
+    while (length > 0 && (start[length - 1] == ' ' || start[length - 1] == '\t' || start[length - 1] == '\r' ||
+                          start[length - 1] == '\n'))
+    {
+        length--;
+    }
+    if (length > NET_GUEST_MAX_LINK)
+    {
+        length = NET_GUEST_MAX_LINK;
+    }
+    std::memcpy(window->join_link, start, length);
+    window->join_link[length] = '\0';
 }
 
 GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowAction* action, NetAccess* access,
@@ -611,6 +743,10 @@ GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowActi
     if (action->ban)
     {
         guest_session_ban(access, action->kick_peer, action->kick_key);
+    }
+    if (action->press == GuestWindowPress::paste || action->press == GuestWindowPress::join)
+    {
+        return action->press;   // the app's, with or without the network
     }
     if (access == nullptr)
     {
