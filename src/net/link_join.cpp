@@ -19,10 +19,17 @@ void link_join_start(LinkJoin* join, uint64_t now_ms)
     go(join, LinkJoinStep::connecting, now_ms);
 }
 
+void link_join_start_ask(LinkJoin* join, uint64_t now_ms)
+{
+    link_join_start(join, now_ms);
+    join->asking = true;
+}
+
 void link_join_ready(LinkJoin* join, uint64_t now_ms)
 {
     if (join->step == LinkJoinStep::connecting)
     {
+        join->asking = false;   // let in
         go(join, LinkJoinStep::waiting_room, now_ms);
     }
 }
@@ -224,6 +231,8 @@ NetClientRefusal link_join_bye_refusal(NetGuestBye bye)
         return NetClientRefusal::guest_netplay_core;
     case NetGuestBye::netplay_build:
         return NetClientRefusal::guest_netplay_build;
+    case NetGuestBye::ask_refused:
+        return NetClientRefusal::guest_refused;
     case NetGuestBye::none:
     case NetGuestBye::ended:
         break;

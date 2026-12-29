@@ -9,7 +9,9 @@
 // core's packets over, and calls these.
 //
 // The steps, in order:
-//   connecting    the link was opened: the host is being reached
+//   connecting    the link was opened: the host is being reached (a room
+//                 found on the local network: asked, `asking`, until its
+//                 host's user accepts; link_join_start_ask)
 //   waiting_room  connected; the host says its room right after the welcome
 //                 (a room that never says one in LINK_JOIN_ROOM_MS is a STREAM
 //                 room: piccoletto's, ended with stream_room)
@@ -98,10 +100,13 @@ struct LinkJoin
     bool                took_running = false;   // the game already ran: joined with it, not started (link_join_take_running)
     LinkJoinEnd         end = LinkJoinEnd::none;
     NetClientRefusal    refusal = NetClientRefusal::none;   // end == refused
+    bool                asking = false;         // a LAN ask: connecting waits for the host's user (JOIN says so)
 };
 
 // The link was opened: connecting from `now_ms` (a join in any step starts over).
 void link_join_start(LinkJoin* join, uint64_t now_ms);
+// The same for a room found on the local network: an ask (`asking` while connecting).
+void link_join_start_ask(LinkJoin* join, uint64_t now_ms);
 // The connection, the host's `ready`.
 void link_join_ready(LinkJoin* join, uint64_t now_ms);
 // The host's netplay room and our seat: choosing (the app checks the core next).

@@ -287,6 +287,8 @@ set(PICCOLO_SOURCES
     src/net/device_pick.cpp
     src/net/guest_card.cpp
     src/net/guest_session.cpp
+    src/net/join_asks.cpp
+    src/net/lan_rooms.cpp
     src/net/link_away.cpp
     src/net/link_join.cpp
     src/net/link_console.cpp
@@ -912,6 +914,10 @@ if(MULTITAP_BUILD_TESTS)
     # JOIN's process (a netplay LINK room joined by its link: the steps, the core check, refusals, the host leaving), no GUI.
     piccolo_add_test(link_join SOURCES tests/link_join_test.cpp src/net/link_join.cpp LIBS frontend_net
                      PASS "link join: all checks passed")
+
+    # NETPLAY's LAN parts: LOCAL NETWORK's rows (LINK rooms on a core installed here) and the host's ask card, no GUI.
+    piccolo_add_test(lan_rooms SOURCES tests/lan_rooms_test.cpp src/net/lan_rooms.cpp src/net/join_asks.cpp LIBS frontend_net
+                     PASS "lan rooms: all checks passed")
 
     # SET / BIND ALL and the macro recorder (their steps, time-outs and conversion), no GUI and no SDL.
     piccolo_add_test(bind_capture SOURCES tests/bind_capture_test.cpp src/input/bind_capture.cpp LIBS frontend_common

@@ -50,6 +50,7 @@ struct JoinWindowState
     char         game[256] = {};                                // the game picked, its file name ("" none)
     bool         may_pick = false;
     bool         may_join = false;
+    bool         asking = false;                                // a LAN ask: waiting for the host's user
 };
 
 enum class JoinWindowPress

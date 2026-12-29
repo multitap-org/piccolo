@@ -3,7 +3,8 @@
 // device (the same build, unverified, missing, another version or build), a
 // room that never says it is one (a STREAM room), refusals before and after
 // the welcome, the host leaving while the game runs, the game stopping,
-// CANCEL, and the browser's join panel joining with the game that runs.
+// CANCEL, the browser's join panel joining with the game that runs, and a
+// room found on the local network asked: waiting, let in, refused.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -319,6 +320,35 @@ static void test_take_running()
     check(!plain.took_running, "JOIN pressed: a start of its own, nothing taken");
 }
 
+// A LAN ask: JOIN says it waits for the host's user; let in, the join goes
+// on as a link's; refused (or let wait), it ends with the host's words.
+static void test_ask()
+{
+    LinkJoin asked;
+    link_join_start_ask(&asked, NOW);
+    check(asked.step == LinkJoinStep::connecting && asked.asking, "ask: connecting, waiting for the host's user");
+    link_join_ready(&asked, NOW + 5000);
+    check(asked.step == LinkJoinStep::waiting_room && !asked.asking, "ask: accepted, waiting for the room as a link's join");
+    NetGuestNetplayRoom room = room_of("mGBA", "0.10.3", "a1b2");
+    link_join_room(&asked, &room, 1, NOW + 5010);
+    check(asked.step == LinkJoinStep::choosing && asked.seat == 1, "ask: the room and our seat, then JOIN's own steps");
+
+    LinkJoin refused;
+    link_join_start_ask(&refused, NOW);
+    link_join_closed(&refused, true, NetClientRefusal::guest_refused, NetGuestBye::none, NOW + 30000);
+    check(refused.step == LinkJoinStep::ended && refused.end == LinkJoinEnd::refused &&
+              refused.refusal == NetClientRefusal::guest_refused,
+          "ask: refused, or nobody answered: ended with the host's words");
+    check(link_join_bye_refusal(NetGuestBye::ask_refused) == NetClientRefusal::guest_refused, "ask: its bye as a refusal");
+
+    LinkJoin link;
+    link_join_start(&link, NOW);
+    check(!link.asking, "a link's join doesn't ask");
+    link_join_start_ask(&link, NOW);
+    link_join_start(&link, NOW);
+    check(!link.asking, "a join started over forgets the ask");
+}
+
 int main()
 {
     test_check();
@@ -332,5 +362,6 @@ int main()
     test_host_left();
     test_cancel();
     test_take_running();
+    test_ask();
     return test_result("link join");
 }

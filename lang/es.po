@@ -4264,6 +4264,10 @@ msgctxt "net_refused_guest_netplay_build"
 msgid "THE HOST PLAYS WITH ANOTHER BUILD OF THIS CORE"
 msgstr "EL ANFITRIÓN JUEGA CON OTRA COMPILACIÓN DE ESTE CORE"
 
+msgctxt "net_refused_guest_refused"
+msgid "THE HOST DIDN'T LET THIS DEVICE IN"
+msgstr "EL ANFITRIÓN NO DEJÓ ENTRAR A ESTE DISPOSITIVO"
+
 msgctxt "share_internet"
 msgid "PAIRED, ACROSS THE INTERNET"
 msgstr "VINCULADOS, POR INTERNET"
@@ -5988,6 +5992,94 @@ msgctxt "guests_link_unverified_tip"
 msgid "ITS CORE'S BUILD COULDN'T BE CHECKED, SO THE LINK MAY FAIL."
 msgstr "NO SE PUDO COMPROBAR LA COMPILACIÓN DE SU CORE, ASÍ QUE EL ENLACE PUEDE FALLAR."
 
+msgctxt "guests_asking"
+msgid "ASKING TO JOIN"
+msgstr "PIDEN ENTRAR"
+
+msgctxt "guests_local_network"
+msgid "LOCAL NETWORK"
+msgstr "RED LOCAL"
+
+msgctxt "guests_ask_accept"
+msgid "ACCEPT"
+msgstr "ACEPTAR"
+
+msgctxt "guests_ask_refuse"
+msgid "REFUSE"
+msgstr "RECHAZAR"
+
+msgctxt "guests_ask_accept_tip"
+msgid "%s FOUND THE ROOM ON THE LOCAL NETWORK. ACCEPT GIVES THEM THE NEXT FREE CONSOLE."
+msgstr "%s ENCONTRÓ LA SALA EN LA RED LOCAL. ACEPTAR LE DA LA SIGUIENTE CONSOLA LIBRE."
+
+msgctxt "guests_ask_refuse_tip"
+msgid "TURNS THE REQUEST DOWN. THE DEVICE CAN ASK AGAIN."
+msgstr "RECHAZA LA SOLICITUD. EL DISPOSITIVO PUEDE PEDIRLO OTRA VEZ."
+
+msgctxt "guests_ask_wants"
+msgid "WANTS TO JOIN"
+msgstr "QUIERE ENTRAR"
+
+msgctxt "guests_join_paste_tab"
+msgid "PASTE LINK"
+msgstr "PEGAR ENLACE"
+
+msgctxt "guests_rooms_host"
+msgid "HOST"
+msgstr "ANFITRIÓN"
+
+msgctxt "guests_rooms_core"
+msgid "CORE"
+msgstr "CORE"
+
+msgctxt "guests_rooms_seats"
+msgid "SEATS"
+msgstr "PUESTOS"
+
+msgctxt "guests_rooms_ping"
+msgid "PING"
+msgstr "PING"
+
+msgctxt "guests_rooms_free"
+msgid "%d FREE"
+msgstr "%d LIBRES"
+
+msgctxt "guests_rooms_ms"
+msgid "%u MS"
+msgstr "%u MS"
+
+msgctxt "guests_rooms_help"
+msgid "ROOMS OPENED ON THE LOCAL NETWORK SHOW UP HERE ON THEIR OWN. THE HOST ACCEPTS EACH GUEST."
+msgstr "LAS SALAS ABIERTAS EN LA RED LOCAL APARECEN AQUÍ SOLAS. EL ANFITRIÓN ACEPTA A CADA INVITADO."
+
+msgctxt "guests_rooms_none"
+msgid "NO ROOM IS OPEN ON THE LOCAL NETWORK YET."
+msgstr "TODAVÍA NO HAY NINGUNA SALA ABIERTA EN LA RED LOCAL."
+
+msgctxt "guests_rooms_no_network"
+msgid "THE NETWORK COULDN'T START, SO NO ROOMS CAN BE FOUND."
+msgstr "LA RED NO PUDO INICIARSE, ASÍ QUE NO SE PUEDEN BUSCAR SALAS."
+
+msgctxt "guests_rooms_ask"
+msgid "ASK TO JOIN"
+msgstr "PEDIR ENTRAR"
+
+msgctxt "guests_rooms_ask_help"
+msgid "ASKS THE HOST TO LET THIS DEVICE JOIN THE ROOM."
+msgstr "PIDE AL ANFITRIÓN QUE DEJE ENTRAR A ESTE DISPOSITIVO EN LA SALA."
+
+msgctxt "guests_rooms_ask_blocked"
+msgid "PICK A ROOM WITH A FREE SEAT FIRST."
+msgstr "PRIMERO HAY QUE ELEGIR UNA SALA CON UN PUESTO LIBRE."
+
+msgctxt "guests_rooms_refresh"
+msgid "REFRESH"
+msgstr "ACTUALIZAR"
+
+msgctxt "guests_rooms_refresh_help"
+msgid "LOOKS FOR ROOMS ON THE LOCAL NETWORK AGAIN."
+msgstr "BUSCA OTRA VEZ SALAS EN LA RED LOCAL."
+
 msgctxt "status_netplay_joined"
 msgid "%s JOINED AS CONSOLE %d"
 msgstr "%s SE UNIÓ COMO CONSOLA %d"
@@ -6019,6 +6111,10 @@ msgstr "UNIRSE"
 msgctxt "join_connecting"
 msgid "CONNECTING TO THE ROOM..."
 msgstr "CONECTANDO CON LA SALA..."
+
+msgctxt "join_asking"
+msgid "WAITING FOR THE HOST TO LET THIS DEVICE IN..."
+msgstr "ESPERANDO A QUE EL ANFITRIÓN DEJE ENTRAR A ESTE DISPOSITIVO..."
 
 msgctxt "join_room"
 msgid "ROOM"

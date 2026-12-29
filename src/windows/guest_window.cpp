@@ -9,6 +9,7 @@
 
 #include "clipboard.h"
 #include "app_shell.h"
+#include "hud_action.h"
 #include "net_window.h"
 #include "piccolo_text.h"
 #include "platform.h"
@@ -57,6 +58,19 @@ void guest_window_state(GuestWindowState* state, const NetAccess* access, const 
         row->netplay_unverified = guest->netplay_unverified;
     }
     state->failures = access->guest_failures;
+    state->ask_count = 0;
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS && state->ask_count < NET_ACCESS_MAX_ASKING; peer++)
+    {
+        const NetAccessPeer* asking = net_access_guest_asking(access, peer);
+        if (asking == nullptr)
+        {
+            continue;
+        }
+        GuestWindowAsk* ask = &state->asks[state->ask_count++];
+        ask->peer = peer;
+        std::memcpy(ask->key, asking->key, sizeof(ask->key));
+        std::snprintf(ask->name, sizeof(ask->name), "%s", asking->guest_name);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -393,11 +407,60 @@ static void draw_mode_row(const GuestSession* session, const GuestWindowState* s
 
 // A LINK room's consoles: CONSOLE 1 is this device, then each seat's guest
 // (its name, whether it plays yet, the ping, KICK and BAN) or FREE.
+// ASKING TO JOIN (the mockup's 2B), under the consoles while devices ask:
+// each one's name, where it found the room, ACCEPT and REFUSE.
+static void draw_asks(const GuestWindowState* state, GuestWindowAction* action)
+{
+    if (state->ask_count == 0)
+    {
+        return;
+    }
+    const Localization* strings = state->strings;
+    float font = retro_ui_font_size();
+    retro_ui_dim_text(piccolo_text(strings, Str::guests_asking), nullptr);
+    const char* accept = piccolo_text(strings, Str::guests_ask_accept);
+    const char* refuse = piccolo_text(strings, Str::guests_ask_refuse);
+    float accept_width = retro_ui_button_width(accept);
+    float refuse_width = retro_ui_button_width(refuse);
+    float right = retro_ui_right_edge();
+    for (uint32_t i = 0; i < state->ask_count; i++)
+    {
+        const GuestWindowAsk* ask = &state->asks[i];
+        const char* name = ask->name[0] != '\0' ? ask->name : "?";
+        retro_ui_push_index(NET_MAX_PEERS + ask->peer);   // apart from the consoles' rows
+        retro_ui_label(name);
+        retro_ui_same_line_at(font * 24.0f);
+        retro_ui_dim_text(piccolo_text(strings, Str::guests_local_network), nullptr);
+        retro_ui_same_line_at(right - accept_width - retro_ui_item_spacing() - refuse_width);
+        if (retro_ui_button(accept))
+        {
+            action->answer = true;
+            action->answer_accept = true;
+            action->answer_peer = ask->peer;
+            std::memcpy(action->answer_key, ask->key, sizeof(action->answer_key));
+        }
+        char help[256];
+        std::snprintf(help, sizeof(help), piccolo_text(strings, Str::guests_ask_accept_tip), name);
+        retro_ui_item_tooltip(help);
+        retro_ui_same_line_at(right - refuse_width);
+        if (retro_ui_button(refuse))
+        {
+            action->answer = true;
+            action->answer_accept = false;
+            action->answer_peer = ask->peer;
+            std::memcpy(action->answer_key, ask->key, sizeof(action->answer_key));
+        }
+        retro_ui_item_tooltip(piccolo_text(strings, Str::guests_ask_refuse_tip));
+        retro_ui_pop_id();
+    }
+}
+
 static void draw_link_guests(const GuestWindowState* state, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
     float font = retro_ui_font_size();
-    if (!retro_ui_begin_list("##link_guests", 0.0f, retro_ui_list_height(3u + NET_GUEST_NETPLAY_SEATS)))
+    uint32_t ask_rows = state->ask_count > 0 ? 1u + state->ask_count : 0u;
+    if (!retro_ui_begin_list("##link_guests", 0.0f, retro_ui_list_height(3u + NET_GUEST_NETPLAY_SEATS + ask_rows)))
     {
         retro_ui_end_list();
         return;
@@ -448,6 +511,7 @@ static void draw_link_guests(const GuestWindowState* state, GuestWindowAction* a
         draw_ping_kick_ban(guest, found, strings, action);
         retro_ui_pop_id();
     }
+    draw_asks(state, action);
     draw_failures(state);
     retro_ui_end_list();
 }
@@ -543,10 +607,10 @@ static void draw_host(GuestWindow* window, const GuestSession* session, const Gu
     }
 }
 
-// JOIN A ROOM (the mockup's PASTE LINK): LINK's field and PASTE, then JOIN
-// and CLOSE. Enter in the field is JOIN too. JOIN is greyed until the text
+// PASTE LINK (the mockup's 3C): LINK's field and PASTE, then JOIN and
+// CLOSE. Enter in the field is JOIN too. JOIN is greyed until the text
 // looks like an invite link; app_guest.cpp checks the rest.
-static void draw_join(GuestWindow* window, const GuestWindowState* state, GuestWindowAction* action)
+static void draw_paste(GuestWindow* window, const GuestWindowState* state, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
     bool looks_like = net_guest_link_looks_like(window->join_link);
@@ -594,6 +658,155 @@ static void draw_join(GuestWindow* window, const GuestWindowState* state, GuestW
     else if (pressed == 1)
     {
         window->open = false;
+    }
+}
+
+// The LOCAL NETWORK list's rows: what fits the window's width, a few rows
+// more than the mockup's (rooms come and go while it's open).
+constexpr uint32_t ROOM_ROWS = 6;
+
+// A room's SEATS: "2 FREE", or FULL.
+static void room_seats_text(const LanRoomRow* row, const Localization* strings, char* out, size_t out_size)
+{
+    if (!lan_rooms_may_ask(row))
+    {
+        std::snprintf(out, out_size, "%s", piccolo_text(strings, Str::guests_full));
+        return;
+    }
+    std::snprintf(out, out_size, piccolo_text(strings, Str::guests_rooms_free), static_cast<int>(row->seats_free));
+}
+
+// LOCAL NETWORK (the mockup's 3A): the rooms found, a row each (HOST, GAME,
+// CORE, MODE, SEATS, PING), then ASK TO JOIN, REFRESH and CLOSE. A row is
+// picked by a click (ASK TO JOIN then asks its host); activated with keys or
+// a gamepad it's picked and asked at once. The rows' help is the window's.
+static void draw_rooms(GuestWindow* window, const GuestWindowState* state, GuestWindowAction* action)
+{
+    const Localization* strings = state->strings;
+    const char* help = piccolo_text(strings, Str::guests_rooms_help);
+    const LanRoomRow* picked = guest_window_picked_room(window, state);
+    if (picked == nullptr)
+    {
+        window->room_picked = false;   // its room is gone
+    }
+    retro_ui_spacing();
+    if (retro_ui_begin_list("##lan_rooms", 0.0f, retro_ui_list_height(1u + ROOM_ROWS)))
+    {
+        if (state->room_count == 0)
+        {
+            Str empty = state->lan_scanning ? Str::guests_rooms_none : Str::guests_rooms_no_network;
+            retro_ui_dim_text(piccolo_text(strings, empty), help);
+        }
+        else
+        {
+            float font = retro_ui_font_size();
+            RetroUiColumn columns[6];
+            columns[0].label = piccolo_text(strings, Str::guests_rooms_host);
+            columns[0].width = font * 10.0f;
+            columns[1].label = piccolo_text(strings, Str::guests_game);
+            columns[2].label = piccolo_text(strings, Str::guests_rooms_core);
+            columns[2].width = font * 7.0f;
+            columns[3].label = piccolo_text(strings, Str::guests_mode);
+            columns[3].width = font * 5.0f;
+            columns[4].label = piccolo_text(strings, Str::guests_rooms_seats);
+            columns[4].width = font * 7.0f;
+            columns[5].label = piccolo_text(strings, Str::guests_rooms_ping);
+            columns[5].width = font * 5.0f;
+            if (retro_ui_begin_table("lan_rooms_table", columns, 6, std::floor(font * 0.5f)))
+            {
+                for (uint32_t i = 0; i < state->room_count; i++)
+                {
+                    const LanRoomRow* row = &state->rooms[i];
+                    bool selected = picked == row;
+                    if (retro_ui_table_row(i, row->host, selected))
+                    {
+                        window->room_pick = row->address;
+                        window->room_picked = true;
+                        picked = row;
+                    }
+                    retro_ui_item_tooltip(help);
+                    retro_ui_table_cell(row->game);
+                    retro_ui_table_cell(row->core);
+                    retro_ui_table_cell(piccolo_text(strings, Str::guests_mode_link));
+                    char seats[32];
+                    room_seats_text(row, strings, seats, sizeof(seats));
+                    retro_ui_table_cell(seats);
+                    char ping[32];
+                    std::snprintf(ping, sizeof(ping), piccolo_text(strings, Str::guests_rooms_ms),
+                                  static_cast<unsigned>(row->ping_ms));
+                    retro_ui_table_cell(ping);
+                }
+                retro_ui_end_table();
+            }
+        }
+    }
+    retro_ui_end_list();
+    retro_ui_spacing();
+    bool may_ask = picked != nullptr && lan_rooms_may_ask(picked);
+    RetroUiRowButton buttons[3];
+    buttons[0].id = "guest_rooms_ask";
+    buttons[0].label = piccolo_text(strings, Str::guests_rooms_ask);
+    buttons[0].enabled = may_ask;
+    buttons[0].help = piccolo_text(strings, may_ask ? Str::guests_rooms_ask_help : Str::guests_rooms_ask_blocked);
+    buttons[1].id = "guest_rooms_refresh";
+    buttons[1].label = piccolo_text(strings, Str::guests_rooms_refresh);
+    buttons[1].enabled = state->lan_scanning;
+    buttons[1].help = piccolo_text(strings, Str::guests_rooms_refresh_help);
+    buttons[2].id = "guest_rooms_close";
+    buttons[2].label = piccolo_text(strings, Str::guests_close);
+    int32_t pressed = retro_ui_equal_buttons(buttons, 3, 0.0f);
+    if (pressed == 0 && may_ask)
+    {
+        action->press = GuestWindowPress::ask_room;
+    }
+    else if (pressed == 1)
+    {
+        action->press = GuestWindowPress::refresh_rooms;
+    }
+    else if (pressed == 2)
+    {
+        window->open = false;
+    }
+}
+
+// JOIN A ROOM: LOCAL NETWORK and PASTE LINK as tabs of their own, or PASTE
+// LINK alone when there's no LAN list (NETPLAY off, or the browser).
+static void draw_join(GuestWindow* window, const GuestWindowState* state, GuestWindowAction* action)
+{
+    if (!state->lan)
+    {
+        draw_paste(window, state, action);
+        return;
+    }
+    const Localization* strings = state->strings;
+    if (!retro_ui_begin_tabs("netplay_join_tabs"))
+    {
+        return;
+    }
+    GuestWindowJoinTab shown = window->join_tab;
+    bool lan_shown = false;
+    bool paste_shown = false;
+    if (retro_ui_begin_tab("join_lan", piccolo_text(strings, Str::guests_local_network), false))
+    {
+        shown = GuestWindowJoinTab::lan;
+        lan_shown = true;
+        retro_ui_end_tab();
+    }
+    if (retro_ui_begin_tab("join_paste", piccolo_text(strings, Str::guests_join_paste_tab), false))
+    {
+        shown = GuestWindowJoinTab::paste;
+        paste_shown = true;
+        retro_ui_end_tab();
+    }
+    retro_ui_end_tabs();
+    window->join_tab = shown;
+    if (lan_shown)
+    {
+        draw_rooms(window, state, action);
+    }
+    else if (paste_shown)
+    {
+        draw_paste(window, state, action);
     }
 }
 
@@ -650,6 +863,27 @@ void guest_window_open(GuestWindow* window, bool game)
     window->open = true;
 }
 
+bool guest_window_shows_rooms(const GuestWindow* window, bool lan)
+{
+    return lan && window->open && window->tab == GuestWindowTab::join && window->join_tab == GuestWindowJoinTab::lan;
+}
+
+const LanRoomRow* guest_window_picked_room(const GuestWindow* window, const GuestWindowState* state)
+{
+    if (!window->room_picked)
+    {
+        return nullptr;
+    }
+    for (uint32_t i = 0; i < state->room_count; i++)
+    {
+        if (net_address_equal(state->rooms[i].address, window->room_pick))
+        {
+            return &state->rooms[i];
+        }
+    }
+    return nullptr;
+}
+
 void guest_window_set_join_link(GuestWindow* window, const char* text)
 {
     const char* start = text;
@@ -699,6 +933,12 @@ GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowActi
     {
         guest_session_ban(access, action->kick_peer, action->kick_key);
     }
+    // An ask answered while the lock was let go may be gone (it timed out, or
+    // its device left): the answer checks it's the one that was shown.
+    if (action->answer && access != nullptr)
+    {
+        net_access_guest_answer(access, action->answer_peer, action->answer_key, action->answer_accept);
+    }
     if (access == nullptr)
     {
         return GuestWindowPress::none;   // CREATE LINK, REFRESH LINK and STOP need the network
@@ -730,6 +970,30 @@ void guest_window_add_hud(const GuestSession* session, const Localization* strin
 }
 
 // The preview's texture (the renderer's, outside the toolkit).
+void guest_window_add_ask_hud(const JoinAsks* asks, const Localization* strings, bool in_game, bool touch,
+                              double net_now, HudStack* stack, uint64_t now_ms)
+{
+    const JoinAsk* ask = join_asks_card(asks);
+    if (ask == nullptr || !in_game)
+    {
+        return;
+    }
+    // The pairing request's card's look (pair_window_add_hud), with a bar.
+    HudCard card = {};
+    int written = std::snprintf(card.title, sizeof(card.title), "%s %s", ask->name[0] != '\0' ? ask->name : "?",
+                                piccolo_text(strings, Str::guests_ask_wants));
+    if (written < 0)
+    {
+        card.title[0] = '\0';
+    }
+    hud_action_line(&card, strings, HudAction::accept, piccolo_text(strings, Str::input_action_pad_start), touch,
+                    join_asks_hold_fill(asks, now_ms), HUD_PRESS_JOIN);
+    card.bar = join_asks_bar(ask, net_now);
+    uint64_t since_ms = static_cast<uint64_t>(std::llround(ask->since * 1000.0));   // (the library's clock is seconds)
+    card.since_ms = since_ms != 0 ? since_ms : now_ms;
+    hud_view_add_card(stack, &card);
+}
+
 void guest_window_upload(GuestWindow* window, AppShell* shell)
 {
     if (!window->preview_pending)

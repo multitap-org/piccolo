@@ -120,7 +120,7 @@ void join_window_draw(JoinWindow* window, const JoinWindowState* state, RetroUiF
         bool connecting = state->step == LinkJoinStep::connecting || state->step == LinkJoinStep::waiting_room;
         if (connecting)
         {
-            retro_ui_dim_text(piccolo_text(strings, Str::join_connecting), nullptr);
+            retro_ui_dim_text(piccolo_text(strings, state->asking ? Str::join_asking : Str::join_connecting), nullptr);
         }
         else
         {

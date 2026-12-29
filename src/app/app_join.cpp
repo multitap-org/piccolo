@@ -19,6 +19,7 @@
 #include "pairing.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
+#include "platform.h"
 #include "settings.h"
 
 #include "app_game.h"
@@ -111,11 +112,10 @@ static const char* end_text(App* app, const LinkJoin* join)
     return nullptr;
 }
 
-// A guest link opened (handle_links): a join starts,
-// connected as a guest through the link's beacon, and JOIN opens. A join
-// already going is left first (its game, if any, runs on alone). False when
-// the connection can't start (no network: the status says so).
-bool app_join_link(App* app, const NetGuestLink* link, const char* beacon)
+// A join starts: one already going is left first (its game, if any, runs on
+// alone), and the connection's service starts, named. False when it can't
+// (no network: the status says so). The service is left locked on true.
+static bool begin_join(App* app)
 {
     AppJoin* join = &app->join;
     if (join->join.step != LinkJoinStep::idle)
@@ -138,6 +138,19 @@ bool app_join_link(App* app, const NetGuestLink* link, const char* beacon)
     net_client_service_lock(&join->service);
     // The host lists us by our NICKNAME (else the device's name), as piccoletto does.
     net_client_set_name(&join->service.client, app_user_name(app));
+    return true;
+}
+
+// A guest link opened (handle_links): a join starts, connected as a guest
+// through the link's beacon, and JOIN opens. False when the connection
+// can't start.
+bool app_join_link(App* app, const NetGuestLink* link, const char* beacon)
+{
+    AppJoin* join = &app->join;
+    if (!begin_join(app))
+    {
+        return false;
+    }
     bool joining = net_client_join_guest_named(&join->service.client, beacon, link);
     net_client_service_unlock(&join->service);
     if (!joining)
@@ -152,6 +165,102 @@ bool app_join_link(App* app, const NetGuestLink* link, const char* beacon)
     join->take_running = false;
     join->window.open = true;
     return true;
+}
+
+// LOCAL NETWORK's ASK TO JOIN: the room's host is asked, straight over the
+// LAN (its address and key id from its ROOM reply: a device answering
+// there with another key is refused), and JOIN opens, waiting for the
+// host's user. Accepted, the join goes on as a link's; refused (or let
+// wait NET_ACCESS_ASK_SECONDS), JOIN closes and the status says so.
+bool app_join_lan(App* app, const LanRoomRow* room)
+{
+    AppJoin* join = &app->join;
+    if (!begin_join(app))
+    {
+        return false;
+    }
+    bool asking = net_client_ask_room(&join->service.client, room->address, room->key_id);
+    net_client_service_unlock(&join->service);
+    char address[64];
+    net_address_to_text(room->address, address, sizeof(address));
+    if (!asking)
+    {
+        SDL_Log("Join: \"%s\"'s room at %s couldn't be asked", room->host, address);
+        close_connection(app);
+        set_status(app, piccolo_text(&app->strings, Str::net_refused_connection));
+        return false;
+    }
+    SDL_Log("Join: asking \"%s\" at %s to join its room", room->host, address);
+    link_join_start_ask(&join->join, SDL_GetTicks());
+    join->take_running = false;
+    join->window.open = true;
+    return true;
+}
+
+// LOCAL NETWORK is offered: EXPERIMENTAL FEATURES > NETPLAY is on, and it
+// isn't the browser (no LAN there).
+bool app_join_lan_offered(const App* app)
+{
+    return !PICCOLO_BROWSER && settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_NETPLAY);
+}
+
+// The installed cores' library names: a room on another core isn't listed.
+static void read_lan_cores(App* app)
+{
+    AppJoin* join = &app->join;
+    CoreCatalog* catalog = &app->game.catalog;
+    core_catalog_scan(catalog, app->session.host);
+    join->lan_cores.clear();
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        const CoreCatalogEntry* entry = &catalog->entries[i];
+        if (entry->info.usable)
+        {
+            join->lan_cores.push_back(entry->info.name);
+        }
+    }
+}
+
+// Once a loop: LOCAL NETWORK's scan runs while the list is on screen (its
+// socket opened when it shows, closed when it doesn't), and its rows follow.
+void app_join_rooms(App* app)
+{
+    AppJoin* join = &app->join;
+    bool shown = guest_window_shows_rooms(&app->guest.guest_window, app_join_lan_offered(app));
+    if (!shown)
+    {
+        if (join->lan.running)
+        {
+            lan_rooms_stop(&join->lan);
+            join->lan_rows.clear();
+        }
+        return;
+    }
+    if (!join->lan.running)
+    {
+        if (!net_prepare(app) || !lan_rooms_start(&join->lan, app->net.identity.public_key))
+        {
+            join->lan_rows.clear();
+            return;   // (the list says the network couldn't start; tried again next loop)
+        }
+        read_lan_cores(app);
+        SDL_Log("Netplay: looking for rooms on the local network");
+    }
+    lan_rooms_update(&join->lan, net_seconds());
+    lan_rooms_rows(&join->lan.list, &join->lan_cores, &join->lan_rows);
+}
+
+// LOCAL NETWORK's REFRESH: the cores read again (one installed meanwhile),
+// the LAN asked at once.
+void app_join_refresh_rooms(App* app)
+{
+    AppJoin* join = &app->join;
+    if (!join->lan.running)
+    {
+        return;
+    }
+    read_lan_cores(app);
+    lan_rooms_refresh(&join->lan);
 }
 
 // The browser's join panel (web/page/piccolo-page.js): its Join was the
@@ -430,6 +539,7 @@ void app_join_game_ending(App* app)
 void app_join_shutdown(App* app)
 {
     close_connection(app);
+    lan_rooms_stop(&app->join.lan);
 }
 
 // --- The window -----------------------------------------------------------------
@@ -450,6 +560,7 @@ void app_join_fill(App* app, JoinWindowState* state)
     }
     state->may_pick = link_join_may_pick(join);
     state->may_join = link_join_may_join(join);
+    state->asking = join->asking;
 }
 
 // PICK GAME: LOAD GAME with the room's core, which can't change; JOIN comes
