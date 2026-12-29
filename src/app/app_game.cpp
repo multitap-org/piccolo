@@ -33,6 +33,7 @@
 #include "app_files.h"
 #include "app_guest.h"
 #include "app_join.h"
+#include "app_rollback.h"
 #include "app_menus.h"
 #include "app_shaders.h"
 #include "app_states.h"

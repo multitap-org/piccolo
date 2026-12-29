@@ -806,6 +806,11 @@ if(MULTITAP_BUILD_TESTS)
                          LIBS frontend_common frontend_net frontend_libretro host_libretro
                          ARGS "$<TARGET_FILE:test_core>" "${CMAKE_CURRENT_BINARY_DIR}/rollback_play_test"
                          PASS "rollback play: all checks passed")
+        # The same over the real services (UDP on loopback, their threads), a few seconds in real time.
+        piccolo_add_test(rollback_net SOURCES tests/rollback_net_test.cpp src/net/rollback_play.cpp
+                         LIBS frontend_common frontend_net frontend_libretro host_libretro
+                         ARGS "$<TARGET_FILE:test_core>" "${CMAKE_CURRENT_BINARY_DIR}/rollback_net_test"
+                         PASS "rollback net: all checks passed")
     endif()
 
     # The shaders' own parameters: the values by shader and SCOPE, and their order.
