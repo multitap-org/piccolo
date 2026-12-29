@@ -5,7 +5,7 @@
 //
 // A netplay room's game goes on the network by app_netplay_on, from the host's
 // side (app_guest.cpp) and from the guest's (app_join.cpp) alike: the core's
-// netpacket in a LINK room, the rollback in a ROLLBACK one.
+// netpacket in a PASSTHROUGH room, the rollback in a ROLLBACK one.
 //
 // While two games are tied (app_rollback_tied): no REWIND, DVR, state loads,
 // FAST FORWARD or SLOW MOTION on either device (app_second.cpp's gates, shared

@@ -1,0 +1,416 @@
+// TOOLS > NETPLAY, the app's part (app_netplay.h).
+
+#include "app_netplay.h"
+
+#include "app.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include <SDL3/SDL.h>
+
+#include "core_updater.h"
+#include "host_fs.h"
+#include "net_client.h"
+#include "piccolo_settings.h"
+#include "platform.h"
+#include "settings.h"
+
+#include "app_game.h"
+#include "app_guest.h"
+#include "app_join.h"
+#include "app_net.h"
+#include "app_settings.h"
+
+// The lists' rows are gathered this often: a reply or a ping shows soon enough.
+constexpr uint64_t ROWS_MS = 200;
+
+// It opens with FILTER on the running game, and that game ready for CREATE
+// ROOM (guest_prepare).
+void open_netplay_window(App* app)
+{
+    guest_prepare(app);
+    netplay_window_open(&app->netplay.window, game_running(app) ? app->guest.session.title : "");
+}
+
+static NetplayView view_now(const App* app)
+{
+    return netplay_view(&app->guest.session, app->join.join.step);
+}
+
+// --- GAME ROOMS -------------------------------------------------------------
+
+// The lists need EXPERIMENTAL FEATURES > NETPLAY, and a browser has no local
+// network to ask (it joins by a link).
+bool netplay_lists_offered(const App* app)
+{
+    return !PICCOLO_BROWSER && settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_NETPLAY);
+}
+
+static void stop_lists(App* app)
+{
+    AppNetplay* netplay = &app->netplay;
+    if (netplay->lan.running)
+    {
+        lan_rooms_stop(&netplay->lan);
+    }
+    public_rooms_stop(&netplay->public_rooms);
+    netplay->rooms.clear();
+    netplay->rows_ms = 0;
+}
+
+// The beacon's list goes with INTERNET DISCOVERY and BEACON SERVER, also when
+// they change while it shows.
+static void follow_public_list(App* app)
+{
+    PublicRooms* rooms = &app->netplay.public_rooms;
+    std::string beacon = net_internet_now(app) ? guest_beacon_host(app) : std::string();
+    if (rooms->running && rooms->beacon != beacon)
+    {
+        public_rooms_stop(rooms);
+    }
+    if (!rooms->running && !beacon.empty())
+    {
+        guest_start_http();
+        public_rooms_start(rooms, beacon.c_str(), app->net.identity.public_key, app->paths.cache.c_str());
+    }
+    public_rooms_update(rooms, net_seconds());
+}
+
+static void gather_rows(AppNetplay* netplay)
+{
+    netplay->rooms.clear();
+    game_rooms_add_local(&netplay->lan.list, &netplay->rooms);
+    PublicRooms* listed = &netplay->public_rooms;
+    if (listed->running)
+    {
+        if (listed->ping_lock != nullptr)
+        {
+            SDL_LockMutex(listed->ping_lock);
+        }
+        game_rooms_add_public(&listed->list, listed->pings, &netplay->rooms);
+        if (listed->ping_lock != nullptr)
+        {
+            SDL_UnlockMutex(listed->ping_lock);
+        }
+    }
+    game_rooms_check(&netplay->rooms, &netplay->installed);
+}
+
+// The lists are asked for only while they are on screen.
+static void follow_lists(App* app)
+{
+    AppNetplay* netplay = &app->netplay;
+    const NetplayWindow* window = &netplay->window;
+    bool shown = window->open && window->rooms_open && view_now(app) == NetplayView::looking && netplay_lists_offered(app);
+    if (!shown)
+    {
+        stop_lists(app);
+        return;
+    }
+    if (!netplay->lan.running)
+    {
+        if (!net_prepare(app) || !lan_rooms_start(&netplay->lan, app->net.identity.public_key))
+        {
+            return;   // (tried again next loop)
+        }
+        app_join_installed_cores(app, nullptr, &netplay->installed);
+    }
+    lan_rooms_update(&netplay->lan, net_seconds());
+    follow_public_list(app);
+    uint64_t now_ms = SDL_GetTicks();
+    if (netplay->rows_ms == 0 || now_ms - netplay->rows_ms >= ROWS_MS)
+    {
+        netplay->rows_ms = now_ms;
+        gather_rows(netplay);
+    }
+}
+
+static void refresh_lists(App* app)
+{
+    AppNetplay* netplay = &app->netplay;
+    if (!netplay->lan.running)
+    {
+        return;
+    }
+    app_join_installed_cores(app, nullptr, &netplay->installed);   // (one may have been installed meanwhile)
+    lan_rooms_refresh(&netplay->lan);
+    public_rooms_refresh(&netplay->public_rooms);
+}
+
+// --- JOINING's core ---------------------------------------------------------
+
+// The downloader's entry for the room's core: by the file installed here, else
+// by its name; -1: it doesn't have it.
+static int32_t core_entry(const App* app)
+{
+    const CoreIndex* index = &app->settings_state.core_updater.index;
+    const char* name = app->join.join.room.core.library_name;
+    for (size_t i = 0; i < index->entries.size(); i++)
+    {
+        const CoreIndexEntry* entry = &index->entries[i];
+        if (SDL_strcasecmp(entry->name.c_str(), name) == 0)
+        {
+            return static_cast<int32_t>(i);
+        }
+    }
+    const CoreCatalog* catalog = &app->game.catalog;
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        if (std::strcmp(catalog->entries[i].info.name, name) != 0)
+        {
+            continue;
+        }
+        for (size_t e = 0; e < index->entries.size(); e++)
+        {
+            if (index->entries[e].file == catalog->entries[i].file_name)
+            {
+                return static_cast<int32_t>(e);
+            }
+        }
+    }
+    return -1;
+}
+
+static bool room_core_wanting(const App* app)
+{
+    LinkJoinCore core = app->join.join.core;
+    return core != LinkJoinCore::unknown && !link_join_core_usable(core);
+}
+
+// Once a loop while JOINING shows: the downloader's list is asked for when the
+// room's core isn't here, and what it installs is looked at right away.
+static void follow_core(App* app)
+{
+    AppNetplay* netplay = &app->netplay;
+    CoreUpdater* updater = &app->settings_state.core_updater;
+    if (view_now(app) != NetplayView::joining)
+    {
+        netplay->core_get = NetplayCoreGet::idle;   // (an install on its way goes on)
+        return;
+    }
+    if (netplay->core_get == NetplayCoreGet::installing && updater->state == CoreUpdaterState::idle)
+    {
+        netplay->core_get = updater->message_is_error ? NetplayCoreGet::failed : NetplayCoreGet::asked;
+        SDL_Log("Join: the room's core: %s", updater->message.c_str());
+        app_join_check_core_now(app);
+    }
+    if (netplay->core_get == NetplayCoreGet::idle && room_core_wanting(app) && core_updater_available() &&
+        updater->state == CoreUpdaterState::idle)
+    {
+        netplay->core_get = NetplayCoreGet::asked;
+        core_updater_prepare(app);
+        core_updater_refresh(updater);
+    }
+}
+
+static bool our_build_is_newest(const CoreUpdater* updater, const CoreIndexEntry* entry)
+{
+    std::string ours = core_updater_installed_build(updater, entry->file.c_str());
+    return !ours.empty() && ours == entry->build;
+}
+
+static NetplayCoreStep core_step(App* app, float* progress)
+{
+    CoreUpdater* updater = &app->settings_state.core_updater;
+    switch (app->join.join.core)
+    {
+    case LinkJoinCore::unknown:
+        return NetplayCoreStep::checking;
+    case LinkJoinCore::same_build:
+        return NetplayCoreStep::ready;
+    case LinkJoinCore::unverified:
+        return NetplayCoreStep::unverified;
+    case LinkJoinCore::missing:
+    case LinkJoinCore::other_version:
+    case LinkJoinCore::other_build:
+        break;
+    }
+    if (!core_updater_available())
+    {
+        return NetplayCoreStep::not_offered;
+    }
+    if (app->netplay.core_get == NetplayCoreGet::installing)
+    {
+        int64_t received = 0;
+        int64_t total = 0;
+        core_updater_progress(updater, &received, &total);
+        *progress = total > 0 ? static_cast<float>(received) / static_cast<float>(total) : 0.0f;
+        return NetplayCoreStep::downloading;
+    }
+    if (app->netplay.core_get == NetplayCoreGet::idle || updater->state != CoreUpdaterState::idle)
+    {
+        return NetplayCoreStep::checking;   // (its list is on its way, or CORE MANAGER is busy)
+    }
+    int32_t index = core_entry(app);
+    if (index < 0)
+    {
+        return NetplayCoreStep::not_offered;
+    }
+    const CoreIndexEntry* entry = &updater->index.entries[static_cast<size_t>(index)];
+    if (app->netplay.core_get == NetplayCoreGet::failed)
+    {
+        return NetplayCoreStep::failed;
+    }
+    if (app->join.join.core == LinkJoinCore::missing)
+    {
+        return NetplayCoreStep::missing;
+    }
+    if (our_build_is_newest(updater, entry))
+    {
+        return NetplayCoreStep::host_outdated;
+    }
+    return game_running(app) && entry->file == app->game.running_core_file ? NetplayCoreStep::running : NetplayCoreStep::outdated;
+}
+
+// INSTALL or UPDATE: only when pressed (Andrés, 2026-12-29).
+static void get_core(App* app)
+{
+    float progress = 0.0f;
+    NetplayCoreStep step = core_step(app, &progress);
+    if (step != NetplayCoreStep::missing && step != NetplayCoreStep::outdated && step != NetplayCoreStep::failed)
+    {
+        return;
+    }
+    bool started = core_updater_install(&app->settings_state.core_updater, core_entry(app), app->game.running_core_file);
+    app->netplay.core_get = started ? NetplayCoreGet::installing : NetplayCoreGet::failed;
+}
+
+// --- Every loop -------------------------------------------------------------
+
+// Before the UI (after app_join_update).
+void app_netplay_update(App* app)
+{
+    follow_lists(app);
+    follow_core(app);
+}
+
+void app_netplay_shutdown(App* app)
+{
+    stop_lists(app);
+    public_rooms_shutdown(&app->netplay.public_rooms);
+}
+
+// --- The window -------------------------------------------------------------
+
+static void fill_join(App* app, NetplayJoinState* state)
+{
+    const LinkJoin* join = &app->join.join;
+    uint64_t now_ms = SDL_GetTicks();
+    state->step = join->step;
+    std::snprintf(state->host, sizeof(state->host), "%s", app->join.host);
+    state->room = join->room;
+    state->room_known = join->room.core.library_name[0] != '\0';
+    state->seats_free = join->prepared ? app->join.room.seats_free : 0u;
+    state->core = core_step(app, &state->progress);
+    state->core_here = join->core == LinkJoinCore::other_version || join->core == LinkJoinCore::other_build;
+    if (!join->game_path.empty())
+    {
+        std::snprintf(state->game, sizeof(state->game), "%s", host_fs_file_name(join->game_path.c_str()));
+    }
+    state->may_pick = link_join_may_pick(join);
+    state->may_join = link_join_may_ask(join, now_ms) || link_join_may_join(join);
+    state->asking = join->asking;
+    if (join->asking)
+    {
+        double left = NET_ACCESS_ASK_SECONDS - static_cast<double>(now_ms - join->step_ms) / 1000.0;
+        state->seconds_left = left > 0.0 ? static_cast<uint32_t>(left) + 1u : 0u;
+    }
+    state->refusal = join->refusal;
+    state->again_seconds = link_join_again_seconds(join, now_ms);
+}
+
+static void fill_guest(App* app, NetplayWindowState* state)
+{
+    AppJoin* join = &app->join;
+    NetplayGuestState* guest = &state->guest;
+    std::snprintf(guest->host, sizeof(guest->host), "%s", join->host);
+    guest->room = join->join.room;
+    guest->seat = join->join.seat;
+    if (guest->room.game.name[0] == '\0')
+    {
+        std::snprintf(guest->room.game.name, sizeof(guest->room.game.name), "%s", join->room.game.name);
+    }
+    if (join->service_running)
+    {
+        net_client_service_lock(&join->service);
+        guest->players = join->service.client.netplay_players;
+        NetLinkStats stats;
+        guest->ping_known = net_client_stats(&join->service.client, &stats);
+        guest->round_trip_ms = stats.round_trip_ms;
+        net_client_service_unlock(&join->service);
+    }
+    state->room.players = guest->room.mode == NetGuestNetplayMode::rollback;   // (their seats' names)
+}
+
+void app_netplay_fill(App* app, NetplayWindowState* state)
+{
+    state->strings = &app->strings;
+    state->view = view_now(app);
+    state->rooms_offered = netplay_lists_offered(app);
+    state->browser = PICCOLO_BROWSER;
+    state->internet = net_internet_now(app);
+    state->rooms = &app->netplay.rooms;
+    state->running_game = game_running(app) ? app->guest.session.title : "";
+    state->session = &app->guest.session;
+    NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
+    if (access != nullptr)
+    {
+        net_service_lock(&app->net_service);
+    }
+    netplay_room_fill(app, access, &state->room);
+    if (access != nullptr)
+    {
+        net_service_unlock(&app->net_service);
+    }
+    if (state->view == NetplayView::joining)
+    {
+        fill_join(app, &state->join);
+    }
+    else if (state->view == NetplayView::guest)
+    {
+        fill_guest(app, state);
+    }
+}
+
+void app_netplay_apply(App* app, const NetplayWindowAction* action)
+{
+    guest_apply(app, &action->hosted);
+    switch (action->press)
+    {
+    case NetplayWindowPress::refresh:
+        refresh_lists(app);
+        break;
+    case NetplayWindowPress::pick_room:
+        app_join_prepare(app, &action->room);
+        break;
+    case NetplayWindowPress::get_core:
+        get_core(app);
+        break;
+    case NetplayWindowPress::pick_game:
+        app_join_pick_game(app);
+        break;
+    case NetplayWindowPress::join:
+        app_join_press(app);
+        break;
+    case NetplayWindowPress::cancel:
+        app_join_cancel(app);
+        break;
+    case NetplayWindowPress::leave:
+        app_join_leave(app);
+        break;
+    case NetplayWindowPress::closed:
+        app_netplay_closed(app);
+        break;
+    case NetplayWindowPress::none:
+        break;
+    }
+}
+
+// The X, or BACK: a join that isn't in its room yet is left, a room stays open.
+void app_netplay_closed(App* app)
+{
+    app->netplay.window.open = false;
+    app_join_cancel(app);
+}

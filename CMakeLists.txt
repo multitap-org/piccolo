@@ -203,6 +203,7 @@ set(PICCOLO_SOURCES
     src/app/app_overlay.cpp
     src/app/app_net.cpp
     src/app/app_net_remote.cpp
+    src/app/app_netplay.cpp
     src/app/app_web.cpp
     src/app/app_pair.cpp
     src/app/app_picture.cpp
@@ -235,9 +236,9 @@ set(PICCOLO_SOURCES
     src/windows/file_picker.cpp
     src/windows/load_game_page.cpp
     src/windows/load_game_rules.cpp
-    src/windows/guest_window.cpp
-    src/windows/guest_window_text.cpp
-    src/windows/join_window.cpp
+    src/windows/netplay_room.cpp
+    src/windows/netplay_room_text.cpp
+    src/windows/netplay_window.cpp
     src/windows/adjust_panel.cpp
     src/windows/image_window.cpp
     src/windows/image_window_state.cpp
@@ -286,6 +287,7 @@ set(PICCOLO_SOURCES
     # net/: the network's piccolo side (processes without GUI)
     src/net/core_update_all.cpp
     src/net/device_pick.cpp
+    src/net/game_rooms.cpp
     src/net/guest_card.cpp
     src/net/guest_session.cpp
     src/net/join_asks.cpp
@@ -297,6 +299,7 @@ set(PICCOLO_SOURCES
     src/net/net_remote.cpp
     src/net/netplay_link.cpp
     src/net/pairing.cpp
+    src/net/public_rooms.cpp
     src/net/rollback_play.cpp
     src/net/session_switch.cpp
     src/net/share_browser.cpp
@@ -722,7 +725,8 @@ if(MULTITAP_BUILD_TESTS)
     # SETTINGS in the browser's page (web_shell.h): the documents, their revisions, and the page's commands.
     piccolo_add_test(web_shell
                      SOURCES tests/web_shell_test.cpp src/ui/web_page.cpp src/ui/web_quick.cpp src/ui/web_quick_remote.cpp src/ui/web_shell.cpp
-                             src/windows/guest_window_text.cpp src/net/guest_session.cpp src/net/guest_card.cpp
+                             src/windows/netplay_room_text.cpp src/net/guest_session.cpp src/net/guest_card.cpp
+                             src/net/game_rooms.cpp src/net/link_join.cpp
                              src/ui/web_input.cpp src/ui/web_network.cpp src/ui/web_question.cpp
                              src/ui/web_system.cpp src/ui/help_sections.cpp src/widgets/quick_menu_pages.cpp
                              src/windows/input_window.cpp src/windows/settings_pages.cpp src/windows/panel_strip.cpp src/windows/net_caps_ui.cpp src/windows/net_window.cpp
@@ -922,15 +926,20 @@ if(MULTITAP_BUILD_TESTS)
     # The card's upload fails at once without PICCOLO_GUEST_CARD (no HTTP): no beacon is needed.
     piccolo_add_test(guest_session
                      SOURCES tests/guest_session_test.cpp src/net/guest_session.cpp src/net/guest_card.cpp
+                             src/net/game_rooms.cpp src/net/link_join.cpp
                      LIBS frontend_net PASS "guest session: all checks passed")
 
-    # JOIN's process (a netplay LINK room joined by its link: the steps, the core check, refusals, the host leaving), no GUI.
+    # Joining a netplay room (the steps, getting ready before asking, the core check, refusals, the host leaving), no GUI.
     piccolo_add_test(link_join SOURCES tests/link_join_test.cpp src/net/link_join.cpp LIBS frontend_net
                      PASS "link join: all checks passed")
 
-    # NETPLAY's LAN parts: LOCAL NETWORK's rows (LINK rooms on a core installed here) and the host's ask card, no GUI.
-    piccolo_add_test(lan_rooms SOURCES tests/lan_rooms_test.cpp src/net/lan_rooms.cpp src/net/join_asks.cpp LIBS frontend_net
-                     PASS "lan rooms: all checks passed")
+    # NETPLAY > GAME ROOMS's rows (both lists, STATUS, FILTER), no GUI.
+    piccolo_add_test(game_rooms SOURCES tests/game_rooms_test.cpp src/net/game_rooms.cpp src/net/link_join.cpp LIBS frontend_net
+                     PASS "game rooms: all checks passed")
+
+    # The host's card of a device that asks to join, no GUI.
+    piccolo_add_test(join_asks SOURCES tests/join_asks_test.cpp src/net/join_asks.cpp src/net/game_rooms.cpp src/net/link_join.cpp
+                     LIBS frontend_net PASS "join asks: all checks passed")
 
     # SET / BIND ALL and the macro recorder (their steps, time-outs and conversion), no GUI and no SDL.
     piccolo_add_test(bind_capture SOURCES tests/bind_capture_test.cpp src/input/bind_capture.cpp LIBS frontend_common

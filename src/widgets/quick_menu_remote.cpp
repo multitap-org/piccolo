@@ -639,14 +639,14 @@ static float draw_unsigned(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
 // ---------------------------------------------------------------------------
 // INVITE
 
-// "PLAYER, PORT 2" or "SPECTATOR"; in a LINK room "CONSOLE 2 · PLAYING", as in the window.
-static const char* guest_role(QuickMenu* menu, const QuickMenuState* state, const GuestWindowGuest* guest)
+// "PLAYER, PORT 2" or "SPECTATOR"; in a netplay room "GBA 2 · PLAYING", as in the window.
+static const char* guest_role(QuickMenu* menu, const QuickMenuState* state, const NetplayRoomGuest* guest)
 {
     const Localization* strings = state->strings;
-    if (guest_window_shows_link(state->session, &state->guest))
+    if (netplay_room_has_seats(state->session, &state->guest))
     {
         char* text = quick_frame_text(menu);
-        guest_window_link_role(&state->guest, guest, text, QUICK_MENU_TEXT_MAX);
+        netplay_room_role(&state->guest, guest, text, QUICK_MENU_TEXT_MAX);
         return text;
     }
     if (guest->port == INPUT_NO_PORT)
@@ -684,25 +684,28 @@ static float draw_invite_list(const TouchUi* ui, QuickMenu* menu, const QuickMen
     return y;
 }
 
-// MODE's list (guest_window_modes). Picking another mode with
-// a link live ends it and makes a new one (guest_apply).
+// MODE's list: the modes that work now. Picking another one with a room live
+// closes it and creates a new one (guest_apply).
 static float draw_mode_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                             float width, float y, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
     y = quick_picker_title(ui, piccolo_text(strings, Str::guests_mode), x, width, y);
-    GuestSessionMode now = guest_window_mode(state->session, &state->guest);
-    GuestSessionMode modes[GUEST_WINDOW_MODES] = {};
-    uint32_t count = guest_window_modes(state->session, &state->guest, modes);
-    for (uint32_t i = 0; i < count; i++)
+    GuestSessionMode now = netplay_room_mode(state->session, &state->guest);
+    for (uint32_t i = 0; i < NETPLAY_ROOM_MODES; i++)
     {
-        if (quick_choice_item(ui, menu, frame, i, piccolo_text(strings, guest_window_mode_name(modes[i])),
-                              piccolo_text(strings, guest_window_mode_text(modes[i])), modes[i] == now, x, width, &y))
+        GuestSessionMode mode = NETPLAY_ROOM_MODE_ORDER[i];
+        if (!netplay_room_mode_offered(state->session, &state->guest, mode))
         {
-            if (modes[i] != now)
+            continue;
+        }
+        if (quick_choice_item(ui, menu, frame, i, piccolo_text(strings, netplay_room_mode_name(mode)),
+                              piccolo_text(strings, netplay_room_mode_text(mode)), mode == now, x, width, &y))
+        {
+            if (mode != now)
             {
                 action->guest.mode_changed = true;
-                action->guest.mode = modes[i];
+                action->guest.mode = mode;
             }
             quick_menu_close_picker(menu);
         }
@@ -766,14 +769,14 @@ static float draw_link(const TouchUi* ui, QuickMenu* menu, const Localization* s
     return y + row + SIDE_PANEL_GAP;
 }
 
-// MODE (while it's offered, as in the window), the link, PLAYERS and
-// SPECTATORS (STREAM only: a LINK room has its consoles), who is in.
+// MODE (while there is one to choose), the link, PLAYERS and SPECTATORS (a
+// netplay room has its seats instead), who is in.
 static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                          float width, float y, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
     const GuestSession* session = state->session;
-    const GuestWindowState* guest = &state->guest;
+    const NetplayRoomState* guest = &state->guest;
     if (menu->picker == QuickMenuPicker::players || menu->picker == QuickMenuPicker::spectators)
     {
         return draw_invite_list(ui, menu, state, frame, x, width, y, action);
@@ -782,18 +785,18 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     {
         return draw_mode_list(ui, menu, state, frame, x, width, y, action);
     }
-    bool link_room = guest_window_shows_link(session, guest);
+    bool link_room = netplay_room_has_seats(session, guest);
     bool one_line = !upright(ui);
-    if (guest_window_shows_mode(session, guest))
+    if (netplay_room_has_modes(session, guest))
     {
-        GuestSessionMode mode = guest_window_mode(session, guest);
+        GuestSessionMode mode = netplay_room_mode(session, guest);
         char* help = quick_frame_text(menu);
-        guest_window_mode_help(session, guest, help, QUICK_MENU_TEXT_MAX);
+        netplay_room_mode_help(session, guest, mode, help, QUICK_MENU_TEXT_MAX);
         y = quick_choice_row(ui, menu, frame, QuickMenuPicker::mode, 0, piccolo_text(strings, Str::guests_mode),
-                             piccolo_text(strings, guest_window_mode_name(mode)),
+                             piccolo_text(strings, netplay_room_mode_name(mode)),
                              help, false, one_line, x, width, y);
     }
-    bool ready = session->live && !session->preparing;
+    bool ready = netplay_room_has_link(session);
     bool fresh = menu->back_to == QuickMenuPicker::none && menu->sub_from == QuickMenuSub::none;
     if (ready)
     {
@@ -801,7 +804,8 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     }
     else
     {
-        y = dim(ui, piccolo_text(strings, session->preparing ? Str::guests_preparing : Str::guests_no_link), x, width, y);
+        const char* none = session->live ? netplay_room_link_help(session, guest) : piccolo_text(strings, Str::guests_no_link);
+        y = dim(ui, none, x, width, y);
     }
     if (!link_room)
     {
@@ -819,18 +823,18 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
         char* count = quick_frame_text(menu);
         if (link_room)
         {
-            guest_window_link_count(guest, count, QUICK_MENU_TEXT_MAX);
+            netplay_room_seat_count(guest, count, QUICK_MENU_TEXT_MAX);
         }
         else
         {
-            guest_window_count(guest, session->players, session->spectators, count, QUICK_MENU_TEXT_MAX);
+            netplay_room_count(guest, session->players, session->spectators, count, QUICK_MENU_TEXT_MAX);
         }
         y = dim(ui, count, x, width, y);
     }
     uint32_t present = 0;
     for (uint32_t i = 0; session->live && i < NET_MAX_PEERS; i++)
     {
-        const GuestWindowGuest* entry = &guest->guests[i];
+        const NetplayRoomGuest* entry = &guest->guests[i];
         if (!entry->present)
         {
             continue;
@@ -849,7 +853,7 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
             std::snprintf(menu->title, sizeof(menu->title), "%s", row.label);
         }
     }
-    if (ready && present == 0)
+    if (session->live && present == 0)
     {
         y = dim(ui, piccolo_text(strings, Str::guests_none), x, width, y);
     }
@@ -859,32 +863,36 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
         std::snprintf(line, QUICK_MENU_TEXT_MAX, "%s %u", piccolo_text(strings, Str::guests_failures), guest->failures);
         y = dim(ui, line, x, width, y);
     }
-    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY, for this run (guest_window.cpp).
-    if (!session->live && !guest->network && !guest->network_enabled &&
+    NetplayRoomPress enable = netplay_room_enable(session, guest);
+    if (enable == NetplayRoomPress::enable_network &&
         button(ui, menu, frame, "##enable_network", piccolo_text(strings, Str::net_enable_network), nullptr, true, false,
                TouchButton::normal, x, width, &y))
     {
-        action->guest.press = GuestWindowPress::enable_network;
+        action->guest.press = enable;
     }
-    if (!session->live && guest->network && !guest->internet &&
+    if (enable == NetplayRoomPress::enable_internet &&
         button(ui, menu, frame, "##enable_internet", piccolo_text(strings, Str::net_enable_internet), nullptr, true, false,
                TouchButton::normal, x, width, &y))
     {
-        action->guest.press = GuestWindowPress::enable_internet;
+        action->guest.press = enable;
     }
-    const char* blocked = guest_window_create_blocked(session, guest);
-    Str make = session->live ? Str::guests_new : Str::guests_make;
-    Str make_help = session->live ? Str::guests_new_tip : Str::quick_menu_create_link_help;
-    if (button(ui, menu, frame, "##make_link", piccolo_text(strings, make),
-               blocked != nullptr ? blocked : piccolo_text(strings, make_help), blocked == nullptr && !session->preparing,
-               fresh && !ready, TouchButton::normal, x, width, &y))
+    // CREATE ROOM, or REFRESH LINK while the room has one.
+    const char* make_help = netplay_room_create_help(session, guest);
+    bool may_make = netplay_room_create_blocked(session, guest) == nullptr;
+    if (session->live)
     {
-        action->guest.press = session->live ? GuestWindowPress::new_link : GuestWindowPress::make_link;
+        make_help = ready ? piccolo_text(strings, Str::guests_new_tip) : netplay_room_link_help(session, guest);
+        may_make = ready;
+    }
+    if (button(ui, menu, frame, "##make_link", piccolo_text(strings, session->live ? Str::guests_new : Str::guests_make), make_help,
+               may_make, fresh && !ready, TouchButton::normal, x, width, &y))
+    {
+        action->guest.press = session->live ? NetplayRoomPress::new_link : NetplayRoomPress::create;
     }
     if (session->live && button(ui, menu, frame, "##stop", piccolo_text(strings, Str::guests_end),
-                                piccolo_text(strings, Str::quick_menu_stop_help), true, false, TouchButton::ghost, x, width, &y))
+                                piccolo_text(strings, Str::guests_end_help), true, false, TouchButton::ghost, x, width, &y))
     {
-        action->guest.press = GuestWindowPress::end;
+        action->guest.press = NetplayRoomPress::close;
     }
     return y;
 }
@@ -894,7 +902,7 @@ static float draw_guest(const TouchUi* ui, QuickMenu* menu, const QuickMenuState
                         float width, float y, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
-    const GuestWindowGuest* guest = menu->guest_peer < NET_MAX_PEERS ? &state->guest.guests[menu->guest_peer] : nullptr;
+    const NetplayRoomGuest* guest = menu->guest_peer < NET_MAX_PEERS ? &state->guest.guests[menu->guest_peer] : nullptr;
     if (guest == nullptr || !guest->present || std::memcmp(guest->key, menu->guest_key, NET_KEY_SIZE) != 0)
     {
         quick_menu_back(menu);   // gone

@@ -1,4 +1,4 @@
-// A LINK room's asks to join, on the host (join_asks.h).
+// A netplay room's asks to join, on the host (join_asks.h).
 
 #include "join_asks.h"
 
@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+
+#include "game_rooms.h"
 
 void join_asks_take(JoinAsks* asks, const NetAccess* access)
 {
@@ -25,6 +27,7 @@ void join_asks_take(JoinAsks* asks, const NetAccess* access)
         ask.peer = peer;
         std::memcpy(ask.key, asking->key, sizeof(ask.key));
         std::snprintf(ask.name, sizeof(ask.name), "%s", asking->guest_name);
+        std::snprintf(ask.game, sizeof(ask.game), "%s", join_asks_other_game(access, asking));
         ask.since = asking->since;
         // Oldest first: the card answers the one that has waited longest.
         size_t at = asks->asks.size();
@@ -34,6 +37,16 @@ void join_asks_take(JoinAsks* asks, const NetAccess* access)
         }
         asks->asks.insert(asks->asks.begin() + static_cast<std::ptrdiff_t>(at), ask);
     }
+}
+
+const char* join_asks_other_game(const NetAccess* access, const NetAccessPeer* asking)
+{
+    if (!access->netplay || asking->guest_game.name[0] == '\0' ||
+        game_rooms_same_game(&access->netplay_room.game, &asking->guest_game))
+    {
+        return "";
+    }
+    return asking->guest_game.name;
 }
 
 const JoinAsk* join_asks_card(const JoinAsks* asks)
@@ -50,12 +63,13 @@ bool join_asks_hold(JoinAsks* asks, bool in_game, bool held, uint64_t now_ms, Jo
         asks->hold_peer = NET_NO_PEER;
         return false;
     }
-    if (card->peer != asks->hold_peer)
+    if (card->peer != asks->hold_peer || std::memcmp(card->key, asks->hold_key, sizeof(asks->hold_key)) != 0)
     {
         // A new card: a START already down when it shows isn't a hold of it.
         input_hold_reset(&asks->hold);
         asks->hold.fired = held;
         asks->hold_peer = card->peer;
+        std::memcpy(asks->hold_key, card->key, sizeof(asks->hold_key));
     }
     // As long as HOLD START TO REMAP's hold (REMAP_PROMPT_HOLD_MS, the pairing request's card's too).
     if (!input_hold_update(&asks->hold, held, now_ms, INPUT_LONG_PRESS_MS))

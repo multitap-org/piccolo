@@ -67,4 +67,5 @@ void app_next_theme(App* app);   // the NEXT THEME hotkey
 
 // CORE OPTIONS and CORE MANAGER
 void core_options_state(App* app, CoreOptionsUiState* state);
+void core_updater_prepare(App* app);
 void open_cores_window(App* app);

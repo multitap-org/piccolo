@@ -65,7 +65,6 @@
 #include "fps_meter.h"
 #include "frame_timing.h"
 #include "game_mode.h"
-#include "guest_window.h"
 #include "headless.h"
 #include "host_fs.h"
 #include "host_log.h"
@@ -166,9 +165,9 @@ static bool app_frame(App* app)
     handle_links(app);
     net_update(app);
     guest_netplay_follow(app);   // a netplay room's game on the network, or taken back
-    app_join_update(app);        // JOIN: a netplay room joined by its link
+    app_join_update(app);        // a netplay room joined
     app_rollback_update(app);    // ROLLBACK's packets, hosted or joined
-    app_join_rooms(app);         // NETPLAY > JOIN A ROOM > LOCAL NETWORK's rooms, while it shows
+    app_netplay_update(app);     // NETPLAY's lists and the core a room needs, while they show
     if (app->game.pending_close_game)
     {
         app->game.pending_close_game = false;
@@ -302,7 +301,6 @@ static bool app_frame(App* app)
         app_second_upload(app);
         quick_menu_upload(&app->modes.quick_menu, &app->shell);
         continue_panel_upload(&app->continue_card.panel, &app->shell);
-        guest_window_upload(&app->guest.guest_window, &app->shell);
         // The loop's work, before the display may make it wait (acquire / present).
         uint64_t now_ns = SDL_GetTicksNS();
         // Every core frame this loop ran: catch-up frames (a late loop runs
@@ -850,14 +848,14 @@ static void app_shutdown(App* app)
         screenshot_writer_destroy(&app->screenshots.writer);   // writes what's still waiting
         quick_menu_destroy(&app->modes.quick_menu, &app->shell);
         continue_panel_destroy(&app->continue_card.panel, &app->shell);
-        guest_window_destroy(&app->guest.guest_window, &app->shell);
         video_output_destroy(&app->picture.video, &app->shaders.library, &app->shell);
         shader_library_unload(&app->shaders.library);
         save_input_config(app);
         input_sdl_shutdown(&app->input_state.input_sdl);
         onscreen_pad_shutdown(&app->input_state.onscreen_pad);
         stop_file_manager(app);   // FILE MANAGER's changes: the one running ends first
-        app_join_shutdown(app);   // JOIN's connection (app_game_ending told its host)
+        app_netplay_shutdown(app);
+        app_join_shutdown(app);   // its connection (app_game_ending told its host)
         net_shutdown_all(app);
     }
     core_session_destroy(&app->session, &app->shell);   // (gone already after a full start: nothing happens)

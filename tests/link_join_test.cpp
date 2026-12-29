@@ -334,33 +334,50 @@ static void test_take_running()
     check(!plain.took_running, "JOIN pressed: a start of its own, nothing taken");
 }
 
-// A LAN ask: JOIN says it waits for the host's user; let in, the join goes
-// on as a link's; refused (or let wait), it ends with the host's words.
-static void test_ask()
+// A room picked from GAME ROOMS: ready first, then its host is asked; let in,
+// it goes on by itself; not let in, it is ready to ask again.
+static void test_prepared()
 {
-    LinkJoin asked;
-    link_join_start_ask(&asked, NOW);
-    check(asked.step == LinkJoinStep::connecting && asked.asking, "ask: connecting, waiting for the host's user");
-    link_join_ready(&asked, NOW + 5000);
-    check(asked.step == LinkJoinStep::waiting_room && !asked.asking, "ask: accepted, waiting for the room as a link's join");
     NetGuestNetplayRoom room = room_of("mGBA", "0.10.3", "a1b2");
-    link_join_room(&asked, &room, 1, NOW + 5010);
-    check(asked.step == LinkJoinStep::choosing && asked.seat == 1, "ask: the room and our seat, then JOIN's own steps");
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/mgba_libretro.so", "mGBA", "0.10.3", "a1b2")};
+    LinkJoin join;
+    link_join_prepare(&join, &room, NOW);
+    check(join.step == LinkJoinStep::preparing && !link_join_connected(&join), "prepared: nothing is connected yet");
+    check(!link_join_may_pick(&join) && !link_join_ask(&join, NOW), "prepared: no game before the core, no ask before both");
+    link_join_check_cores(&join, &cores);
+    link_join_pick_game(&join, "/games/emerald.gba");
+    check(link_join_ask(&join, NOW + 100) && join.step == LinkJoinStep::connecting && join.asking, "prepared: JOIN ROOM asks");
 
-    LinkJoin refused;
-    link_join_start_ask(&refused, NOW);
-    link_join_closed(&refused, true, NetClientRefusal::guest_refused, NetGuestBye::none, NOW + 30000);
-    check(refused.step == LinkJoinStep::ended && refused.end == LinkJoinEnd::refused &&
-              refused.refusal == NetClientRefusal::guest_refused,
-          "ask: refused, or nobody answered: ended with the host's words");
+    // Not let in: ready again, and a while until the next ask.
+    link_join_closed(&join, true, NetClientRefusal::guest_refused, NetGuestBye::none, NOW + 1000);
+    check(join.step == LinkJoinStep::preparing && join.refusal == NetClientRefusal::guest_refused && !join.asking &&
+              join.game_path == "/games/emerald.gba" && link_join_core_usable(join.core),
+          "refused: the core and the game stay ready");
+    check(link_join_again_seconds(&join, NOW + 1000) == LINK_JOIN_AGAIN_MS / 1000 && !link_join_may_ask(&join, NOW + 1500),
+          "refused: it says how long until it can ask again");
+    check(link_join_ask(&join, NOW + 1000 + LINK_JOIN_AGAIN_MS) && join.refusal == NetClientRefusal::none, "refused: then it asks again");
+
+    // Let in: the room, and nothing left to press.
+    link_join_ready(&join, NOW + 40000);
+    check(join.step == LinkJoinStep::waiting_room && !join.asking, "accepted: waiting for the room");
+    link_join_room(&join, &room, 1, NOW + 40010);
+    check(join.step == LinkJoinStep::choosing && !link_join_go_on(&join), "accepted: the core is checked again first");
+    link_join_check_cores(&join, &cores);
+    check(link_join_go_on(&join) && !link_join_go_on(&join), "accepted: it goes on by itself, once");
+    check(link_join_press_join(&join, NOW + 40020) && join.step == LinkJoinStep::starting, "accepted: the game starts");
+
+    // The room changed its core meanwhile: JOINING says so.
+    LinkJoin changed;
+    link_join_prepare(&changed, &room, NOW);
+    link_join_check_cores(&changed, &cores);
+    link_join_pick_game(&changed, "/games/emerald.gba");
+    link_join_ask(&changed, NOW);
+    link_join_ready(&changed, NOW + 10);
+    NetGuestNetplayRoom other = room_of("mGBA", "0.11.0", "c3d4");
+    link_join_room(&changed, &other, 1, NOW + 20);
+    link_join_check_cores(&changed, &cores);
+    check(!link_join_go_on(&changed) && changed.step == LinkJoinStep::choosing, "accepted, but on another core: it doesn't go on");
     check(link_join_bye_refusal(NetGuestBye::ask_refused) == NetClientRefusal::guest_refused, "ask: its bye as a refusal");
-
-    LinkJoin link;
-    link_join_start(&link, NOW);
-    check(!link.asking, "a link's join doesn't ask");
-    link_join_start_ask(&link, NOW);
-    link_join_start(&link, NOW);
-    check(!link.asking, "a join started over forgets the ask");
 }
 
 int main()
@@ -376,6 +393,6 @@ int main()
     test_host_left();
     test_cancel();
     test_take_running();
-    test_ask();
+    test_prepared();
     return test_result("link join");
 }

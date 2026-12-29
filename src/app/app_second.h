@@ -91,7 +91,7 @@ struct AppSecond
     // What the game's core said of its cable, read each loop (app_second_frame).
     LibretroLinkLeaderInfo leader = {};
     bool experimental = false;     // EXPERIMENTAL FEATURES > LINK CABLE, read each loop
-    // NETPLAY's LINK mode has the game's netpacket on the network
+    // NETPLAY's PASSTHROUGH mode has the game's netpacket on the network
     // (app_second_set_netplay): no consoles of the cable meanwhile.
     bool netplay = false;
 
@@ -231,7 +231,7 @@ bool app_second_audio_offered(AppLinkAudio audio);
 // while it isn't running.
 LibretroHost* app_second_host(App* app, uint32_t console);
 
-// NETPLAY's LINK mode (a LINK room hosted, or one joined) takes the game's
+// NETPLAY's PASSTHROUGH mode (a room hosted, or one joined) takes the game's
 // netpacket to the network, or gives it back. While it has it the game is
 // the only console: on stops every other one, and app_second_supported is
 // false (LINK CABLE can't start; the network's seats are the consoles'

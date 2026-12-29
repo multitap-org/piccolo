@@ -101,7 +101,7 @@ static void test_preparing_and_refresh()
     check(guest_session_update(&session, &g_access, "beacon.example.org", NOW) == GuestSessionUpdate::idle,
           "no link: nothing to do");
 
-    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/a.so", "/games/x.bin", nullptr, NOW),
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/a.so", "/games/x.bin", nullptr, true, NOW),
           "a link is made");
     check(session.live && session.preparing && !session.prepare_sent, "the new link is preparing");
     check(session.prepare_started_ms == NOW, "preparing started now");
@@ -152,7 +152,7 @@ static void test_preparing_and_refresh()
     check(!guest_session_wants_frame(&session, &g_access, due + 1), "live: just sent, not due");
 
     // A new link keeps the game it started with, and prepares again.
-    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/other.so", "/games/other.bin", nullptr,
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/other.so", "/games/other.bin", nullptr, true,
                                   due + 2),
           "REFRESH LINK makes a new link");
     check(session.core_path == "/cores/a.so" && session.content_path == "/games/x.bin",
@@ -194,7 +194,7 @@ static void test_mode()
     check(net_guest_core_set(&room.core, "melonDS DS", "1.4.0", "a1b2"), "the room's core");
     session.players = 1;
     session.spectators = 2;
-    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", &room, NOW),
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", &room, true, NOW),
           "a LINK room is made");
     check(session.live && session.netplay, "the session is a LINK room");
     check(std::strncmp(session.link_text, "https://", 8) == 0 && std::strstr(session.link_text, "&m=link&c=m") != nullptr,
@@ -218,7 +218,7 @@ static void test_mode()
     guest_card_finish(&session.card);
     check(!session.netplay && !g_access.netplay && !g_access.guest_open, "end: the room is gone with the link");
     check(!guest_session_netplay_lost(&session, false), "no link: nothing lost");
-    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", nullptr,
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", nullptr, true,
                                   NOW + 1),
           "then a STREAM link");
     check(!session.netplay && !g_access.netplay && g_access.guest_players == 1, "STREAM: PLAYERS again, no room");
@@ -229,7 +229,7 @@ static void test_mode()
     room.mode = NetGuestNetplayMode::rollback;
     room.seats = GUEST_SESSION_ROLLBACK_SEATS;
     net_guest_game_set(&room.game, 0x12345678, 4096, "Tetris");
-    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", &room, NOW + 2),
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", &room, true, NOW + 2),
           "a ROLLBACK room is made");
     check(session.netplay && session.live_mode == GuestSessionMode::rollback && g_access.guest_players == 1 &&
               g_access.netplay_room.mode == NetGuestNetplayMode::rollback && g_access.netplay_room.game.crc == 0x12345678,
@@ -348,6 +348,38 @@ static void test_kick_and_ban()
     check(!banned(&g_access, third), "ban past the peer table: nobody banned");
 }
 
+// A PRIVATE room without INTERNET DISCOVERY: the local network finds it, and
+// it has no link until the beacon is on.
+static void test_local_only()
+{
+    g_access = NetAccess();
+    GuestSession session;
+    NetGuestNetplayRoom room;
+    net_guest_core_set(&room.core, "mGBA", "0.10.3", "a1b2");
+    room.seats = 3;
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/e.gba", &room, false, NOW),
+          "local only: a room without the beacon");
+    check(session.live && session.local_only && !session.preparing, "local only: there at once");
+    check(!guest_session_wants_frame(&session, &g_access, NOW + GUEST_CARD_REFRESH_MS * 2) &&
+              guest_session_update(&session, &g_access, "beacon.example.org", NOW + GUEST_CARD_REFRESH_MS * 2) == GuestSessionUpdate::idle,
+          "local only: nothing is sent to the beacon");
+    guest_session_go_online(&session, NOW + 10);
+    check(!session.local_only && session.preparing && session.prepare_started_ms == NOW + 10, "local only: the beacon on, its link is prepared");
+    guest_session_go_online(&session, NOW + 20);
+    check(session.prepare_started_ms == NOW + 10, "... once");
+
+    std::snprintf(session.title, sizeof(session.title), "%s", "Pokemon Emerald");
+    net_guest_game_set(&room.game, 0x89abcdef, 1048576, "Pokemon Emerald");
+    BeaconRoomInfo info;
+    guest_session_public_info(&session, &room, "", "", &info);
+    check(info.mode == BeaconRoomMode::LINK && std::strcmp(info.core_name, "mGBA") == 0 && std::strcmp(info.core_build, "a1b2") == 0 &&
+              std::strcmp(info.title, "Pokemon Emerald") == 0 && std::strcmp(info.game_id, "crc32:89abcdef-1048576") == 0 &&
+              std::strcmp(info.core_id, "m") == 0,
+          "public: what the list says of the room");
+    guest_session_end(&session, &g_access);
+    check(!session.live && !session.local_only && !session.is_public, "end: all of it");
+}
+
 int main()
 {
     test_title();
@@ -358,5 +390,6 @@ int main()
     test_end();
     test_seats_without_link();
     test_kick_and_ban();
+    test_local_only();
     return test_result("guest session");
 }

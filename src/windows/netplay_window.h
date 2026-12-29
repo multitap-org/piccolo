@@ -1,0 +1,177 @@
+#pragma once
+
+// TOOLS > NETPLAY (Andrés, 2026-12-29; the mockup docs/mockups/netplay-flow):
+// one window, no tabs, made of sections that fold. What this device is doing
+// picks the ones that show (netplay_view), and each section only draws itself:
+//
+//                              GAME ROOMS  HOST THIS GAME  JOINING  ROOM
+//   looks around, no game      x
+//   looks around, with a game  x           x
+//   gets ready, or waits                                   x
+//   is in a room                                                    x
+//
+//   +- NETPLAY -------------------------------------------------------+
+//   |  v GAME ROOMS                                                   |
+//   |  FILTER [ POKEMON EMERALD               v ]          [ REFRESH ]|
+//   |  HOST          GAME             MODE      SEATS   PING  STATUS  |
+//   |  PUBLIC GAME ROOMS                                              |
+//   |  LIVELY LYNX   POKEMON EMERALD  ROLLBACK  1 FREE  32 MS READY   |
+//   |  LOCAL GAME ROOMS                                               |
+//   |  --                                                             |
+//   |  [ JOIN ROOM                                                  ] |
+//   |  v HOST THIS GAME                               POKEMON EMERALD |
+//   |  MODE  [ STREAM ][ ROLLBACK ][ LINK CABLE ][ PASSTHROUGH ]      |
+//   |  ROOM  [ PRIVATE ][ PUBLIC ]                                    |
+//   |  [ CREATE ROOM                                                ] |
+//   |  (the focused item's help)                                      |
+//   +-----------------------------------------------------------------+
+//
+// - GAME ROOMS: the rooms on the beacon's list and on the local network
+//   (game_rooms.h). JOIN ROOM (or a press on the row already picked) opens
+//   JOINING. The FILTER starts on the running game each time the window opens.
+// - HOST THIS GAME: what CREATE ROOM makes (netplay_room.h). Every mode shows;
+//   the ones the running core can't do are greyed, and their help says why.
+// - JOINING: this device gets the core and the game ready, and only then asks
+//   the host (link_join.h). The core never changes by itself: a button
+//   installs or updates it. An invite link opens this section directly.
+// - ROOM: who is in, the host's and the guests' alike. COPY LINK, SHOW QR (a
+//   window of its own, INVITE) and CLOSE ROOM for the host; LEAVE ROOM for a guest.
+//
+// Closing the window keeps a room open, and stops a join that isn't in yet.
+//
+// Split like every window: the app fills NetplayWindowState (app_netplay.cpp),
+// netplay_window_draw draws it and records the presses in
+// NetplayWindowAction, and the app does what was asked.
+//
+// FILTER is a field that unfolds its four choices under it, not a list with
+// lists inside: on a phone's page each list is a page of its own.
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "game_rooms.h"
+#include "guest_session.h"
+#include "link_join.h"
+#include "localization.h"
+#include "net_guest.h"
+#include "netplay_room.h"
+#include "qr_view.h"
+#include "retro_ui_font.h"
+
+// What this device is doing, so which sections show.
+enum class NetplayView
+{
+    looking,    // GAME ROOMS, and HOST THIS GAME while a game runs
+    joining,    // JOINING
+    hosting,    // ROOM, ours
+    guest,      // ROOM, somebody else's
+};
+
+struct NetplayWindow
+{
+    bool open = false;
+    bool rooms_open = true;               // GAME ROOMS isn't folded (the lists are asked for only then)
+    bool filter_open = false;             // FILTER's rows are unfolded under it
+    bool qr_open = false;                 // SHOW QR's window
+    NetplayView shown = NetplayView::looking;   // drawn last: a new one takes the focus to its first button
+    QrView qr;
+    GameRoomFilter filter;
+    bool     picked = false;              // a room is picked
+    GameRoom pick;                        // it (kept as it was picked: the lists change under it)
+    // What FILTER's lists offer, gathered when they open.
+    std::vector<std::string> titles;
+    std::vector<std::string> cores;
+};
+
+// The core a room needs, on this device.
+enum class NetplayCoreStep
+{
+    checking,        // looked for, or the downloader's list is on its way
+    ready,
+    unverified,      // it can be used, but a build id is unknown
+    missing,         // INSTALL
+    outdated,        // UPDATE
+    host_outdated,   // this device has the newest: the host is the one to update
+    not_offered,     // missing or another build, and CORE MANAGER doesn't have it
+    running,         // it needs an update, and the game that runs uses it
+    downloading,
+    failed,          // the download didn't work: it can be tried again
+};
+
+// JOINING.
+struct NetplayJoinState
+{
+    LinkJoinStep     step = LinkJoinStep::idle;
+    char             host[NET_GUEST_MAX_NAME + 1] = {};
+    bool             room_known = false;      // an invite link's room: not until the host says it
+    NetGuestNetplayRoom room;
+    uint32_t         seats_free = 0;          // as the list said (0: not known)
+    NetplayCoreStep  core = NetplayCoreStep::checking;
+    bool             core_here = false;       // some build of it is installed: UPDATE, not INSTALL
+    float            progress = 0.0f;         // downloading: 0..1
+    char             game[256] = {};          // the game picked, its file's name ("": none yet)
+    bool             may_pick = false;
+    bool             may_join = false;        // JOIN ROOM
+    bool             asking = false;          // the host was asked: `seconds_left` to answer
+    uint32_t         seconds_left = 0;
+    NetClientRefusal refusal = NetClientRefusal::none;   // why the last ask didn't work
+    uint32_t         again_seconds = 0;       // ...and how long until it can ask again
+};
+
+// ROOM, as its guest.
+struct NetplayGuestState
+{
+    char            host[NET_GUEST_MAX_NAME + 1] = {};
+    NetGuestNetplayRoom room;
+    uint8_t         seat = 0;                 // ours
+    NetGuestPlayers players;                  // the host first; empty until it says so
+    bool            ping_known = false;       // to the host
+    uint32_t        round_trip_ms = 0;
+};
+
+struct NetplayWindowState
+{
+    const Localization* strings = nullptr;
+    NetplayView         view = NetplayView::looking;
+    // GAME ROOMS.
+    bool                rooms_offered = false;   // EXPERIMENTAL FEATURES > NETPLAY, and not in the browser
+    bool                browser = false;
+    bool                internet = false;        // the beacon's list is asked for
+    const std::vector<GameRoom>* rooms = nullptr;
+    const char*         running_game = "";       // the running game's title, "" none
+    // HOST THIS GAME and ROOM.
+    const GuestSession* session = nullptr;
+    NetplayRoomState    room;
+    NetplayJoinState    join;
+    NetplayGuestState   guest;                   // its seat names are `room`'s
+};
+
+enum class NetplayWindowPress
+{
+    none,
+    refresh,      // GAME ROOMS' REFRESH
+    pick_room,    // JOIN ROOM on `room`: JOINING opens
+    get_core,     // INSTALL or UPDATE
+    pick_game,    // SELECT GAME
+    join,         // JOINING's JOIN ROOM
+    cancel,       // JOINING's CANCEL
+    leave,        // LEAVE ROOM
+    closed,       // the window's X
+};
+
+struct NetplayWindowAction
+{
+    NetplayWindowPress press = NetplayWindowPress::none;
+    GameRoom           room;       // pick_room
+    NetplayRoomAction  hosted;     // HOST THIS GAME and our ROOM
+};
+
+// What this device is doing: a join on its way comes first (an invite link
+// may be opened while a room of ours is up, which ends once the game joins).
+NetplayView netplay_view(const GuestSession* session, LinkJoinStep step);
+
+// Opens it, with FILTER on the running game (`running_game`, "" none). Already open: nothing changes.
+void netplay_window_open(NetplayWindow* window, const char* running_game);
+void netplay_window_draw(NetplayWindow* window, const NetplayWindowState* state, RetroUiFont* pixel_font, int32_t scale,
+                         NetplayWindowAction* action);

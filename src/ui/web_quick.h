@@ -22,8 +22,8 @@
 struct WebQuickRemote
 {
     const GuestSession*     session = nullptr;
-    const GuestWindowState* guest = nullptr;
-    const char*             blocked = nullptr;   // why there can't be a link now (guest_window_create_blocked)
+    const NetplayRoomState* guest = nullptr;
+    const char*             blocked = nullptr;   // why there can't be a link now (netplay_room_create_blocked)
     const char*             qr = "";             // the link's QR: its rows of 0 and 1, "/" between them
 };
 
@@ -59,7 +59,7 @@ struct WebQuickAction
     uint32_t       slot = 0;
     bool           tab = false;          // go to `page`
     QuickMenuPage  page = QuickMenuPage::list;
-    GuestWindowAction guest;         // NETPLAY
+    NetplayRoomAction guest;         // NETPLAY
     CoreOptionsUiAction option;      // CORE SETTINGS: at SAVE TO's layer
     bool           device_picked = false;   // CONTROLS: `port` uses `device`
     uint32_t       port = 0;
@@ -77,9 +77,9 @@ bool web_quick_draws(QuickMenuPage page);
 void web_quick_tab(WebDocument* document, const WebQuickView* view, uint32_t index);
 void web_quick_remote_schema(WebDocument* document, const Localization* strings, const WebQuickRemote* remote);
 void web_quick_remote_values(WebDocument* document, const Localization* strings, const WebQuickRemote* remote);
-bool web_quick_remote_set(const WebQuickRemote* remote, const char* key, const char* text, GuestWindowAction* action);
+bool web_quick_remote_set(const WebQuickRemote* remote, const char* key, const char* text, NetplayRoomAction* action);
 void web_quick_remote_run(const WebQuickRemote* remote, const char* key, int32_t peer, const char* id,
-                          GuestWindowAction* action);
+                          NetplayRoomAction* action);
 // One button, if it is there. `label`, `help`: in place of its own (nullptr: its own).
 void web_quick_button(WebDocument* document, const WebQuickView* view, const char* key, const char* label, const char* help);
 void web_quick_values(WebDocument* document, const WebQuickView* view);

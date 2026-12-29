@@ -76,7 +76,7 @@
 #include "core_config_window.h"   // its state and action: CORE OPTIONS, CONTROLS, SHADER
 #include "core_session.h"
 #include "input_hold.h"
-#include "guest_window.h"   // NETPLAY > INVITE
+#include "netplay_room.h"   // NETPLAY > INVITE
 #include "net_window.h"     // NETPLAY > PAIRING: the devices
 #include "pair_window.h"    // ... the process
 #include "qr_view.h"        // ... INVITE's link
@@ -293,7 +293,7 @@ struct QuickMenuState
     const PairWindowState* pair = nullptr;         // ... and the process
     const PairWindow*      pair_window = nullptr;
     const Pairing*         pairing = nullptr;
-    GuestWindowState       guest;                  // INVITE
+    NetplayRoomState       guest;                  // INVITE
     const GuestSession*    session = nullptr;
 };
 
@@ -305,7 +305,7 @@ struct QuickMenuAction
     bool              open_page = false;     // go to `page` (◀ back to the list too)
     PanelLevel        foot = PanelLevel::none;   // a tab of the strip's foot: that level of the panel (panel_levels.h)
     QuickMenuPage     page = QuickMenuPage::list;
-    GuestWindowAction guest;                 // INVITE (guest_apply)
+    NetplayRoomAction guest;                 // INVITE (guest_apply)
     PairWindowAction  pair;                  // PAIRING's process (pair_apply)
     bool              pair_with_code = false;   // ... ENTER A CODE, not a device
     int32_t           type_digit = -1;          // ... typed in the code

@@ -7,6 +7,7 @@
 #include <SDL3/SDL_log.h>
 
 #include "clipboard.h"
+#include "game_rooms.h"
 #include "host_fs.h"
 #include "net_beacon.h"
 
@@ -65,11 +66,11 @@ std::string guest_session_core_id(const char* core_path)
     {
         name.resize(libretro);
     }
-    for (char& c : name)
+    for (size_t i = 0; i < name.size(); i++)
     {
-        if (c >= 'A' && c <= 'Z')
+        if (name[i] >= 'A' && name[i] <= 'Z')
         {
-            c = static_cast<char>(c - 'A' + 'a');
+            name[i] = static_cast<char>(name[i] - 'A' + 'a');
         }
     }
     return name;
@@ -77,7 +78,7 @@ std::string guest_session_core_id(const char* core_path)
 
 bool guest_session_make_link(GuestSession* session, NetAccess* access, const char* beacon_host,
                              const char* core_path, const char* content_path, const NetGuestNetplayRoom* netplay,
-                             uint64_t now_ms)
+                             bool internet, uint64_t now_ms)
 {
     NetGuestLink link;
     if (!net_guest_link_make(&link))
@@ -132,7 +133,7 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
     if (session->netplay)
     {
         SDL_Log("Guest link: a %s room for \"%s\" (%s %s), %u seats",
-                session->live_mode == GuestSessionMode::rollback ? "ROLLBACK" : "LINK", session->title, netplay->core.library_name,
+                session->live_mode == GuestSessionMode::rollback ? "ROLLBACK" : "PASSTHROUGH", session->title, netplay->core.library_name,
                 netplay->core.version, static_cast<unsigned>(netplay->seats));
     }
     else
@@ -142,10 +143,72 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
     }
     // The link shows once its room is on the beacon and its card is sent
     // (guest_session_update): pasted anywhere, it has its card at once.
-    session->preparing = true;
+    session->local_only = !internet;
+    session->preparing = internet;
     session->prepare_sent = false;
     session->prepare_started_ms = now_ms;
     return true;
+}
+
+void guest_session_go_online(GuestSession* session, uint64_t now_ms)
+{
+    if (!session->live || !session->local_only)
+    {
+        return;
+    }
+    session->local_only = false;
+    session->preparing = true;
+    session->prepare_sent = false;
+    session->prepare_started_ms = now_ms;
+}
+
+void guest_session_public_info(const GuestSession* session, const NetGuestNetplayRoom* netplay, const char* core_name,
+                               const char* core_version, BeaconRoomInfo* info)
+{
+    *info = BeaconRoomInfo{};
+    std::snprintf(info->title, sizeof(info->title), "%s", session->title);
+    std::snprintf(info->core_name, sizeof(info->core_name), "%s", core_name);
+    std::snprintf(info->core_version, sizeof(info->core_version), "%s", core_version);
+    std::string core_id = guest_session_core_id(session->core_path.c_str());
+    if (core_id.size() < sizeof(info->core_id))
+    {
+        std::snprintf(info->core_id, sizeof(info->core_id), "%s", core_id.c_str());
+    }
+    if (netplay == nullptr)
+    {
+        return;   // STREAM
+    }
+    info->mode = netplay->mode == NetGuestNetplayMode::rollback ? BeaconRoomMode::ROLLBACK : BeaconRoomMode::LINK;
+    std::snprintf(info->core_name, sizeof(info->core_name), "%s", netplay->core.library_name);
+    std::snprintf(info->core_version, sizeof(info->core_version), "%s", netplay->core.version);
+    std::snprintf(info->core_build, sizeof(info->core_build), "%s", netplay->core.build);
+    game_rooms_write_game_id(&netplay->game, info->game_id, sizeof(info->game_id));
+}
+
+// The room's owner key isn't left on the stack (volatile: the compiler may not drop it).
+static void wipe(uint8_t* bytes, size_t size)
+{
+    volatile uint8_t* out = bytes;
+    for (size_t i = 0; i < size; i++)
+    {
+        out[i] = 0;
+    }
+}
+
+bool guest_session_list_public(GuestSession* session, NetAccess* access, const BeaconRoomInfo* info)
+{
+    uint8_t owner_key[NET_GUEST_OWNER_KEY_SIZE] = {};
+    NetGuestLink link;
+    if (!session->live || !net_guest_public_link_make(owner_key, &link))
+    {
+        return false;
+    }
+    session->is_public = net_access_public_open(access, owner_key, info, access->guest_players, access->guest_spectators);
+    session->public_told = false;
+    net_guest_link_wipe(&link);
+    wipe(owner_key, sizeof(owner_key));
+    SDL_Log("Guest link: the room is %s", session->is_public ? "going on the beacon's list" : "not one the beacon lists");
+    return session->is_public;
 }
 
 GuestSessionOffer guest_session_offered(bool netplay_feature, bool core_netpacket, bool core_states)
@@ -204,6 +267,9 @@ void guest_session_end(GuestSession* session, NetAccess* access)
     }
     session->live = false;
     session->netplay = false;
+    session->is_public = false;
+    session->public_told = false;
+    session->local_only = false;
     session->live_mode = GuestSessionMode::stream;
     session->preparing = false;
     session->prepare_sent = false;
@@ -220,7 +286,7 @@ void guest_session_end(GuestSession* session, NetAccess* access)
 
 bool guest_session_wants_frame(GuestSession* session, const NetAccess* access, uint64_t now_ms)
 {
-    if (!session->live)
+    if (!session->live || session->local_only)
     {
         return false;
     }
@@ -238,6 +304,10 @@ bool guest_session_wants_frame(GuestSession* session, const NetAccess* access, u
 GuestSessionUpdate guest_session_update(GuestSession* session, const NetAccess* access, const char* beacon_host,
                                         uint64_t now_ms)
 {
+    if (session->local_only)
+    {
+        return GuestSessionUpdate::idle;   // the beacon hears nothing of it
+    }
     // A new link: its card goes up once its room is joined (or after
     // GUEST_PREPARE_MS: no WebRTC here, or a beacon that's slow), and the link
     // shows when that send is done, sent or not.
@@ -303,7 +373,7 @@ void guest_session_link_ready(GuestSession* session, uint64_t now_ms)
         return;
     }
     session->copy_when_ready = false;
-    // TODO(round1): on Android CREATE LINK should open the share sheet with
+    // TODO(round1): on Android REFRESH LINK should open the share sheet with
     // the link; piccolo has no path to it yet, so it's copied there too.
     // In the browser this copy comes too long after the click to be allowed:
     // no card then, and a click on the link field copies it.

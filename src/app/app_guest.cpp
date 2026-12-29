@@ -1,4 +1,4 @@
-// NETPLAY's guest links: the link, its card on the beacon, the window.
+// The room this device hosts (app_guest.h).
 
 #include "app_guest.h"
 #include "app_ui_modes.h"
@@ -32,6 +32,7 @@
 
 #include "app_game.h"
 #include "app_join.h"
+#include "app_link_ui.h"
 #include "app_net.h"
 #include "app_pair.h"
 #include "app_rollback.h"
@@ -42,24 +43,20 @@
 // --- The link and its card --------------------------------------------------
 
 // The beacon's host name for guest links, from the BEACON SERVER setting.
-static std::string guest_beacon_host(const App* app)
+std::string guest_beacon_host(const App* app)
 {
     std::string setting = settings_get_text(&app->settings, PICCOLO_NET_BEACON);
     return guest_session_beacon_host(setting.c_str());
 }
 
-// The frame shown now, for the card and the window's preview. Under the
-// network lock it only copies the frame (guest_card_frame_copy): the PNG is
-// made by the upload thread (guest_card_send). The preview's conversion
-// stays here: no PNG, a plain pixel conversion. A core without a frame in
-// memory (none yet): no picture, the card goes up without one (the beacon
-// shows white noise).
+// The frame shown now, for the card. Under the network lock it only copies the
+// frame (guest_card_frame_copy): the PNG is made by the upload thread
+// (guest_card_send). A core without a frame in memory (none yet): no picture,
+// the card goes up without one (the beacon shows white noise).
 static void guest_capture(App* app)
 {
-    GuestWindow* window = &app->guest.guest_window;
     GuestSession* session = &app->guest.session;
     session->frame.pixels.clear();
-    window->has_preview = false;   // until a new picture is uploaded: NO SCREENSHOT AVAILABLE
     if (!game_running(app) || app->session.host == nullptr)
     {
         return;
@@ -70,18 +67,11 @@ static void guest_capture(App* app)
     if (!guest_card_frame_copy(&session->frame, video->pixels, video->width, video->height, pitch, format))
     {
         SDL_Log("Guest link: no picture for the card");
-        return;
-    }
-    if (guest_card_frame_xrgb(video->pixels, video->width, video->height, pitch, format, &window->preview_pixels))
-    {
-        window->preview_width = video->width;
-        window->preview_height = video->height;
-        window->preview_pending = true;
     }
 }
 
-// The window (or the QUICK MENU's INVITE) opens with the game's name cleaned for the card and the frame
-// shown now as its picture (a link already open keeps its own).
+// NETPLAY (or the QUICK MENU's INVITE) opens: the game's name cleaned for the
+// room, and the frame shown now for its card (a room already open keeps its own).
 void guest_prepare(App* app)
 {
     GuestSession* session = &app->guest.session;
@@ -99,22 +89,18 @@ void guest_load_seats(App* app)
                             settings_get_int(&app->settings, PICCOLO_GUEST_SPECTATORS));
 }
 
-// NETPLAY's window state, here and in the QUICK MENU and the browser's page.
-// Under the network lock when `access` isn't nullptr (the network is off).
-void guest_window_fill(App* app, const NetAccess* access, GuestWindowState* state)
+// The room as NETPLAY, the QUICK MENU and the browser's page show it. Under
+// the network lock when `access` isn't nullptr (the network is off).
+void netplay_room_fill(App* app, const NetAccess* access, NetplayRoomState* state)
 {
-    guest_window_state(state, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app), app->net.port,
+    netplay_room_state(state, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app), app->net.port,
                        !app->net.beacon_applied.empty(), &app->strings);
+    state->netplay = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_NETPLAY);
     state->offered = guest_offered(app);
-    guest_window_set_room(&app->guest.session, state);
-    // JOIN A ROOM's LOCAL NETWORK: the rooms app_join_rooms found.
-    const AppJoin* join = &app->join;
-    state->lan = app_join_lan_offered(app);
-    state->lan_scanning = join->lan.running;
-    state->room_count = 0;
-    for (size_t i = 0; i < join->lan_rows.size() && state->room_count < NET_ROOM_LIST_MAX; i++)
+    netplay_room_set_seats(&app->guest.session, state);
+    for (uint32_t i = 0; i < NETPLAY_ROOM_SEAT_NAMES && game_running(app); i++)
     {
-        state->rooms[state->room_count++] = join->lan_rows[i];
+        app_link_ui_console_name(app, i + 1, false, state->seat_names[i], sizeof(state->seat_names[i]));
     }
 }
 
@@ -132,9 +118,10 @@ GuestSessionOffer guest_offered(App* app)
     return guest_session_offered(netplay, netpacket, netplay && app_rollback_offered(app));
 }
 
-// A netplay room's core: the running game's, with the build the core
-// downloader installed ("" for a core put there by hand: guests are warned).
-// A ROLLBACK room says its game too: guests need the same one.
+// A netplay room for the running game: its core, with the build the core
+// downloader installed ("" for a core put there by hand: guests are warned),
+// and what game it is, which a ROLLBACK room can't do without (guests need the
+// same one). It may read the whole game: not under the network lock.
 static bool guest_netplay_room(const App* app, GuestSessionMode mode, NetGuestNetplayRoom* room)
 {
     if (app->session.host == nullptr)
@@ -146,55 +133,43 @@ static bool guest_netplay_room(const App* app, GuestSessionMode mode, NetGuestNe
     room->seats = static_cast<uint8_t>(NET_GUEST_NETPLAY_SEATS);
     if (!netplay_link_core(app->session.host, build.c_str(), &room->core))
     {
-        SDL_Log("Guest link: the core's name or version can't be told to guests: a STREAM link instead");
+        SDL_Log("Guest link: the core's name or version can't be told to guests: a STREAM room instead");
         return false;
     }
+    bool known = netplay_link_game(app->session.host, &room->game);
+    net_guest_game_set(&room->game, room->game.crc, room->game.size, app->guest.session.title);
     if (mode == GuestSessionMode::rollback)
     {
         room->mode = NetGuestNetplayMode::rollback;
         room->seats = GUEST_SESSION_ROLLBACK_SEATS;
-        return netplay_link_game(app->session.host, &room->game);
+        return known;
     }
     return true;
 }
 
-void open_guest_window(App* app)
-{
-    guest_prepare(app);
-    guest_window_open(&app->guest.guest_window, game_running(app));
-}
-
-// CREATE LINK (or REFRESH LINK: a fresh link, the guests in stay). Under the network lock.
-static void guest_make_link(App* app)
+// HTTP for the card and the public list, started here on the main thread
+// (curl's setup isn't thread safe): before, only the core downloader started
+// it, so on Windows (WinHTTP needs its session) every card failed until CORE
+// MANAGER had run (Andrés's log: "WinHTTP is not initialized", 12172).
+void guest_start_http()
 {
 #if defined(PICCOLO_GUEST_CARD)
-    // HTTP for the card, started here on the main thread (curl's setup isn't
-    // thread safe): before, only the core downloader started it, so on
-    // Windows (WinHTTP needs its session) every card failed until CORE MANAGER had
-    // run (Andrés's log: "WinHTTP is not initialized", 12172).
     net_http_init("piccolo/" PICCOLO_VERSION);
 #endif
-    std::string beacon = guest_beacon_host(app);
-    NetGuestNetplayRoom room;
-    const GuestSession* session = &app->guest.session;
-    // REFRESH LINK keeps the live room's mode: its guests stay in it.
-    GuestSessionOffer offer = guest_offered(app);
-    GuestSessionMode mode = session->live ? session->live_mode : guest_session_mode_now(session, &offer);
-    bool netplay = mode != GuestSessionMode::stream;
-    if (netplay && !guest_netplay_room(app, mode, &room))
-    {
-        if (session->live)
-        {
-            return;   // (the link that is there stays)
-        }
-        netplay = false;
-    }
-    guest_session_make_link(&app->guest.session, &app->net_service.access, beacon.c_str(),
-                            app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str(),
-                            netplay ? &room : nullptr, SDL_GetTicks());
 }
 
-// The session ends: STOP NETPLAY, the game closed or changed, networking off, quitting.
+// CREATE ROOM (or REFRESH LINK: a fresh link, the guests in stay). `room`: the
+// netplay room (nullptr: STREAM). Under the network lock.
+static void guest_make_link(App* app, const NetGuestNetplayRoom* room)
+{
+    guest_start_http();
+    std::string beacon = guest_beacon_host(app);
+    guest_session_make_link(&app->guest.session, &app->net_service.access, beacon.c_str(),
+                            app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str(),
+                            room, !app->net.beacon_applied.empty(), SDL_GetTicks());
+}
+
+// The session ends: CLOSE ROOM, the game closed or changed, networking off, quitting.
 // Under the network lock (or with the network stopped: `access` nullptr).
 void guest_end(App* app, NetAccess* access)
 {
@@ -203,12 +178,11 @@ void guest_end(App* app, NetAccess* access)
         return;
     }
     guest_session_end(&app->guest.session, access);
-    app->guest.guest_window.open = false;
     set_status(app, piccolo_text(&app->strings, Str::status_guests_ended));
     SDL_Log("Guest link: the session ended");
 }
 
-// A LINK room is listed on the local network while it's live (the NetAccess
+// A netplay room is listed on the local network while it's live (the NetAccess
 // lists only a netplay room): as guests see it, by our NICKNAME (else the
 // device's name) and the game's title. The asks are copied for the card.
 // Under the network lock, once a frame.
@@ -225,6 +199,39 @@ static void guest_lan_locked(App* app)
         net_access_guest_set_lan_room(access, nullptr, nullptr);
     }
     join_asks_take(&app->guest.asks, access);
+}
+
+// PUBLIC, while the room is live: on the beacon's list once INTERNET DISCOVERY
+// is on, and one word to the user if the beacon doesn't take it (its link and
+// the local network work all the same). Under the network lock, once a frame.
+static void guest_public_locked(App* app)
+{
+    GuestSession* session = &app->guest.session;
+    NetAccess* access = &app->net_service.access;
+    if (!session->live || !session->want_public || !session->netplay || session->local_only || session->public_told)
+    {
+        return;
+    }
+    if (!session->is_public)
+    {
+        BeaconRoomInfo info;
+        guest_session_public_info(session, &access->netplay_room, "", "", &info);
+        session->public_told = !guest_session_list_public(session, access, &info);
+    }
+    else
+    {
+        NetAccessPublicState listed;
+        net_access_public_state(access, &listed);
+        session->public_told = listed.status == NetSignalPublicStatus::refused || listed.status == NetSignalPublicStatus::unsupported;
+        if (session->public_told)
+        {
+            SDL_Log("Guest link: the beacon doesn't list the room (%d)", static_cast<int>(listed.refusal));
+        }
+    }
+    if (session->public_told)
+    {
+        set_status(app, piccolo_text(&app->strings, Str::status_guests_public_refused));
+    }
 }
 
 // Once a frame under the network lock: the session follows its game, and
@@ -245,6 +252,11 @@ void guest_update_locked(App* app)
     if (session->live)
     {
         uint64_t now_ms = SDL_GetTicks();
+        if (!app->net.beacon_applied.empty())
+        {
+            guest_session_go_online(session, now_ms);   // (a room made without it)
+        }
+        guest_public_locked(app);
         std::string beacon = guest_beacon_host(app);
         if (guest_session_wants_frame(session, access, now_ms))
         {
@@ -253,7 +265,7 @@ void guest_update_locked(App* app)
         GuestSessionUpdate update = guest_session_update(session, access, beacon.c_str(), now_ms);
         if (update == GuestSessionUpdate::link_ready)
         {
-            guest_session_link_ready(session, now_ms);   // CREATE / REFRESH LINK: copied now, and the card says so
+            guest_session_link_ready(session, now_ms);   // REFRESH LINK: copied now, and the card says so
         }
         if (update == GuestSessionUpdate::preparing || update == GuestSessionUpdate::link_ready)
         {
@@ -282,103 +294,52 @@ void guest_hold_accept(App* app, bool held)
     SDL_Log("Network: \"%s\"'s ask to join accepted from the game%s", accepted.name, answered ? "" : ", but it was gone");
 }
 
-// JOIN A ROOM's PASTE: the clipboard's text into the field. SDL gives ""
-// for an empty clipboard, which leaves the field as it was. (Not in the
-// browser: PASTE is greyed there, guest_window_state.)
-static void guest_paste_link(App* app)
+// HOST THIS GAME, our ROOM, the QUICK MENU's and the browser's: what was done there.
+void guest_apply(App* app, const NetplayRoomAction* action)
 {
-    char* text = SDL_GetClipboardText();
-    if (text == nullptr)
-    {
-        return;
-    }
-    guest_window_set_join_link(&app->guest.guest_window, text);
-    SDL_free(text);
-}
-
-// JOIN A ROOM's JOIN: the typed link opens as a link from outside does
-// (handle_links). Joining needs no game and no EXPERIMENTAL check. The field
-// is emptied once the room opens (the link holds the room's key).
-static void guest_join_typed(App* app)
-{
-    GuestWindow* window = &app->guest.guest_window;
-    NetGuestLink guest;
-    char beacon[NET_GUEST_MAX_BEACON];
-    if (!net_guest_link_parse(window->join_link, &guest, beacon, sizeof(beacon)))
-    {
-        SDL_Log("Netplay: the typed link isn't an invite link");
-        set_status(app, piccolo_text(&app->strings, Str::status_guests_join_bad));
-        return;
-    }
-    bool joined = app_join_link(app, &guest, beacon);
-    net_guest_link_wipe(&guest);
-    if (joined)
-    {
-        std::memset(window->join_link, 0, sizeof(window->join_link));
-        window->open = false;   // JOIN's window takes over
-    }
-}
-
-// TOOLS > NETPLAY and QUICK MENU > NETPLAY > INVITE: what was done there.
-void guest_apply(App* app, const GuestWindowAction* action)
-{
-    if (action->press == GuestWindowPress::paste)
-    {
-        guest_paste_link(app);
-        return;
-    }
-    if (action->press == GuestWindowPress::join)
-    {
-        guest_join_typed(app);
-        return;
-    }
-    if (action->press == GuestWindowPress::refresh_rooms)
-    {
-        app_join_refresh_rooms(app);
-        return;
-    }
-    if (action->press == GuestWindowPress::ask_room)
-    {
-        GuestWindowState state;
-        guest_window_fill(app, nullptr, &state);   // (the rooms only: no NetAccess needed)
-        const LanRoomRow* room = guest_window_picked_room(&app->guest.guest_window, &state);
-        if (room != nullptr && lan_rooms_may_ask(room) && app_join_lan(app, room))
-        {
-            app->guest.guest_window.open = false;   // JOIN's window takes over
-        }
-        return;
-    }
-    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY in NETPLAY: for this
-    // run, nothing saved (net_update starts what they turn on).
-    if (action->press == GuestWindowPress::enable_network)
+    // ENABLE NETWORK / ENABLE INTERNET DISCOVERY: for this run, nothing saved
+    // (net_update starts what they turn on).
+    if (action->press == NetplayRoomPress::enable_network)
     {
         net_enable_for_session(app);
     }
-    if (action->press == GuestWindowPress::enable_internet)
+    if (action->press == NetplayRoomPress::enable_internet)
     {
         net_internet_for_session(app);
     }
+    // MODE: with a room of another mode live (the QUICK MENU, the browser),
+    // that one ends (its guests are told) and a new one opens in this mode,
+    // its link copied once it's ready.
+    GuestSession* session = &app->guest.session;
+    GuestSessionOffer offer = guest_offered(app);
+    bool replaced = action->mode_changed && guest_session_set_mode(session, action->mode, &offer) && app->net.running;
+    NetGuestNetplayRoom room;
+    GuestSessionMode mode = guest_session_mode_now(session, &offer);
+    bool create = replaced || (action->press == NetplayRoomPress::create && !session->live && app->net.running);
+    bool netplay = create && mode != GuestSessionMode::stream && guest_netplay_room(app, mode, &room);
     // Acts on the NetAccess, so under the lock.
     NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
     if (access != nullptr)
     {
         net_service_lock(&app->net_service);
     }
-    // MODE: with a link of the other mode live, that link ends (its guests
-    // are told) and a new one opens in this mode, copied once it's ready.
-    GuestSessionOffer offer = guest_offered(app);
-    if (action->mode_changed && guest_session_set_mode(&app->guest.session, action->mode, &offer) && access != nullptr)
+    if (replaced)
     {
-        guest_session_end(&app->guest.session, access);
-        app->guest.session.copy_when_ready = true;
-        guest_make_link(app);
+        guest_session_end(session, access);
+        session->copy_when_ready = true;
     }
-    GuestWindowPress press = guest_window_apply(&app->guest.session, action, access, SDL_GetTicks());
-    if (press == GuestWindowPress::make_link || press == GuestWindowPress::new_link)
+    NetplayRoomPress press = netplay_room_apply(session, action, access, SDL_GetTicks());
+    if (create && access != nullptr)
     {
-        guest_make_link(app);
+        guest_make_link(app, netplay ? &room : nullptr);
     }
-    else if (press == GuestWindowPress::end)
+    else if (press == NetplayRoomPress::new_link && session->live)
+    {
+        // The live room's mode, core and game: its guests stay in it.
+        room = access->netplay_room;
+        guest_make_link(app, session->netplay ? &room : nullptr);
+    }
+    else if (press == NetplayRoomPress::close)
     {
         guest_end(app, access);
     }
@@ -389,13 +350,13 @@ void guest_apply(App* app, const GuestWindowAction* action)
     if (action->seats_changed)
     {
         // (The session's: what fits, not what was typed.)
-        settings_set_int(&app->settings, SettingLayer::global, PICCOLO_GUEST_PLAYERS, app->guest.session.players);
-        settings_set_int(&app->settings, SettingLayer::global, PICCOLO_GUEST_SPECTATORS, app->guest.session.spectators);
+        settings_set_int(&app->settings, SettingLayer::global, PICCOLO_GUEST_PLAYERS, session->players);
+        settings_set_int(&app->settings, SettingLayer::global, PICCOLO_GUEST_SPECTATORS, session->spectators);
         save_settings(app);
     }
 }
 
-// --- A netplay room (LINK, ROLLBACK), the host's side -----------------------
+// --- A netplay room (PASSTHROUGH, ROLLBACK), the host's side ----------------
 
 // The game off the network (it was on).
 static void guest_netplay_off(App* app)
@@ -435,8 +396,8 @@ void guest_netplay_game_ending(App* app)
 
 // Every loop, after net_update: while a netplay room is live with its game
 // running, the game is on the network as its host, through the service's link
-// pipe (LINK: its netpacket as client 0, each seat's guest the client of its
-// seat; ROLLBACK: its frames, app_rollback.h); when the room ends (STOP, the game closed or changed, NETPLAY off,
+// pipe (PASSTHROUGH: its netpacket as client 0, each seat's guest the client of its
+// seat; ROLLBACK: its frames, app_rollback.h); when the room ends (CLOSE ROOM, the game closed or changed, NETPLAY off,
 // networking off) it is taken back. Not under the network lock (netplay_link.h).
 // If it can't go on, it isn't tried again until the room or its game ends.
 void guest_netplay_follow(App* app)
@@ -517,9 +478,8 @@ void guest_netplay_event(App* app, const NetAccessEvent* event, const char* name
 
 // --- piccolo:// links ------------------------------------------------------
 
-// piccolo:// links (app_links.h; Andrés, 2026-11-22: for links to come, such
-// as joining a game from the lobby: piccolo://join/<room> is kept for that).
-// Nothing opens one yet: the window comes forward and says so.
+// piccolo:// links (app_links.h; Andrés, 2026-11-22): the window comes forward
+// and a guest link opens. Any other says it isn't known.
 void handle_links(App* app)
 {
     std::string link;
@@ -527,10 +487,10 @@ void handle_links(App* app)
     {
         SDL_RaiseWindow(app->shell.window);
         // A guest link (piccolo://join/..., or the beacon's https:// one):
-        // piccolo joins it (Andrés, 2026-12-28): a LINK room opens JOIN
+        // piccolo joins it (Andrés, 2026-12-28): NETPLAY opens on JOINING
         // (app_join.h); a STREAM room says so there. Joining needs no
         // EXPERIMENTAL check, so a link works in the browser too; NETPLAY
-        // only gates making a LINK room.
+        // only gates making a netplay room.
         NetGuestLink guest;
         char beacon[NET_GUEST_MAX_BEACON];
         if (net_guest_link_parse(link.c_str(), &guest, beacon, sizeof(beacon)))

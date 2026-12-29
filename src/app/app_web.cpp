@@ -82,14 +82,14 @@ static void follow_quick_menu(App* app, const WebQuickAction* action)
 // What NETPLAY's tab shows; kept while the documents are written.
 struct RemoteShown
 {
-    GuestWindowState guest;
+    NetplayRoomState guest;
     std::string      qr;
 };
 
 // The link's QR as text: the page draws it.
 static void link_qr(QrView* view, const GuestSession* session, std::string* out)
 {
-    if (!session->live || session->preparing || !qr_view_set_text(view, session->link_text))
+    if (!netplay_room_has_link(session) || !qr_view_set_text(view, session->link_text))
     {
         return;
     }
@@ -119,7 +119,7 @@ static void remote_view(App* app, RemoteShown* shown, WebQuickRemote* remote)
     {
         net_service_lock(&app->net_service);
     }
-    guest_window_fill(app, access, &shown->guest);
+    netplay_room_fill(app, access, &shown->guest);
     if (access != nullptr)
     {
         net_service_unlock(&app->net_service);
@@ -127,7 +127,7 @@ static void remote_view(App* app, RemoteShown* shown, WebQuickRemote* remote)
     link_qr(&app->modes.quick_menu.link_qr, &app->guest.session, &shown->qr);
     remote->session = &app->guest.session;
     remote->guest = &shown->guest;
-    remote->blocked = guest_window_create_blocked(&app->guest.session, &shown->guest);
+    remote->blocked = netplay_room_create_blocked(&app->guest.session, &shown->guest);
     remote->qr = shown->qr.c_str();
 }
 
@@ -549,7 +549,7 @@ static void follow_invite(App* app)
 {
     WebShell* shell = &app->web.shell;
     GuestSession* session = &app->guest.session;
-    bool shown = session->live && !session->preparing;
+    bool shown = netplay_room_has_link(session);
     if (shown && app->web.invite_qr.empty() && app->guest.beside)
     {
         link_qr(&app->modes.quick_menu.link_qr, session, &app->web.invite_qr);
@@ -573,9 +573,9 @@ static void follow_invite(App* app)
     {
         return;   // the network starts in this frame's net_update: the next one
     }
-    GuestWindowState state;
+    NetplayRoomState state;
     net_service_lock(&app->net_service);
-    guest_window_fill(app, access, &state);
+    netplay_room_fill(app, access, &state);
     net_service_unlock(&app->net_service);
     if (!state.network || !state.game || !state.internet)
     {
@@ -584,8 +584,8 @@ static void follow_invite(App* app)
     guest_prepare(app);
     guest_session_set_seats(session, nullptr, 2, 0);   // (not saved: PLAYERS and SPECTATORS stay as left)
     app->guest.beside = true;
-    GuestWindowAction action;
-    action.press = GuestWindowPress::make_link;
+    NetplayRoomAction action;
+    action.press = NetplayRoomPress::create;
     guest_apply(app, &action);
     session->copy_when_ready = false;   // the page takes it, not the clipboard
     shell->invite = false;

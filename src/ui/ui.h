@@ -27,8 +27,6 @@
 #include "dvr_widget.h"
 #include "file_picker.h"
 #include "fps_meter.h"
-#include "guest_window.h"
-#include "join_window.h"
 #include "hud_view.h"
 #include "image_window.h"
 #include "screen_layout.h"
@@ -38,6 +36,7 @@
 #include "net_share_link.h"
 #include "devices_window.h"
 #include "net_window.h"
+#include "netplay_window.h"
 #include "onscreen_pad.h"
 #include "overlay_window.h"
 #include "rotate_widget.h"
@@ -172,10 +171,8 @@ struct UiView
     FileManagerWindowState        share = {};
     bool                    pair_shown = false;
     PairWindowState         pair = {};
-    bool                    guest_shown = false;
-    GuestWindowState        guest = {};
-    bool                    join_shown = false;
-    JoinWindowState         join = {};
+    bool                    netplay_shown = false;
+    NetplayWindowState      netplay = {};
     InputWindowState        input = {};
     MapWindowState          map = {};
     bool                    safe_start_shown = false;
@@ -240,9 +237,7 @@ struct UiWindows
     const ShareBrowser* share_browser = nullptr;   // ...what it shows
     PairWindow*        pair = nullptr;      // TOOLS > PAIR... (a pairing request too)
     const Pairing*     pairing = nullptr;   // ...what it shows
-    GuestWindow*       guest = nullptr;
-    const GuestSession* guest_session = nullptr;   // ...what it shows
-    JoinWindow*        join = nullptr;
+    NetplayWindow*     netplay = nullptr;   // TOOLS > NETPLAY
     InputWindow*       input = nullptr;
     const BindCapture* bind_capture = nullptr;       // ...its SET / BIND ALL in progress
     MapWindow*         map = nullptr;
@@ -282,8 +277,7 @@ struct UiActions
     CoresWindowAction        cores = {};
     FileManagerWindowAction        share = {};
     PairWindowAction         pair = {};
-    GuestWindowAction        guest = {};
-    JoinWindowAction         join = {};
+    NetplayWindowAction      netplay = {};
     InputWindowAction        input = {};
     MapWindowAction          map = {};
     SafeStartWindowAction    safe_start = {};

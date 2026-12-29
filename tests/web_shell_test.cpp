@@ -605,7 +605,7 @@ static void test_quick_remote()
     Page page;
     page_open(&page, "core", "game");
     static GuestSession session;
-    static GuestWindowState guests;
+    static NetplayRoomState guests;
     guests.network = true;
     guests.network_enabled = true;
     guests.internet = true;
@@ -623,12 +623,12 @@ static void test_quick_remote()
     }
     frame(&page);
     check(has(value_of(&page, "remote:link"), "NO LINK YET") && !says(&page, SCHEMA, "remote:copy"), "no link yet");
-    check(!says(&page, SCHEMA, "remote:mode") && says(&page, SCHEMA, "remote:players"), "no MODE without NETPLAY's LINK");
+    check(!says(&page, SCHEMA, "remote:mode") && says(&page, SCHEMA, "remote:players"), "no MODE without NETPLAY");
     send(&page, WebShellCommand::run, 0, "remote:create", nullptr);
-    check(frame(&page).quick.guest.press == GuestWindowPress::make_link, "CREATE LINK");
+    check(frame(&page).quick.guest.press == NetplayRoomPress::create, "CREATE ROOM");
     page.quick.remote.blocked = "NETWORKING IS OFF";
     send(&page, WebShellCommand::run, 0, "remote:create", nullptr);
-    check(frame(&page).quick.guest.press == GuestWindowPress::none, "... not while something is missing");
+    check(frame(&page).quick.guest.press == NetplayRoomPress::none, "... not while something is missing");
     check(has(value_of(&page, "remote:link"), "NETWORKING IS OFF"), "... which it says");
     page.quick.remote.blocked = nullptr;
 
@@ -654,10 +654,11 @@ static void test_quick_remote()
     action = frame(&page);
     check(action.quick.guest.kick && !action.quick.guest.ban && action.quick.guest.kick_peer == 1, "KICK");
     send(&page, WebShellCommand::run, 0, "remote:stop", nullptr);
-    check(frame(&page).quick.guest.press == GuestWindowPress::end, "STOP NETPLAY");
+    check(frame(&page).quick.guest.press == NetplayRoomPress::close, "CLOSE ROOM");
 
-    // A LINK room (NETPLAY on, the core gave netpacket): MODE, the consoles
+    // A PASSTHROUGH room (NETPLAY on, the core gave netpacket): MODE, the consoles
     // in place of PLAYERS and SPECTATORS, each guest by its console.
+    guests.netplay = true;
     guests.offered.link = true;
     session.mode = GuestSessionMode::link;
     session.live_mode = GuestSessionMode::link;
@@ -667,8 +668,8 @@ static void test_quick_remote()
     page.now += WEB_SHELL_INTERVAL_MS;
     frame(&page);
     check(says(&page, SCHEMA, "remote:mode") && !says(&page, SCHEMA, "remote:players") &&
-          !says(&page, SCHEMA, "remote:spectators"), "a LINK room: MODE, and no PLAYERS or SPECTATORS");
-    check(has(value_of(&page, "remote:mode"), "\"link\""), "... MODE says LINK");
+          !says(&page, SCHEMA, "remote:spectators"), "a PASSTHROUGH room: MODE, and no PLAYERS or SPECTATORS");
+    check(has(value_of(&page, "remote:mode"), "\"link\""), "... MODE says so");
     check(has(value_of(&page, "remote:guest:1"), "CONSOLE 2"), "... a guest by its console");
     check(has(value_of(&page, "remote:count"), "GUESTS 1 OF 3"), "... and how many are in");
     send(&page, WebShellCommand::set, 0, "remote:mode", "stream");
@@ -682,7 +683,7 @@ static void test_quick_remote()
     // A ROLLBACK room: one console, its players.
     guests.offered.rollback = true;
     session.live_mode = GuestSessionMode::rollback;
-    guest_window_set_room(&session, &guests);
+    netplay_room_set_seats(&session, &guests);
     page.now += WEB_SHELL_INTERVAL_MS;
     frame(&page);
     check(has(value_of(&page, "remote:mode"), "\"rollback\""), "a ROLLBACK room: MODE says so");

@@ -166,9 +166,10 @@ constexpr const char* PICCOLO_EXPERIMENTAL_LINK_CABLE = "experimental_link_cable
 // row, and the cores run with none (the value is kept).
 constexpr const char* PICCOLO_EXPERIMENTAL_RUN_AHEAD = "experimental_run_ahead";
 // NETPLAY (Andrés, 2026-12-28): playing with other devices over the network,
-// each running its own console: NETPLAY's MODE makes a LINK room
-// (app_guest.h). Off: no MODE, and a LINK room that runs ends. Joining one
-// by its link (the JOIN window, app_join.h) needs no check, in the browser too.
+// each running the game: NETPLAY's modes besides STREAM (app_guest.h) and its
+// GAME ROOMS (app_netplay.h). Off: STREAM alone, no lists, and a netplay room
+// that runs ends. Joining one by its link (app_join.h) needs no check, in the
+// browser too.
 constexpr const char* PICCOLO_EXPERIMENTAL_NETPLAY = "experimental_netplay";
 // MENU > DEBUG > SNOW (debug_window.h's DebugSnow), no row in SETTINGS. Its
 // other knobs aren't kept. Global only.

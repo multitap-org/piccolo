@@ -406,25 +406,32 @@ void core_options_state(App* app, CoreOptionsUiState* state)
                           game_running(app) ? app->game.core_name : "", content_folder_name(app), app->game.game_name);
 }
 
-// TOOLS > CORE MANAGER: the downloader is set up again on every open (unless it's
-// busy), so a changed CORE SERVER or cores folder applies.
+// The core downloader, set up again before each use (unless it's busy), so a
+// changed CORE SERVER or cores folder applies.
+void core_updater_prepare(App* app)
+{
+    if (app->settings_state.core_updater.state != CoreUpdaterState::idle || app->paths.root.empty())
+    {
+        return;
+    }
+    const char* keys[CORE_UPDATER_MAX_KEYS] = {};
+    int32_t key_count = core_updater_key_count();
+    key_count = key_count < CORE_UPDATER_MAX_KEYS ? key_count : CORE_UPDATER_MAX_KEYS;
+    for (int32_t i = 0; i < key_count; i++)
+    {
+        keys[i] = core_updater_key_hex(i);
+    }
+    std::string work = app->paths.cache + "/downloads";
+    core_updater_init(&app->settings_state.core_updater, "piccolo/" PICCOLO_VERSION,
+                      settings_get_text(&app->settings, PICCOLO_CORE_SERVER),
+                      settings_get_bool(&app->settings, PICCOLO_CORE_SERVER_INSECURE), keys, key_count,
+                      core_index_build_target(), app->game.cores_directory.c_str(), work.c_str());
+}
+
+// TOOLS > CORE MANAGER.
 void open_cores_window(App* app)
 {
-    if (app->settings_state.core_updater.state == CoreUpdaterState::idle && !app->paths.root.empty())
-    {
-        const char* keys[CORE_UPDATER_MAX_KEYS] = {};
-        int32_t key_count = core_updater_key_count();
-        key_count = key_count < CORE_UPDATER_MAX_KEYS ? key_count : CORE_UPDATER_MAX_KEYS;
-        for (int32_t i = 0; i < key_count; i++)
-        {
-            keys[i] = core_updater_key_hex(i);
-        }
-        std::string work = app->paths.cache + "/downloads";
-        core_updater_init(&app->settings_state.core_updater, "piccolo/" PICCOLO_VERSION,
-                          settings_get_text(&app->settings, PICCOLO_CORE_SERVER),
-                          settings_get_bool(&app->settings, PICCOLO_CORE_SERVER_INSECURE), keys, key_count,
-                          core_index_build_target(), app->game.cores_directory.c_str(), work.c_str());
-    }
+    core_updater_prepare(app);
     cores_window_open(&app->settings_state.cores_window, &app->settings_state.core_updater, &app->settings_state.update_all);
 }
 

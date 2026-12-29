@@ -420,9 +420,9 @@ static void net_update_locked(App* app)
             SDL_Log("Network: guest \"%s\" turned away: every seat is taken", event.info.name);
             break;
         case NetAccessEventType::guest_asking:
-            // A LAN ask: NETPLAY's ASKING TO JOIN and the card over the game
+            // It found the room on a list: NETPLAY's ROOM and the card over the game
             // read the asks from the NetAccess (join_asks_take, below).
-            SDL_Log("Network: \"%s\" found the room on the local network and asks to join (%s)", event.info.name, address);
+            SDL_Log("Network: \"%s\" found the room on a list and asks to join (%s)", event.info.name, address);
             break;
         case NetAccessEventType::guest_ask_ended:
             SDL_Log("Network: \"%s\"'s ask to join ended (%s)", event.info.name,
@@ -431,7 +431,7 @@ static void net_update_locked(App* app)
         case NetAccessEventType::netplay_core_ok:
         case NetAccessEventType::netplay_stopped:
         case NetAccessEventType::netplay_refused:
-            guest_netplay_event(app, &event, device);   // a LINK room's guests (app_guest.cpp)
+            guest_netplay_event(app, &event, device);   // a netplay room's guests (app_guest.cpp)
             break;
         case NetAccessEventType::granted:
             // A paired device says what we may use on it (stored as granted):

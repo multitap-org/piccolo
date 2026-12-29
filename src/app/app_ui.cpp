@@ -27,7 +27,6 @@
 #include "file_picker.h"
 #include "host_fs.h"
 #include "frame_timing.h"
-#include "guest_window.h"
 #include "app_join.h"
 #include "button_guide.h"
 #include "input_devices.h"
@@ -373,7 +372,7 @@ static void quick_remote_view(App* app, UiView* view)
     {
         net_service_lock(&app->net_service);
     }
-    guest_window_fill(app, access, &quick->guest);
+    netplay_room_fill(app, access, &quick->guest);
     if (quick_menu_pairing_up(menu))
     {
         net_window_state(&view->quick_net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
@@ -650,25 +649,10 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         pair_window_state(&view->pair, &app->strings, pair_link, app->net.running, net_enabled_now(app), app->net.port,
                           net_internet_now(app), unreadable);
     }
-    // TOOLS > NETPLAY: reads the NetAccess, so under the lock.
-    view->guest_shown = app->guest.guest_window.open;
-    if (view->guest_shown)
+    view->netplay_shown = app->netplay.window.open;   // TOOLS > NETPLAY
+    if (view->netplay_shown)
     {
-        NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
-        if (access != nullptr)
-        {
-            net_service_lock(&app->net_service);
-        }
-        guest_window_fill(app, access, &view->guest);
-        if (access != nullptr)
-        {
-            net_service_unlock(&app->net_service);
-        }
-    }
-    view->join_shown = app->join.window.open;   // JOIN
-    if (view->join_shown)
-    {
-        app_join_fill(app, &view->join);
+        app_netplay_fill(app, &view->netplay);
     }
     input_window_state(&view->input, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
                        app->game.game_name, &app->files.layouts, frame->input_now);
@@ -786,9 +770,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->share_browser = &app->share.browser;
     windows->pair = &app->pair.window;
     windows->pairing = &app->pair.pairing;
-    windows->guest = &app->guest.guest_window;
-    windows->guest_session = &app->guest.session;
-    windows->join = &app->join.window;
+    windows->netplay = &app->netplay.window;
     windows->input = &app->input_state.input_window;
     windows->bind_capture = &app->input_state.bind_capture;
     windows->map = &app->input_state.map_window;
@@ -894,7 +876,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         }
         else if (app_join_picked(app, &picked))
         {
-            // JOIN's PICK GAME: the game is kept for JOIN, which comes back.
+            // JOINING's SELECT GAME: the game is kept for it, and NETPLAY comes back.
         }
         else
         {
@@ -1082,13 +1064,9 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         pair_apply(app, &actions->pair);
     }
     pair_expire(app);
-    if (view->guest_shown)
+    if (view->netplay_shown)
     {
-        guest_apply(app, &actions->guest);
-    }
-    if (view->join_shown)
-    {
-        app_join_apply(app, &actions->join);
+        app_netplay_apply(app, &actions->netplay);
     }
     InputWindowRequest input_request =
         input_window_apply(&app->input_state.input_window, &app->input_state.bind_capture, &actions->input, &app->input,

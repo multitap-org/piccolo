@@ -1,0 +1,221 @@
+// The hosted netplay room's texts and rules (netplay_room.h), with no GUI:
+// NETPLAY's window, the QUICK MENU and the browser's page all say the same.
+
+#include "netplay_room.h"
+
+#include <cstdio>
+
+const GuestSessionMode NETPLAY_ROOM_MODE_ORDER[NETPLAY_ROOM_MODES] = {
+    GuestSessionMode::stream,
+    GuestSessionMode::rollback,
+    GuestSessionMode::link,
+};
+
+const char* netplay_room_create_blocked(const GuestSession* session, const NetplayRoomState* state)
+{
+    const Localization* strings = state->strings;
+    if (!state->network)
+    {
+        // On but not running: the port couldn't be opened.
+        return state->network_enabled ? state->listen_failed : piccolo_text(strings, Str::net_off);
+    }
+    if (!state->game || session->title[0] == '\0')
+    {
+        return piccolo_text(strings, Str::guests_no_game);
+    }
+    if (!state->internet && (session->want_public || !netplay_room_has_seats(session, state)))
+    {
+        return piccolo_text(strings, Str::guests_no_internet);
+    }
+    return nullptr;
+}
+
+NetplayRoomPress netplay_room_enable(const GuestSession* session, const NetplayRoomState* state)
+{
+    if (session->live)
+    {
+        return NetplayRoomPress::none;
+    }
+    if (!state->network)
+    {
+        return state->network_enabled ? NetplayRoomPress::none : NetplayRoomPress::enable_network;
+    }
+    bool needs_internet = session->want_public || !netplay_room_has_seats(session, state);
+    return !state->internet && needs_internet ? NetplayRoomPress::enable_internet : NetplayRoomPress::none;
+}
+
+bool netplay_room_has_link(const GuestSession* session)
+{
+    return session->live && !session->preparing && !session->local_only;
+}
+
+const char* netplay_room_link_help(const GuestSession* session, const NetplayRoomState* state)
+{
+    const Localization* strings = state->strings;
+    if (session->local_only)
+    {
+        return piccolo_text(strings, Str::guests_link_local_only);
+    }
+    if (session->preparing)
+    {
+        return piccolo_text(strings, Str::guests_preparing);
+    }
+    return piccolo_text(strings, state->clipboard ? Str::guests_link_tip : Str::guests_no_clipboard);
+}
+
+void netplay_room_count(const NetplayRoomState* state, int32_t players, int32_t spectators, char* out, size_t out_size)
+{
+    int32_t playing = 0;
+    int32_t watching = 0;
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        const NetplayRoomGuest* guest = &state->guests[peer];
+        playing += guest->present && guest->port != INPUT_NO_PORT ? 1 : 0;
+        watching += guest->present && guest->port == INPUT_NO_PORT ? 1 : 0;
+    }
+    const Localization* strings = state->strings;
+    const char* of = piccolo_text(strings, Str::guests_of);
+    bool full = playing + watching >= players + spectators;
+    std::snprintf(out, out_size, "%s %d %s %d   %s %d %s %d%s%s", piccolo_text(strings, Str::guests_players),
+                  static_cast<int>(playing), of, static_cast<int>(players), piccolo_text(strings, Str::guests_spectators),
+                  static_cast<int>(watching), of, static_cast<int>(spectators), full ? "   " : "",
+                  full ? piccolo_text(strings, Str::guests_full) : "");
+}
+
+void netplay_room_seat_count(const NetplayRoomState* state, char* out, size_t out_size)
+{
+    uint32_t seated = 0;
+    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+    {
+        seated += state->guests[peer].present && state->guests[peer].netplay_seat != 0 ? 1u : 0u;
+    }
+    const Localization* strings = state->strings;
+    bool full = seated >= state->room_seats;
+    std::snprintf(out, out_size, "%s %u %s %u%s%s", piccolo_text(strings, Str::guests_section), static_cast<unsigned>(seated),
+                  piccolo_text(strings, Str::guests_of), static_cast<unsigned>(state->room_seats), full ? "   " : "",
+                  full ? piccolo_text(strings, Str::guests_full) : "");
+}
+
+void netplay_room_seat_name(const NetplayRoomState* state, uint32_t seat, char* out, size_t out_size)
+{
+    if (!state->players && seat < NETPLAY_ROOM_SEAT_NAMES && state->seat_names[seat][0] != '\0')
+    {
+        std::snprintf(out, out_size, "%s", state->seat_names[seat]);
+        return;
+    }
+    std::snprintf(out, out_size, "%s %u", piccolo_text(state->strings, state->players ? Str::guests_player : Str::guests_console),
+                  static_cast<unsigned>(seat + 1u));
+}
+
+void netplay_room_role(const NetplayRoomState* state, const NetplayRoomGuest* guest, char* out, size_t out_size)
+{
+    const char* doing = piccolo_text(state->strings, guest->netplay_ready ? Str::guests_link_playing : Str::guests_link_picking);
+    if (guest->netplay_seat == 0)
+    {
+        std::snprintf(out, out_size, "%s", doing);
+        return;
+    }
+    char name[64] = {};
+    netplay_room_seat_name(state, guest->netplay_seat, name, sizeof(name));
+    std::snprintf(out, out_size, "%s · %s", name, doing);
+}
+
+bool netplay_room_has_seats(const GuestSession* session, const NetplayRoomState* state)
+{
+    return netplay_room_mode(session, state) != GuestSessionMode::stream;
+}
+
+GuestSessionMode netplay_room_mode(const GuestSession* session, const NetplayRoomState* state)
+{
+    return session->live ? session->live_mode : guest_session_mode_now(session, &state->offered);
+}
+
+Str netplay_room_mode_name(GuestSessionMode mode)
+{
+    switch (mode)
+    {
+    case GuestSessionMode::link:
+        return Str::guests_mode_passthrough;
+    case GuestSessionMode::rollback:
+        return Str::guests_mode_rollback;
+    case GuestSessionMode::stream:
+        break;
+    }
+    return Str::guests_mode_stream;
+}
+
+Str netplay_room_mode_text(GuestSessionMode mode)
+{
+    switch (mode)
+    {
+    case GuestSessionMode::link:
+        return Str::guests_mode_passthrough_help;
+    case GuestSessionMode::rollback:
+        return Str::guests_mode_rollback_help;
+    case GuestSessionMode::stream:
+        break;
+    }
+    return Str::guests_mode_stream_help;
+}
+
+bool netplay_room_mode_offered(const GuestSession* session, const NetplayRoomState* state, GuestSessionMode mode)
+{
+    return guest_session_mode_offered(&state->offered, mode) || (session->live && session->live_mode == mode);
+}
+
+void netplay_room_mode_help(const GuestSession* session, const NetplayRoomState* state, GuestSessionMode mode, char* out,
+                            size_t out_size)
+{
+    const Localization* strings = state->strings;
+    const char* more = "";
+    if (!netplay_room_mode_offered(session, state, mode))
+    {
+        more = piccolo_text(strings, state->netplay ? Str::guests_mode_not_core : Str::guests_mode_needs_setting);
+    }
+    else if (session->live)
+    {
+        more = piccolo_text(strings, Str::guests_mode_live_help);
+    }
+    std::snprintf(out, out_size, "%s%s%s", piccolo_text(strings, netplay_room_mode_text(mode)), more[0] != '\0' ? " " : "", more);
+}
+
+bool netplay_room_has_modes(const GuestSession* session, const NetplayRoomState* state)
+{
+    return netplay_room_mode_offered(session, state, GuestSessionMode::rollback) ||
+           netplay_room_mode_offered(session, state, GuestSessionMode::link);
+}
+
+bool netplay_room_may_be_public(const GuestSession* session, const NetplayRoomState* state)
+{
+    return netplay_room_has_seats(session, state);
+}
+
+const char* netplay_room_create_help(const GuestSession* session, const NetplayRoomState* state)
+{
+    const char* blocked = netplay_room_create_blocked(session, state);
+    if (blocked != nullptr)
+    {
+        return blocked;
+    }
+    if (!netplay_room_has_seats(session, state))
+    {
+        return piccolo_text(state->strings, Str::guests_make_stream_help);
+    }
+    return piccolo_text(state->strings, session->want_public ? Str::guests_make_public_help : Str::guests_make_help);
+}
+
+Str netplay_room_wire_mode_name(NetGuestNetplayMode mode)
+{
+    return netplay_room_mode_name(mode == NetGuestNetplayMode::rollback ? GuestSessionMode::rollback : GuestSessionMode::link);
+}
+
+Str netplay_room_wire_mode_text(NetGuestNetplayMode mode)
+{
+    return netplay_room_mode_text(mode == NetGuestNetplayMode::rollback ? GuestSessionMode::rollback : GuestSessionMode::link);
+}
+
+void netplay_room_set_seats(const GuestSession* session, NetplayRoomState* state)
+{
+    state->players = netplay_room_mode(session, state) == GuestSessionMode::rollback;
+    state->room_seats = state->players ? GUEST_SESSION_ROLLBACK_SEATS : NET_GUEST_NETPLAY_SEATS;
+}

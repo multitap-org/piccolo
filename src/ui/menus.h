@@ -75,7 +75,7 @@ enum class MenuAction
     cores,         // TOOLS > CORE MANAGER (the core downloader)
     share,         // TOOLS > FILE MANAGER (files with another piccolo)
     pair,          // TOOLS > PAIR... (both ways: with a host, with a client)
-    guests,        // TOOLS > NETPLAY (a guest link for the running game, or JOIN A ROOM)
+    guests,        // TOOLS > NETPLAY (the open rooms, and one for the running game)
     devices,       // TOOLS > DEVICES (connected and paired devices; was in SETTINGS > NETWORK)
     network,       // SETTINGS > NETWORK (listener, pairing, paired devices)
     game_core_settings,   // GAME > CORE SETTINGS, CONTROLS, PICTURE: the QUICK MENU's pages, for the game that runs

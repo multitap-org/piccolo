@@ -1,8 +1,8 @@
 // The QUICK MENU's NETPLAY in the browser's page (web_quick.h): MODE, the
 // link for guests and who is in, as the native QUICK MENU has them
-// (quick_menu_remote.cpp). A browser piccolo can host a LINK room too: its
+// (quick_menu_remote.cpp). A browser piccolo can host a netplay room too: its
 // network (WebRTC) and the link session are the same as on desktop, so MODE
-// shows when NETPLAY is on and the core gave netpacket (guest_window.h).
+// shows when NETPLAY is on and the core can do more than STREAM (netplay_room.h).
 
 #include "web_quick.h"
 
@@ -16,17 +16,12 @@
 constexpr size_t GUEST_ID_BYTES = 8;
 constexpr size_t GUEST_ID_SIZE = GUEST_ID_BYTES * 2 + 1;
 
-static void guest_id(const GuestWindowGuest* guest, char (&out)[GUEST_ID_SIZE])
+static void guest_id(const NetplayRoomGuest* guest, char (&out)[GUEST_ID_SIZE])
 {
     for (size_t i = 0; i < GUEST_ID_BYTES; i++)
     {
         std::snprintf(out + i * 2, 3, "%02x", guest->key[i]);
     }
-}
-
-static bool link_shown(const GuestSession* session)
-{
-    return session->live && !session->preparing;
 }
 
 // --- The rows -----------------------------------------------------------------
@@ -46,23 +41,26 @@ static void write_action(WebDocument* document, const char* key, const char* lab
     web_document_close(document, '}');
 }
 
-// MODE (guest_window_modes). Its help says what the mode does and, with a
-// link live, that changing it makes a new one. By GuestSessionMode:
-static const char* const MODE_IDS[GUEST_WINDOW_MODES] = {"stream", "link", "rollback"};
+// MODE: the modes that work now. Its help says what the one chosen does and,
+// with a room live, that changing it makes a new one. By GuestSessionMode:
+static const char* const MODE_IDS[NETPLAY_ROOM_MODES] = {"stream", "link", "rollback"};
 
 static void write_mode(WebDocument* document, const Localization* strings, const WebQuickRemote* remote)
 {
     char help[384] = {};
-    guest_window_mode_help(remote->session, remote->guest, help, sizeof(help));
+    netplay_room_mode_help(remote->session, remote->guest, netplay_room_mode(remote->session, remote->guest), help, sizeof(help));
     open_row(document, "remote:mode", "enum", piccolo_text(strings, Str::guests_mode), help);
     web_document_open(document, "options", '[');
-    GuestSessionMode modes[GUEST_WINDOW_MODES] = {};
-    uint32_t count = guest_window_modes(remote->session, remote->guest, modes);
-    for (uint32_t i = 0; i < count; i++)
+    for (uint32_t i = 0; i < NETPLAY_ROOM_MODES; i++)
     {
+        GuestSessionMode mode = NETPLAY_ROOM_MODE_ORDER[i];
+        if (!netplay_room_mode_offered(remote->session, remote->guest, mode))
+        {
+            continue;
+        }
         web_document_open(document, nullptr, '{');
-        web_document_string(document, "value", MODE_IDS[static_cast<uint32_t>(modes[i])]);
-        web_document_string(document, "label", piccolo_text(strings, guest_window_mode_name(modes[i])));
+        web_document_string(document, "value", MODE_IDS[static_cast<uint32_t>(mode)]);
+        web_document_string(document, "label", piccolo_text(strings, netplay_room_mode_name(mode)));
         web_document_close(document, '}');
     }
     web_document_close(document, ']');
@@ -90,7 +88,7 @@ static void write_guest_button(WebDocument* document, const char* key, uint32_t 
     web_document_close(document, '}');
 }
 
-static void write_guest(WebDocument* document, const Localization* strings, const GuestWindowGuest* guest, uint32_t peer)
+static void write_guest(WebDocument* document, const Localization* strings, const NetplayRoomGuest* guest, uint32_t peer)
 {
     char key[32];
     char id[GUEST_ID_SIZE];
@@ -124,18 +122,18 @@ static void close_section(WebDocument* document)
 static void write_invite(WebDocument* document, const Localization* strings, const WebQuickRemote* remote)
 {
     const GuestSession* session = remote->session;
-    const GuestWindowState* guests = remote->guest;
+    const NetplayRoomState* guests = remote->guest;
     open_section(document, "invite", piccolo_text(strings, Str::quick_menu_invite),
                  piccolo_text(strings, Str::quick_menu_invite_help));
-    if (guest_window_shows_mode(session, guests))
+    if (netplay_room_has_modes(session, guests))
     {
         write_mode(document, strings, remote);
     }
-    if (link_shown(session))
+    if (netplay_room_has_link(session))
     {
         // The page copies it itself: a browser allows that only right after the press.
         open_row(document, "remote:copy", "copy", piccolo_text(strings, Str::guests_copy_link),
-                 piccolo_text(strings, guest_window_link_tip(session)));
+                 netplay_room_link_help(session, guests));
         web_document_string(document, "copied", piccolo_text(strings, Str::guests_copied));
         web_document_close(document, '}');
         write_action(document, "remote:refresh", piccolo_text(strings, Str::guests_new), piccolo_text(strings, Str::guests_new_tip));
@@ -144,10 +142,13 @@ static void write_invite(WebDocument* document, const Localization* strings, con
     {
         open_row(document, "remote:link", "info", piccolo_text(strings, Str::guests_link), "");
         web_document_close(document, '}');
-        write_action(document, "remote:create", piccolo_text(strings, Str::guests_make), "");
+        if (!session->live)
+        {
+            write_action(document, "remote:create", piccolo_text(strings, Str::guests_make), netplay_room_create_help(session, guests));
+        }
     }
-    // A LINK room has its consoles' seats, not PLAYERS and SPECTATORS.
-    if (!guest_window_shows_link(session, guests))
+    // A netplay room has its own seats, not PLAYERS and SPECTATORS.
+    if (!netplay_room_has_seats(session, guests))
     {
         write_seats(document, "remote:players", piccolo_text(strings, Str::guests_players));
         write_seats(document, "remote:spectators", piccolo_text(strings, Str::guests_spectators));
@@ -170,15 +171,16 @@ static void write_invite(WebDocument* document, const Localization* strings, con
                  piccolo_text(strings, Str::guests_failures_tip));
         web_document_close(document, '}');
     }
+    NetplayRoomPress enable = netplay_room_enable(session, guests);
     if (session->live)
     {
-        write_action(document, "remote:stop", piccolo_text(strings, Str::guests_end), "");
+        write_action(document, "remote:stop", piccolo_text(strings, Str::guests_end), piccolo_text(strings, Str::guests_end_help));
     }
-    else if (!guests->network && !guests->network_enabled)
+    else if (enable == NetplayRoomPress::enable_network)
     {
         write_action(document, "remote:enable_network", piccolo_text(strings, Str::net_enable_network), "");
     }
-    else if (guests->network && !guests->internet)
+    else if (enable == NetplayRoomPress::enable_internet)
     {
         write_action(document, "remote:enable_internet", piccolo_text(strings, Str::net_enable_internet), "");
     }
@@ -213,17 +215,17 @@ static void write_seats_value(WebDocument* document, const char* key, int32_t se
 }
 
 // "PLAYER, PORT 2 · 34 MS", or SPECTATOR when it watches; in a netplay
-// room "CONSOLE 2 · PLAYING · 34 MS", as in the window.
+// room "GBA 2 · PLAYING · 34 MS", as in the window.
 static void write_guest_value(WebDocument* document, const WebQuickRemote* remote, const Localization* strings,
-                              const GuestWindowGuest* guest, uint32_t peer)
+                              const NetplayRoomGuest* guest, uint32_t peer)
 {
     char key[32];
     char role[96];
     char text[128];
     std::snprintf(key, sizeof(key), "remote:guest:%u", peer);
-    if (guest_window_shows_link(remote->session, remote->guest))
+    if (netplay_room_has_seats(remote->session, remote->guest))
     {
-        guest_window_link_role(remote->guest, guest, role, sizeof(role));
+        netplay_room_role(remote->guest, guest, role, sizeof(role));
     }
     else if (guest->port != INPUT_NO_PORT)
     {
@@ -249,7 +251,7 @@ void web_quick_remote_values(WebDocument* document, const Localization* strings,
     if (remote->session != nullptr && remote->guest != nullptr)
     {
         const GuestSession* session = remote->session;
-        if (link_shown(session))
+        if (netplay_room_has_link(session))
         {
             web_document_open(document, "remote:copy", '{');
             web_document_string(document, "value", session->link_text);
@@ -257,18 +259,18 @@ void web_quick_remote_values(WebDocument* document, const Localization* strings,
             web_document_close(document, '}');
         }
         bool ready = !session->preparing && remote->blocked == nullptr;
-        const char* link = piccolo_text(strings, session->preparing ? Str::guests_preparing : Str::guests_no_link);
-        write_text(document, "remote:link", remote->blocked != nullptr && !session->preparing ? remote->blocked : link);
+        const char* link = remote->blocked != nullptr ? remote->blocked : piccolo_text(strings, Str::guests_no_link);
+        write_text(document, "remote:link", session->live ? netplay_room_link_help(session, remote->guest) : link);
         web_document_open(document, "remote:create", '{');
         web_document_bool(document, "enabled", ready);
         web_document_close(document, '}');
         web_document_open(document, "remote:refresh", '{');
         web_document_bool(document, "enabled", ready);
         web_document_close(document, '}');
-        bool link_room = guest_window_shows_link(session, remote->guest);
-        if (guest_window_shows_mode(session, remote->guest))
+        bool link_room = netplay_room_has_seats(session, remote->guest);
+        if (netplay_room_has_modes(session, remote->guest))
         {
-            write_text(document, "remote:mode", MODE_IDS[static_cast<uint32_t>(guest_window_mode(session, remote->guest))]);
+            write_text(document, "remote:mode", MODE_IDS[static_cast<uint32_t>(netplay_room_mode(session, remote->guest))]);
         }
         if (!link_room)
         {
@@ -280,11 +282,11 @@ void web_quick_remote_values(WebDocument* document, const Localization* strings,
             char count[128];
             if (link_room)
             {
-                guest_window_link_count(remote->guest, count, sizeof(count));
+                netplay_room_seat_count(remote->guest, count, sizeof(count));
             }
             else
             {
-                guest_window_count(remote->guest, session->players, session->spectators, count, sizeof(count));
+                netplay_room_count(remote->guest, session->players, session->spectators, count, sizeof(count));
             }
             write_text(document, "remote:count", count);
         }
@@ -303,25 +305,23 @@ void web_quick_remote_values(WebDocument* document, const Localization* strings,
 
 // MODE: the other mode, picked on the page (guest_apply makes a new link
 // when one of the other mode is live).
-static bool set_mode(const WebQuickRemote* remote, const char* text, GuestWindowAction* action)
+static bool set_mode(const WebQuickRemote* remote, const char* text, NetplayRoomAction* action)
 {
-    if (remote->guest == nullptr || !guest_window_shows_mode(remote->session, remote->guest))
+    if (remote->guest == nullptr || !netplay_room_has_modes(remote->session, remote->guest))
     {
         return false;
     }
-    GuestSessionMode modes[GUEST_WINDOW_MODES] = {};
-    uint32_t count = guest_window_modes(remote->session, remote->guest, modes);
     uint32_t picked = 0;
-    while (picked < count && std::strcmp(text, MODE_IDS[static_cast<uint32_t>(modes[picked])]) != 0)
+    while (picked < NETPLAY_ROOM_MODES && std::strcmp(text, MODE_IDS[picked]) != 0)
     {
         picked++;
     }
-    if (picked == count)
+    GuestSessionMode mode = static_cast<GuestSessionMode>(picked);
+    if (picked == NETPLAY_ROOM_MODES || !netplay_room_mode_offered(remote->session, remote->guest, mode))
     {
         return false;
     }
-    GuestSessionMode mode = modes[picked];
-    if (mode != guest_window_mode(remote->session, remote->guest))
+    if (mode != netplay_room_mode(remote->session, remote->guest))
     {
         action->mode_changed = true;
         action->mode = mode;
@@ -329,7 +329,7 @@ static bool set_mode(const WebQuickRemote* remote, const char* text, GuestWindow
     return true;
 }
 
-bool web_quick_remote_set(const WebQuickRemote* remote, const char* key, const char* text, GuestWindowAction* action)
+bool web_quick_remote_set(const WebQuickRemote* remote, const char* key, const char* text, NetplayRoomAction* action)
 {
     if (std::strcmp(key, "remote:mode") == 0 && remote->session != nullptr)
     {
@@ -356,10 +356,10 @@ bool web_quick_remote_set(const WebQuickRemote* remote, const char* key, const c
     return true;
 }
 
-void web_quick_remote_run(const WebQuickRemote* remote, const char* key, int32_t peer, const char* id, GuestWindowAction* action)
+void web_quick_remote_run(const WebQuickRemote* remote, const char* key, int32_t peer, const char* id, NetplayRoomAction* action)
 {
     const GuestSession* session = remote->session;
-    const GuestWindowState* guests = remote->guest;
+    const NetplayRoomState* guests = remote->guest;
     if (session == nullptr || guests == nullptr)
     {
         return;
@@ -367,29 +367,29 @@ void web_quick_remote_run(const WebQuickRemote* remote, const char* key, int32_t
     bool ready = remote->blocked == nullptr && !session->preparing;
     if (std::strcmp(key, "remote:create") == 0 && ready && !session->live)
     {
-        action->press = GuestWindowPress::make_link;
+        action->press = NetplayRoomPress::create;
     }
-    else if (std::strcmp(key, "remote:refresh") == 0 && ready && session->live)
+    else if (std::strcmp(key, "remote:refresh") == 0 && netplay_room_has_link(session))
     {
-        action->press = GuestWindowPress::new_link;
+        action->press = NetplayRoomPress::new_link;
     }
     else if (std::strcmp(key, "remote:stop") == 0 && session->live)
     {
-        action->press = GuestWindowPress::end;
+        action->press = NetplayRoomPress::close;
     }
     else if (std::strcmp(key, "remote:enable_network") == 0 && !guests->network_enabled)
     {
-        action->press = GuestWindowPress::enable_network;
+        action->press = NetplayRoomPress::enable_network;
     }
     else if (std::strcmp(key, "remote:enable_internet") == 0 && !guests->internet)
     {
-        action->press = GuestWindowPress::enable_internet;
+        action->press = NetplayRoomPress::enable_internet;
     }
     bool kick = std::strcmp(key, "remote:kick") == 0;
     bool ban = std::strcmp(key, "remote:ban") == 0;
     if ((kick || ban) && peer >= 0 && peer < static_cast<int32_t>(NET_MAX_PEERS) && guests->guests[peer].present)
     {
-        const GuestWindowGuest* guest = &guests->guests[peer];
+        const NetplayRoomGuest* guest = &guests->guests[peer];
         char shown[GUEST_ID_SIZE];
         guest_id(guest, shown);
         if (std::strcmp(shown, id) == 0)

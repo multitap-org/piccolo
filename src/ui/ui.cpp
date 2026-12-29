@@ -362,13 +362,9 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         pair_window_draw(windows->pair, windows->pairing, &view->pair, pixel_font, scale, &actions->pair);
     }
-    if (view->guest_shown && window_shown(view, UiLayer::guest))
+    if (view->netplay_shown && window_shown(view, UiLayer::netplay))
     {
-        guest_window_draw(windows->guest, windows->guest_session, &view->guest, pixel_font, scale, &actions->guest);
-    }
-    if (view->join_shown && window_shown(view, UiLayer::join))
-    {
-        join_window_draw(windows->join, &view->join, pixel_font, scale, &actions->join);
+        netplay_window_draw(windows->netplay, &view->netplay, pixel_font, scale, &actions->netplay);
     }
     if (!input_hosted && window_shown(view, UiLayer::input))
     {

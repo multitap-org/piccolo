@@ -19,7 +19,7 @@
 #include "debug_window.h"   // DebugSnow
 #include "dvr_widget.h"
 #include "frame_timing.h"
-#include "guest_window.h"
+#include "netplay_room.h"
 #include "message_widget.h"
 #include "net_stream.h"
 #include "pair_window.h"
@@ -643,8 +643,8 @@ void hud_fill(App* app, UiView* view)
     remap_widget_add_hud(&app->input_state.remap_prompt, &app->input, &app->input_state.input_sdl, &app->files.layouts, &app->strings,
                          app_hud_touch(app), &app->picture.hud, now_ms);
     app_link_ui_add_hud(app, &app->picture.hud, now_ms);
-    guest_window_add_hud(&app->guest.session, &app->strings, &app->picture.hud, now_ms);
-    guest_window_add_ask_hud(&app->guest.asks, &app->strings, pair_request_in_game(app), app_hud_touch(app), net_seconds(),
+    netplay_room_add_copied_hud(&app->guest.session, &app->strings, &app->picture.hud, now_ms);
+    netplay_room_add_ask_hud(&app->guest.asks, &app->strings, pair_request_in_game(app), app_hud_touch(app), net_seconds(),
                              &app->picture.hud, now_ms);
     pair_window_add_hud(&app->pair.window, &app->pair.pairing, &app->strings, pair_request_in_game(app), app_hud_touch(app),
                         &app->picture.hud, now_ms);

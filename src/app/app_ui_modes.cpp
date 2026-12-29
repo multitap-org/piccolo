@@ -88,14 +88,12 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->shaders.picker.open;
         case UiLayer::settings_error:
             return app->files.settings_error_open;
-        case UiLayer::guest:
-            return app->guest.guest_window.open;
+        case UiLayer::netplay:
+            return app->netplay.window.open;
         case UiLayer::pair:
             return app->pair.window.open;
         case UiLayer::devices:
             return app->settings_state.devices_window.open;
-        case UiLayer::join:
-            return app->join.window.open;
         case UiLayer::load_game:
             return app->settings_state.picker.open && app->settings_state.picker.mode != FilePickerMode::folder;
         case UiLayer::choose_folder:
@@ -188,14 +186,11 @@ static void layer_close(App* app, UiLayer layer)
         case UiLayer::settings_error:
             app->files.settings_error_open = false;   // only informs: nothing else waits for it
             break;
-        case UiLayer::guest:
-            app->guest.guest_window.open = false;   // (its link stays)
+        case UiLayer::netplay:
+            app_netplay_closed(app);   // (a room stays open)
             break;
         case UiLayer::devices:
             app->settings_state.devices_window.open = false;
-            break;
-        case UiLayer::join:
-            app_join_window_closed(app);   // as its CANCEL (a game running for the room goes on)
             break;
         case UiLayer::pair:
         {

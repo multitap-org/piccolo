@@ -60,10 +60,10 @@ static void test_stack()
 
     ui_to_game(&state);
     ui_open(&state, UiLayer::quick_menu);
-    ui_open(&state, UiLayer::guest);
+    ui_open(&state, UiLayer::netplay);
     ui_open(&state, UiLayer::quick_menu);
-    check(stack_is(&state, UiLayer::guest, UiLayer::quick_menu, UiLayer::none), "already open: it moves to the top");
-    ui_close(&state, UiLayer::guest);
+    check(stack_is(&state, UiLayer::netplay, UiLayer::quick_menu, UiLayer::none), "already open: it moves to the top");
+    ui_close(&state, UiLayer::netplay);
     check(stack_is(&state, UiLayer::quick_menu, UiLayer::none, UiLayer::none), "one under the top closes alone");
     ui_open(&state, UiLayer::dvr);
     ui_open(&state, UiLayer::pair);
@@ -87,7 +87,7 @@ static void test_context()
     check(ui_context(&state) == UiLayer::main_menu && !ui_menu_shown(&state), "a window over the game: no menu");
     ui_open(&state, UiLayer::quick_menu);
     uint32_t changes = state.changes;
-    ui_open(&state, UiLayer::guest);
+    ui_open(&state, UiLayer::netplay);
     check(state.changes == changes + 1, "NETPLAY over QUICK MENU takes the input");
     ui_open(&state, UiLayer::main_menu);
     check(ui_menu_shown(&state), "MAIN MENU over QUICK MENU shows");
@@ -275,10 +275,10 @@ static void test_window_from_quick_menu()
     UiState state = {};
     ui_game_started(&state);
     ui_open(&state, UiLayer::quick_menu);
-    ui_open(&state, UiLayer::guest);
+    ui_open(&state, UiLayer::netplay);
     UiDerived derived = ui_derive(&state, &facts);
     check(derived.pause == ui_pause_bit(UiPause::menu) && derived.interface_layer, "from quick menu: paused, the window has the input");
-    ui_close(&state, UiLayer::guest);
+    ui_close(&state, UiLayer::netplay);
     derived = ui_derive(&state, &facts);
     check(ui_top(&state) == UiLayer::quick_menu && derived.pause == ui_pause_bit(UiPause::menu) && derived.interface_layer,
           "from quick menu: closed, QUICK MENU has the input, paused");

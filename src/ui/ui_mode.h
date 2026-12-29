@@ -58,10 +58,9 @@ enum class UiLayer
     help,              // MISC > HELP (F1)
     continue_window,   // RECENT GAMES: the desktop's CONTINUE (RECENT > SHOW RECENTS)
     settings_error,    // SETTINGS COULD NOT BE READ
-    guest,             // NETPLAY
+    netplay,           // TOOLS > NETPLAY (netplay_window.h)
     pair,              // TOOLS > PAIR, also a device asking to pair
     devices,           // TOOLS > DEVICES: connected and paired devices
-    join,              // JOIN: a netplay LINK room opened by its invite link (join_window.h)
     tour,              // the first start's tour (tour.h), over what it explains; a game waits for it
     count,
 };

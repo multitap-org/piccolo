@@ -19,10 +19,49 @@ void link_join_start(LinkJoin* join, uint64_t now_ms)
     go(join, LinkJoinStep::connecting, now_ms);
 }
 
-void link_join_start_ask(LinkJoin* join, uint64_t now_ms)
+void link_join_prepare(LinkJoin* join, const NetGuestNetplayRoom* room, uint64_t now_ms)
 {
-    link_join_start(join, now_ms);
+    *join = LinkJoin{};
+    join->prepared = true;
+    join->room = *room;
+    go(join, LinkJoinStep::preparing, now_ms);
+}
+
+bool link_join_may_ask(const LinkJoin* join, uint64_t now_ms)
+{
+    return join->step == LinkJoinStep::preparing && link_join_core_usable(join->core) && !join->game_path.empty() &&
+           now_ms >= join->again_ms;
+}
+
+bool link_join_ask(LinkJoin* join, uint64_t now_ms)
+{
+    if (!link_join_may_ask(join, now_ms))
+    {
+        return false;
+    }
+    join->refusal = NetClientRefusal::none;
     join->asking = true;
+    go(join, LinkJoinStep::connecting, now_ms);
+    return true;
+}
+
+uint32_t link_join_again_seconds(const LinkJoin* join, uint64_t now_ms)
+{
+    if (join->step != LinkJoinStep::preparing || now_ms >= join->again_ms)
+    {
+        return 0;
+    }
+    return static_cast<uint32_t>((join->again_ms - now_ms + 999) / 1000);
+}
+
+bool link_join_go_on(LinkJoin* join)
+{
+    if (!join->prepared || join->step != LinkJoinStep::choosing || join->core == LinkJoinCore::unknown)
+    {
+        return false;
+    }
+    join->prepared = false;   // once: from here on it is a join like a link's
+    return link_join_may_join(join);
 }
 
 void link_join_ready(LinkJoin* join, uint64_t now_ms)
@@ -132,7 +171,7 @@ bool link_join_core_usable(LinkJoinCore core)
 
 void link_join_check_cores(LinkJoin* join, const std::vector<LinkJoinInstalled>* installed)
 {
-    if (join->step != LinkJoinStep::choosing)
+    if (join->step != LinkJoinStep::preparing && join->step != LinkJoinStep::choosing)
     {
         return;
     }
@@ -143,7 +182,8 @@ void link_join_check_cores(LinkJoin* join, const std::vector<LinkJoinInstalled>*
 
 bool link_join_may_pick(const LinkJoin* join)
 {
-    return join->step == LinkJoinStep::choosing && link_join_core_usable(join->core);
+    return (join->step == LinkJoinStep::preparing || join->step == LinkJoinStep::choosing) &&
+           link_join_core_usable(join->core);
 }
 
 void link_join_pick_game(LinkJoin* join, const char* game_path)
@@ -156,7 +196,7 @@ void link_join_pick_game(LinkJoin* join, const char* game_path)
 
 bool link_join_may_join(const LinkJoin* join)
 {
-    return link_join_may_pick(join) && !join->game_path.empty();
+    return join->step == LinkJoinStep::choosing && link_join_core_usable(join->core) && !join->game_path.empty();
 }
 
 bool link_join_press_join(LinkJoin* join, uint64_t now_ms)
@@ -171,7 +211,7 @@ bool link_join_press_join(LinkJoin* join, uint64_t now_ms)
 
 bool link_join_take_running(LinkJoin* join, const char* game_path, uint64_t now_ms)
 {
-    if (!link_join_may_pick(join) || game_path[0] == '\0')
+    if (join->step != LinkJoinStep::choosing || !link_join_core_usable(join->core) || game_path[0] == '\0')
     {
         return false;
     }
@@ -249,8 +289,8 @@ NetClientRefusal link_join_bye_refusal(NetGuestBye bye)
 
 void link_join_closed(LinkJoin* join, bool refused, NetClientRefusal refusal, NetGuestBye bye, uint64_t now_ms)
 {
-    if (join->step == LinkJoinStep::idle || join->step == LinkJoinStep::ended ||
-        join->step == LinkJoinStep::host_left)
+    if (join->step == LinkJoinStep::idle || join->step == LinkJoinStep::preparing ||
+        join->step == LinkJoinStep::ended || join->step == LinkJoinStep::host_left)
     {
         return;
     }
@@ -266,12 +306,22 @@ void link_join_closed(LinkJoin* join, bool refused, NetClientRefusal refusal, Ne
         // Gone before our game ran: as a link that doesn't work any more.
         why = NetClientRefusal::guest_link;
     }
+    if (join->prepared)
+    {
+        // The core and the game stay ready; JOINING says why and may ask again.
+        join->refusal = why;
+        join->asking = false;
+        join->seat = 0;
+        join->again_ms = why == NetClientRefusal::guest_refused ? now_ms + LINK_JOIN_AGAIN_MS : 0;
+        go(join, LinkJoinStep::preparing, now_ms);
+        return;
+    }
     finish(join, LinkJoinEnd::refused, why, now_ms);
 }
 
 bool link_join_cancel(LinkJoin* join, uint64_t now_ms)
 {
-    if (!link_join_connected(join) || link_join_in_game(join))
+    if (join->step != LinkJoinStep::preparing && (!link_join_connected(join) || link_join_in_game(join)))
     {
         return false;
     }
@@ -296,6 +346,7 @@ bool link_join_connected(const LinkJoin* join)
     case LinkJoinStep::playing:
         return true;
     case LinkJoinStep::idle:
+    case LinkJoinStep::preparing:
     case LinkJoinStep::host_left:
     case LinkJoinStep::ended:
         break;

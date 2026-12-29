@@ -492,7 +492,7 @@ void handle_menu_action(App* app, MenuAction action)
             pair_window_open(&app->pair.window, &app->pair.pairing);   // app_ui_update starts FILE MANAGER's connection
             break;
         case MenuAction::guests:
-            open_guest_window(app);
+            open_netplay_window(app);
             break;
         case MenuAction::devices:
             app->settings_state.devices_window.open = true;
