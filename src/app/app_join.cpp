@@ -247,7 +247,6 @@ void app_join_rooms(App* app)
             return;   // (the list says the network couldn't start; tried again next loop)
         }
         read_lan_cores(app);
-        SDL_Log("Netplay: looking for rooms on the local network");
     }
     lan_rooms_update(&join->lan, net_seconds());
     lan_rooms_rows(&join->lan.list, &join->lan_cores, &join->lan_rows);
