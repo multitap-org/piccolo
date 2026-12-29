@@ -14,6 +14,7 @@
 #include "join_asks.h"
 #include "lan_rooms.h"
 #include "net_guest.h"
+#include "net_host.h"   // net_init: Windows parses addresses only once its sockets are up
 #include "test_check.h"
 
 static void add_room(NetRoomList* list, const char* host, const char* core, uint8_t mode, uint8_t free,
@@ -112,7 +113,13 @@ static void test_card()
 
 int main()
 {
+    if (!net_init())
+    {
+        std::printf("FAIL net_init\n");
+        return 1;
+    }
     test_rows();
     test_card();
+    net_shutdown();
     return test_result("lan rooms");
 }
