@@ -7,7 +7,7 @@
 // NET_ROOM_LIST_ASK_SECONDS) while the list is on screen, and stops when
 // it isn't (the app decides: app_join.cpp).
 //
-// A row is a room in LINK mode whose core (its library_name) is installed
+// A row is a room in LINK or ROLLBACK mode whose core (its library_name) is installed
 // here, whatever this device runs now: JOIN's own check (link_join.h: the
 // version, the build, PICK GAME) comes once the host accepts. A full room
 // shows, greyed, with ASK TO JOIN off. Rows keep the order the rooms first
@@ -29,6 +29,7 @@ struct LanRoomRow
     char       host[NET_DISCOVERY_ROOM_MAX_HOST + 1] = {};
     char       game[NET_DISCOVERY_ROOM_MAX_GAME + 1] = {};
     char       core[NET_DISCOVERY_ROOM_MAX_CORE + 1] = {};
+    bool       rollback = false;                         // its MODE: ROLLBACK, else LINK
     uint8_t    seats_free = 0;
     uint8_t    seats = 0;
     uint32_t   ping_ms = 0;
@@ -53,7 +54,7 @@ void lan_rooms_update(LanRoomScan* scan, double now);
 // open answer again).
 void lan_rooms_refresh(LanRoomScan* scan);
 
-// The rows (pure): `list`'s rooms in LINK mode whose core is one of
+// The rows (pure): `list`'s rooms in a mode we know whose core is one of
 // `cores` (installed library names), in the list's order.
 void lan_rooms_rows(const NetRoomList* list, const std::vector<std::string>* cores, std::vector<LanRoomRow>* rows);
 // The row whose host listens at `address`, or -1.

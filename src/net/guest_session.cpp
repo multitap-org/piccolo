@@ -99,16 +99,21 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
     // With the link, before anyone joins (a REFRESH LINK says it again: the same room).
     net_access_guest_set_netplay(access, netplay);
     session->netplay = netplay != nullptr;
+    session->live_mode = GuestSessionMode::stream;
+    if (session->netplay)
+    {
+        session->live_mode = netplay->mode == NetGuestNetplayMode::rollback ? GuestSessionMode::rollback : GuestSessionMode::link;
+    }
     session->link = link;
     // Every room's link is the beacon's page (https://), so it opens in any
-    // browser (Andrés, 2026-12-28); piccolo reads it too. A LINK room's names
+    // browser (Andrés, 2026-12-28); piccolo reads it too. A netplay room's names
     // its mode and core, so the page offers piccolo (and piccolo in the
     // browser with that core) instead of piccoletto.
     if (session->netplay)
     {
         std::string core = guest_session_core_id(core_path);
-        if (net_guest_link_url_link_room(&link, beacon_host, core.c_str(), session->link_text,
-                                         sizeof(session->link_text)) == 0)
+        if (net_guest_link_url_netplay(&link, beacon_host, netplay->mode, core.c_str(), session->link_text,
+                                       sizeof(session->link_text)) == 0)
         {
             net_guest_link_url(&link, beacon_host, session->link_text, sizeof(session->link_text));
         }
@@ -126,7 +131,8 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
     session->live = true;
     if (session->netplay)
     {
-        SDL_Log("Guest link: a LINK room for \"%s\" (%s %s), %u seats", session->title, netplay->core.library_name,
+        SDL_Log("Guest link: a %s room for \"%s\" (%s %s), %u seats",
+                session->live_mode == GuestSessionMode::rollback ? "ROLLBACK" : "LINK", session->title, netplay->core.library_name,
                 netplay->core.version, static_cast<unsigned>(netplay->seats));
     }
     else
@@ -142,24 +148,41 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
     return true;
 }
 
-bool guest_session_link_offered(bool netplay_feature, bool core_netpacket)
+GuestSessionOffer guest_session_offered(bool netplay_feature, bool core_netpacket, bool core_states)
 {
-    return netplay_feature && core_netpacket;
+    GuestSessionOffer offer;
+    offer.link = netplay_feature && core_netpacket;
+    offer.rollback = netplay_feature && core_states;
+    return offer;
 }
 
-GuestSessionMode guest_session_mode_now(const GuestSession* session, bool link_offered)
+bool guest_session_mode_offered(const GuestSessionOffer* offer, GuestSessionMode mode)
 {
-    return link_offered ? session->mode : GuestSessionMode::stream;
+    switch (mode)
+    {
+    case GuestSessionMode::link:
+        return offer->link;
+    case GuestSessionMode::rollback:
+        return offer->rollback;
+    case GuestSessionMode::stream:
+        break;
+    }
+    return true;
 }
 
-bool guest_session_set_mode(GuestSession* session, GuestSessionMode mode, bool link_offered)
+GuestSessionMode guest_session_mode_now(const GuestSession* session, const GuestSessionOffer* offer)
 {
-    if (mode == GuestSessionMode::link && !link_offered)
+    return guest_session_mode_offered(offer, session->mode) ? session->mode : GuestSessionMode::stream;
+}
+
+bool guest_session_set_mode(GuestSession* session, GuestSessionMode mode, const GuestSessionOffer* offer)
+{
+    if (!guest_session_mode_offered(offer, mode))
     {
         return false;
     }
     session->mode = mode;
-    return session->live && session->netplay != (mode == GuestSessionMode::link);
+    return session->live && session->live_mode != mode;
 }
 
 bool guest_session_netplay_lost(const GuestSession* session, bool netplay_feature)
@@ -181,6 +204,7 @@ void guest_session_end(GuestSession* session, NetAccess* access)
     }
     session->live = false;
     session->netplay = false;
+    session->live_mode = GuestSessionMode::stream;
     session->preparing = false;
     session->prepare_sent = false;
     session->seats_sent = NetGuestSeats{};

@@ -110,6 +110,7 @@
 #include "video_texture.h"
 #include "net_access.h"
 #include "net_guest.h"
+#include "piccolo_text.h"
 #include "qr_view.h"
 
 #include "retro_ui_font.h"
@@ -187,7 +188,9 @@ struct GuestWindowState
     bool             internet = false;           // the beacon is on (a link needs it)
     bool             clipboard = true;           // there's one to copy the link to
     bool             paste = true;               // JOIN A ROOM's PASTE can read it (not in a browser, guest_window_state)
-    bool             link_offered = false;       // MODE shows: NETPLAY is on and the core gave netpacket
+    GuestSessionOffer offered;                   // MODE shows when it has more than STREAM
+    uint32_t         room_seats = NET_GUEST_NETPLAY_SEATS;   // a netplay room's guests: the mode's (guest_window_fill)
+    bool             players = false;            // ...are one console's PLAYERS (ROLLBACK), not CONSOLES
     GuestWindowGuest guests[NET_MAX_PEERS];
     uint32_t         failures = 0;               // COULDN'T CONNECT
     GuestWindowAsk   asks[NET_ACCESS_MAX_ASKING];   // ASKING TO JOIN
@@ -243,18 +246,28 @@ void guest_window_draw(GuestWindow* window, const GuestSession* session, const G
                        RetroUiFont* pixel_font, int32_t scale, GuestWindowAction* action);
 // "PLAYERS 1 OF 2   SPECTATORS 0 OF 2", and FULL when nobody else fits.
 void guest_window_count(const GuestWindowState* state, int32_t players, int32_t spectators, char* out, size_t out_size);
-// The GUESTS part lists a LINK room's consoles: the live link is one, or
-// with none LINK is the mode CREATE LINK opens.
+// The GUESTS part lists a netplay room's consoles (LINK) or players
+// (ROLLBACK): the live link is one, or with none CREATE LINK opens one.
 bool guest_window_shows_link(const GuestSession* session, const GuestWindowState* state);
-// MODE shows (NETPLAY is on and the core gave netpacket, or a LINK room is live).
+// MODE shows (more than STREAM is offered, or a netplay room is live).
 bool guest_window_shows_mode(const GuestSession* session, const GuestWindowState* state);
+// MODE's list, for every place that draws it: the offered ones and the one
+// it is now, in order. Returns how many of `modes` it filled.
+constexpr uint32_t GUEST_WINDOW_MODES = 3;
+uint32_t guest_window_modes(const GuestSession* session, const GuestWindowState* state, GuestSessionMode modes[GUEST_WINDOW_MODES]);
+Str guest_window_mode_name(GuestSessionMode mode);
+Str guest_window_mode_text(GuestSessionMode mode);   // what it does
+Str guest_window_link_tip(const GuestSession* session);   // what to do with the live link
+// The mode decides a netplay room's `room_seats` and `players` (guest_window_fill, once `offered` is set).
+void guest_window_set_room(const GuestSession* session, GuestWindowState* state);
 // MODE's value: the live link's, else the one CREATE LINK opens.
 GuestSessionMode guest_window_mode(const GuestSession* session, const GuestWindowState* state);
 // MODE's help: what the mode does, and with a link live that changing it makes a new one.
 void guest_window_mode_help(const GuestSession* session, const GuestWindowState* state, char* out, size_t out_size);
-// A LINK room: "GUESTS 1 OF 3", and FULL when every seat is taken.
+// A netplay room: "GUESTS 1 OF 3", and FULL when every seat is taken.
 void guest_window_link_count(const GuestWindowState* state, char* out, size_t out_size);
-// A LINK room's guest: "CONSOLE 2 · PLAYING" (or PICKING A GAME).
+// A LINK room's guest: "CONSOLE 2 · PLAYING" (or PICKING A GAME); a ROLLBACK
+// room's: "PLAYER 2 · PLAYING".
 void guest_window_link_role(const GuestWindowState* state, const GuestWindowGuest* guest, char* out, size_t out_size);
 // Under the network lock (`access` nullptr: the network is off): guests,
 // role, KICK, ACCEPT / REFUSE, and the link copied when its field was clicked (the card says

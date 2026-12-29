@@ -684,7 +684,7 @@ static float draw_invite_list(const TouchUi* ui, QuickMenu* menu, const QuickMen
     return y;
 }
 
-// MODE's list: STREAM or LINK (guest_window.h). Picking the other mode with
+// MODE's list (guest_window_modes). Picking another mode with
 // a link live ends it and makes a new one (guest_apply).
 static float draw_mode_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                             float width, float y, QuickMenuAction* action)
@@ -692,13 +692,12 @@ static float draw_mode_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuS
     const Localization* strings = state->strings;
     y = quick_picker_title(ui, piccolo_text(strings, Str::guests_mode), x, width, y);
     GuestSessionMode now = guest_window_mode(state->session, &state->guest);
-    const GuestSessionMode modes[2] = {GuestSessionMode::stream, GuestSessionMode::link};
-    const Str names[2] = {Str::guests_mode_stream, Str::guests_mode_link};
-    const Str helps[2] = {Str::guests_mode_stream_help, Str::guests_mode_link_help};
-    for (uint32_t i = 0; i < 2; i++)
+    GuestSessionMode modes[GUEST_WINDOW_MODES] = {};
+    uint32_t count = guest_window_modes(state->session, &state->guest, modes);
+    for (uint32_t i = 0; i < count; i++)
     {
-        if (quick_choice_item(ui, menu, frame, i, piccolo_text(strings, names[i]), piccolo_text(strings, helps[i]),
-                              modes[i] == now, x, width, &y))
+        if (quick_choice_item(ui, menu, frame, i, piccolo_text(strings, guest_window_mode_name(modes[i])),
+                              piccolo_text(strings, guest_window_mode_text(modes[i])), modes[i] == now, x, width, &y))
         {
             if (modes[i] != now)
             {
@@ -791,7 +790,7 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
         char* help = quick_frame_text(menu);
         guest_window_mode_help(session, guest, help, QUICK_MENU_TEXT_MAX);
         y = quick_choice_row(ui, menu, frame, QuickMenuPicker::mode, 0, piccolo_text(strings, Str::guests_mode),
-                             piccolo_text(strings, mode == GuestSessionMode::link ? Str::guests_mode_link : Str::guests_mode_stream),
+                             piccolo_text(strings, guest_window_mode_name(mode)),
                              help, false, one_line, x, width, y);
     }
     bool ready = session->live && !session->preparing;

@@ -165,8 +165,9 @@ static bool app_frame(App* app)
     app_handle_events(app);
     handle_links(app);
     net_update(app);
-    guest_netplay_follow(app);   // a LINK room's netpacket on the network, or taken back
-    app_join_update(app);        // JOIN: a LINK room joined by its link
+    guest_netplay_follow(app);   // a netplay room's game on the network, or taken back
+    app_join_update(app);        // JOIN: a netplay room joined by its link
+    app_rollback_update(app);    // ROLLBACK's packets, hosted or joined
     app_join_rooms(app);         // NETPLAY > JOIN A ROOM > LOCAL NETWORK's rooms, while it shows
     if (app->game.pending_close_game)
     {
@@ -522,6 +523,7 @@ static bool app_startup(App* app, const AppOptions* options)
         return false;
     }
     app_second_startup(app);
+    app_rollback_startup(app);
     app->shell_tried = true;
     wayland_seats_pick_driver();
     if (!app_shell_create(&app->shell, &config))

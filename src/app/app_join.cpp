@@ -26,6 +26,7 @@
 #include "app_game.h"
 #include "app_guest.h"
 #include "app_net.h"
+#include "app_rollback.h"
 #include "app_second.h"
 #include "app_settings.h"
 #include "app_share.h"
@@ -44,10 +45,10 @@ static void close_connection(App* app)
     AppJoin* join = &app->join;
     if (join->netpacket_net)
     {
-        netplay_link_off(&app->second.session, &join->service.link);   // before the pipe goes with the service
+        app_netplay_off(app, &join->service.link);   // before the pipe goes with the service
         join->netpacket_net = false;
         app_second_set_netplay(app, app->guest.netpacket_net);
-        SDL_Log("Join: our game's netpacket is off the network");
+        SDL_Log("Join: our game is off the network");
     }
     if (join->service_running)
     {
@@ -282,6 +283,11 @@ bool app_join_link_running(App* app, const NetGuestLink* link, const char* beaco
 
 // --- Every loop ---------------------------------------------------------------
 
+static bool rollback_room(const App* app)
+{
+    return app->join.join.room.mode == NetGuestNetplayMode::rollback;
+}
+
 // The connection's events: connected, the room and our seat, the host's OK,
 // refusals and the close.
 static void take_events(App* app, uint64_t now_ms)
@@ -298,7 +304,8 @@ static void take_events(App* app, uint64_t now_ms)
         }
         else if (event.type == NetClientEventType::netplay_room)
         {
-            SDL_Log("Join: a LINK room for %s %s (build \"%s\"), our seat %u", event.netplay_room.core.library_name,
+            SDL_Log("Join: a %s room for %s %s (build \"%s\"), our seat %u",
+                    event.netplay_room.mode == NetGuestNetplayMode::rollback ? "ROLLBACK" : "LINK", event.netplay_room.core.library_name,
                     event.netplay_room.core.version, event.netplay_room.core.build,
                     static_cast<unsigned>(event.netplay_seat));
             link_join_room(&join->join, &event.netplay_room, event.netplay_seat, now_ms);
@@ -309,10 +316,14 @@ static void take_events(App* app, uint64_t now_ms)
             link_join_core_ok(&join->join, event.netplay_unverified, now_ms);
             char status[256] = {};
             Str text = event.netplay_unverified ? Str::status_join_unverified : Str::status_join_linked;
+            if (rollback_room(app))
+            {
+                text = Str::status_rollback_linked;
+            }
             std::snprintf(status, sizeof(status), piccolo_text(&app->strings, text),
                           static_cast<int>(join->join.seat + 1u));
             set_status(app, status);
-            SDL_Log("Join: the host took our core%s: linked as console %u", event.netplay_unverified ? " (unverified)" : "",
+            SDL_Log("Join: the host took our core%s: in as number %u", event.netplay_unverified ? " (unverified)" : "",
                     static_cast<unsigned>(join->join.seat + 1u));
         }
         else if (event.type == NetClientEventType::refused)
@@ -476,7 +487,8 @@ static void follow_game(App* app, uint64_t now_ms)
     {
         ours = room_game_runs(app) && app->files.game_starts == join->game_starts;
     }
-    LinkJoinGameAction action = link_join_game(&join->join, ours, app->second.leader.netpacket_given, now_ms);
+    bool can = rollback_room(app) ? app_rollback_offered(app) : app->second.leader.netpacket_given;
+    LinkJoinGameAction action = link_join_game(&join->join, ours, can, now_ms);
     if (action == LinkJoinGameAction::send_core)
     {
         NetGuestCore core;
@@ -488,18 +500,27 @@ static void follow_game(App* app, uint64_t now_ms)
             finish(app, piccolo_text(&app->strings, Str::status_join_no_netpacket));
             return;
         }
-        // The game has one netpacket: a LINK room of our own ends here, and
-        // our core leaves the session it was in (the host's game started over).
+        // ROLLBACK plays the host's game: it has to be the same one here.
+        NetGuestGame game;
+        if (rollback_room(app) &&
+            (!netplay_link_game(app->session.host, &game) || !net_guest_game_same(&game, &join->join.room.game)))
+        {
+            SDL_Log("Join: our game isn't the host's (\"%s\"): leaving the room", join->join.room.game.name);
+            tell_stopped(app);
+            finish(app, piccolo_text(&app->strings, Str::status_rollback_other_game));
+            return;
+        }
+        // A game is in one room: one of our own ends here, and our core
+        // leaves the session it was in (the host's game started over).
         guest_end_for_join(app);
         if (join->netpacket_net)
         {
-            netplay_link_off(&app->second.session, &join->service.link);
+            app_netplay_off(app, &join->service.link);
             join->netpacket_net = false;
         }
         // The net and the sink first: the host's packets after its OK find them.
         app_second_set_netplay(app, true);   // the local LINK CABLE's consoles stop first
-        join->netpacket_net = netplay_link_on(&app->second.session, &join->service.link, LibretroNetpacketRole::client,
-                                              join->join.seat);
+        join->netpacket_net = app_netplay_on(app, &join->service.link, &join->join.room, join->join.seat);
         app_second_set_netplay(app, join->netpacket_net || app->guest.netpacket_net);
         net_client_service_lock(&join->service);
         net_client_guest_send_core(&join->service.client, &core);
@@ -534,6 +555,18 @@ void app_join_update(App* app)
     {
         follow_game(app, now_ms);
     }
+    // ROLLBACK over for a reason of its own (the games drifted apart, no
+    // answer...): the seat is given back, and our copy runs on alone.
+    if (rollback_room(app) && link_join_in_game(&join->join) && app->rollback.play.step == RollbackPlayStep::ended)
+    {
+        const char* text = app_rollback_end_text(app);
+        if (text != nullptr)
+        {
+            tell_stopped(app);
+            finish(app, text);
+            return;
+        }
+    }
     // LOAD GAME closed without a game: JOIN again.
     if (join->picking && !app->settings_state.picker.open)
     {
@@ -546,7 +579,7 @@ void app_join_update(App* app)
         SDL_Log("Join: the host left, the game runs on alone");
         close_connection(app);
         join->window.open = false;
-        set_status(app, piccolo_text(&app->strings, Str::status_join_host_left));
+        set_status(app, piccolo_text(&app->strings, rollback_room(app) ? Str::status_rollback_host_left : Str::status_join_host_left));
     }
     if (join->join.step == LinkJoinStep::ended)
     {
@@ -586,6 +619,8 @@ void app_join_fill(App* app, JoinWindowState* state)
     std::snprintf(state->core_name, sizeof(state->core_name), "%s", join->room.core.library_name);
     std::snprintf(state->core_version, sizeof(state->core_version), "%s", join->room.core.version);
     state->seat = join->seat;
+    state->rollback = rollback_room(app);
+    std::snprintf(state->host_game, sizeof(state->host_game), "%s", state->rollback ? join->room.game.name : "");
     state->core = join->core;
     state->game[0] = '\0';
     if (!join->game_path.empty())

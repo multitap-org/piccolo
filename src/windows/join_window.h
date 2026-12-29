@@ -46,6 +46,8 @@ struct JoinWindowState
     char         core_name[NET_GUEST_MAX_CORE_NAME + 1] = {};   // the room's core
     char         core_version[NET_GUEST_MAX_CORE_VERSION + 1] = {};
     uint8_t      seat = 0;                                      // ours: our console is seat + 1
+    bool         rollback = false;                              // a ROLLBACK room: we play the host's game, as player seat + 1
+    char         host_game[NET_GUEST_MAX_TITLE + 1] = {};       // ...which is this one
     LinkJoinCore core = LinkJoinCore::unknown;
     char         game[256] = {};                                // the game picked, its file name ("" none)
     bool         may_pick = false;

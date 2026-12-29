@@ -38,7 +38,8 @@ static void test_rows()
     NetRoomList list;
     const uint8_t link = static_cast<uint8_t>(NetGuestNetplayMode::link);
     add_room(&list, "LIVING ROOM", "mGBA", link, 2, 7001);
-    add_room(&list, "KITCHEN", "mGBA", link + 1, 2, 7002);   // a mode newer than this build's
+    const uint8_t rollback = static_cast<uint8_t>(NetGuestNetplayMode::rollback);
+    add_room(&list, "KITCHEN", "mGBA", rollback + 1, 2, 7002);   // a mode newer than this build's
     add_room(&list, "STUDY", "Snes9x", link, 1, 7003);
     add_room(&list, "OFFICE", "mGBA", link, 0, 7004);
     std::vector<std::string> cores = {"mGBA", "Genesis Plus GX"};
@@ -56,6 +57,10 @@ static void test_rows()
     NetAddress gone;
     net_address_from_text("192.168.1.99", 7001, &gone);
     check(lan_rooms_find(&rows, &gone) == -1, "rows: a room that left isn't found");
+    check(!rows[0].rollback, "rows: a LINK room says so");
+    add_room(&list, "ATTIC", "mGBA", rollback, 1, 7005);
+    lan_rooms_rows(&list, &cores, &rows);
+    check(rows.size() == 3 && rows[2].rollback, "rows: a ROLLBACK room too, said so");
     std::vector<std::string> none;
     lan_rooms_rows(&list, &none, &rows);
     check(rows.empty(), "rows: no core installed, no rows");

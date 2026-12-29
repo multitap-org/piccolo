@@ -46,9 +46,9 @@ static void write_action(WebDocument* document, const char* key, const char* lab
     web_document_close(document, '}');
 }
 
-// MODE: STREAM or LINK (guest_window_shows_mode). Its help says what the
-// mode does and, with a link live, that changing it makes a new one.
-static const char* const MODE_IDS[2] = {"stream", "link"};
+// MODE (guest_window_modes). Its help says what the mode does and, with a
+// link live, that changing it makes a new one. By GuestSessionMode:
+static const char* const MODE_IDS[GUEST_WINDOW_MODES] = {"stream", "link", "rollback"};
 
 static void write_mode(WebDocument* document, const Localization* strings, const WebQuickRemote* remote)
 {
@@ -56,12 +56,13 @@ static void write_mode(WebDocument* document, const Localization* strings, const
     guest_window_mode_help(remote->session, remote->guest, help, sizeof(help));
     open_row(document, "remote:mode", "enum", piccolo_text(strings, Str::guests_mode), help);
     web_document_open(document, "options", '[');
-    const Str names[2] = {Str::guests_mode_stream, Str::guests_mode_link};
-    for (uint32_t i = 0; i < 2; i++)
+    GuestSessionMode modes[GUEST_WINDOW_MODES] = {};
+    uint32_t count = guest_window_modes(remote->session, remote->guest, modes);
+    for (uint32_t i = 0; i < count; i++)
     {
         web_document_open(document, nullptr, '{');
-        web_document_string(document, "value", MODE_IDS[i]);
-        web_document_string(document, "label", piccolo_text(strings, names[i]));
+        web_document_string(document, "value", MODE_IDS[static_cast<uint32_t>(modes[i])]);
+        web_document_string(document, "label", piccolo_text(strings, guest_window_mode_name(modes[i])));
         web_document_close(document, '}');
     }
     web_document_close(document, ']');
@@ -134,7 +135,7 @@ static void write_invite(WebDocument* document, const Localization* strings, con
     {
         // The page copies it itself: a browser allows that only right after the press.
         open_row(document, "remote:copy", "copy", piccolo_text(strings, Str::guests_copy_link),
-                 piccolo_text(strings, session->netplay ? Str::guests_link_tip_netplay : Str::guests_link_tip));
+                 piccolo_text(strings, guest_window_link_tip(session)));
         web_document_string(document, "copied", piccolo_text(strings, Str::guests_copied));
         web_document_close(document, '}');
         write_action(document, "remote:refresh", piccolo_text(strings, Str::guests_new), piccolo_text(strings, Str::guests_new_tip));
@@ -211,8 +212,8 @@ static void write_seats_value(WebDocument* document, const char* key, int32_t se
     write_text(document, key, text);
 }
 
-// "PLAYER, PORT 2 · 34 MS", or SPECTATOR when it watches; in a LINK room
-// "CONSOLE 2 · PLAYING · 34 MS", as in the window.
+// "PLAYER, PORT 2 · 34 MS", or SPECTATOR when it watches; in a netplay
+// room "CONSOLE 2 · PLAYING · 34 MS", as in the window.
 static void write_guest_value(WebDocument* document, const WebQuickRemote* remote, const Localization* strings,
                               const GuestWindowGuest* guest, uint32_t peer)
 {
@@ -267,7 +268,7 @@ void web_quick_remote_values(WebDocument* document, const Localization* strings,
         bool link_room = guest_window_shows_link(session, remote->guest);
         if (guest_window_shows_mode(session, remote->guest))
         {
-            write_text(document, "remote:mode", MODE_IDS[guest_window_mode(session, remote->guest) == GuestSessionMode::link ? 1 : 0]);
+            write_text(document, "remote:mode", MODE_IDS[static_cast<uint32_t>(guest_window_mode(session, remote->guest))]);
         }
         if (!link_room)
         {
@@ -308,15 +309,18 @@ static bool set_mode(const WebQuickRemote* remote, const char* text, GuestWindow
     {
         return false;
     }
-    GuestSessionMode mode = GuestSessionMode::stream;
-    if (std::strcmp(text, MODE_IDS[1]) == 0)
+    GuestSessionMode modes[GUEST_WINDOW_MODES] = {};
+    uint32_t count = guest_window_modes(remote->session, remote->guest, modes);
+    uint32_t picked = 0;
+    while (picked < count && std::strcmp(text, MODE_IDS[static_cast<uint32_t>(modes[picked])]) != 0)
     {
-        mode = GuestSessionMode::link;
+        picked++;
     }
-    else if (std::strcmp(text, MODE_IDS[0]) != 0)
+    if (picked == count)
     {
         return false;
     }
+    GuestSessionMode mode = modes[picked];
     if (mode != guest_window_mode(remote->session, remote->guest))
     {
         action->mode_changed = true;

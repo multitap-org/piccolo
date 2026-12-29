@@ -86,7 +86,7 @@ void report_session(App* app, bool ok, bool announce)
 // shows a moment (no message: testing round 3).
 void toggle_user_pause(App* app)
 {
-    if (!game_running(app))
+    if (!game_running(app) || app_rollback_host_decides(app, true))
     {
         return;
     }
@@ -102,7 +102,10 @@ void toggle_user_pause(App* app)
 void update_pause(App* app)
 {
     app->ui_derived = app_derive(app);
-    bool pause = game_running(app) && app->ui_derived.pause != 0;
+    // A ROLLBACK guest never pauses on its own (its menus, its window behind):
+    // the host's pause stands both, and the guest is told of it.
+    bool pause = game_running(app) && app->ui_derived.pause != 0 && !app_rollback_host_decides(app, false);
+    rollback_play_set_paused(&app->rollback.play, pause);
     if (pause && !app->session.paused)
     {
         audio_output_clear(&app->session.audio);
@@ -133,14 +136,15 @@ void update_pause(App* app)
 // update_settings_context, so everything lands in this game's own layers.
 void app_game_ending(App* app)
 {
-    guest_netplay_game_ending(app);   // a LINK room's netpacket off the network before the core goes
+    bool ours = app->session.host != nullptr && !app->session.host->saves_off;   // (else a ROLLBACK host's game)
+    guest_netplay_game_ending(app);   // a netplay room's game off the network before the core goes
     app_join_game_ending(app);        // ...and a joined room's: its host is told
     app_second_stop_all(app, "the game is ending");   // between game frames: they stand at a frame edge
     app_second_close_kept(app);
     shader_check_end(app);
     app->input_state.forward_latch.on = false;   // FAST FORWARD left on: for this game only
     save_core_options(app);
-    if (game_running(app))
+    if (game_running(app) && ours)
     {
         save_state_on_exit(app);
     }
@@ -418,7 +422,14 @@ bool soft_reset(App* app)
     {
         return false;
     }
-    libretro_host_reset(app->session.host);
+    if (app_rollback_host_decides(app, true))
+    {
+        return false;
+    }
+    if (!app_rollback_reset(app))
+    {
+        libretro_host_reset(app->session.host);
+    }
     set_status(app, piccolo_text(&app->strings, Str::status_reset));
     return true;
 }

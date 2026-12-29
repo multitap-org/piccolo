@@ -1,6 +1,6 @@
 #pragma once
 
-// JOIN: this device joins a netplay LINK room by its guest link
+// JOIN: this device joins a netplay room (LINK or ROLLBACK) by its guest link
 // (Andrés, 2026-12-28), with no GUI. Each
 // device runs its own console, core, game and save; the cores' netpacket
 // crosses the network (net_guest.h, "Netplay rooms"). The window
@@ -150,7 +150,7 @@ enum class LinkJoinGameAction
 };
 // Every loop from `starting` on: whether a game runs with the room's core
 // (the one at `core_path`: the app compares the running core's file), and
-// whether that core gave netpacket.
+// whether that core can play this room's way (it gave netpacket; for ROLLBACK, its states can be sent).
 LinkJoinGameAction link_join_game(LinkJoin* join, bool ours_running, bool netpacket, uint64_t now_ms);
 // In `starting`: JOIN's start didn't go through. The join ends.
 void link_join_start_failed(LinkJoin* join, uint64_t now_ms);

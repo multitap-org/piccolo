@@ -209,7 +209,7 @@ static void draw_invite(QrView* qr, const GuestSession* session, const GuestWind
         {
             action->copy_link = true;
         }
-        Str tip = session->netplay ? Str::guests_link_tip_netplay : Str::guests_link_tip;
+        Str tip = guest_window_link_tip(session);
         retro_ui_disabled_item_tooltip(piccolo_text(strings, state->clipboard ? tip : Str::guests_no_clipboard));
         retro_ui_end_disabled();
     }
@@ -376,26 +376,26 @@ static GuestWindowPress stop_button(const GuestSession* session, const GuestWind
     return GuestWindowPress::end;
 }
 
-// MODE: STREAM or LINK (only offered while NETPLAY is on and the core gave
-// netpacket). The help says what each does; with a link live, that changing
+// MODE: STREAM, LINK or ROLLBACK (guest_window_modes). The help says what each does; with a link live, that changing
 // it makes a new one.
 static void draw_mode_row(const GuestSession* session, const GuestWindowState* state, GuestWindowAction* action)
 {
     const Localization* strings = state->strings;
     GuestSessionMode mode = guest_window_mode(session, state);
-    const char* names[2] = {piccolo_text(strings, Str::guests_mode_stream), piccolo_text(strings, Str::guests_mode_link)};
+    GuestSessionMode modes[GUEST_WINDOW_MODES] = {};
+    uint32_t count = guest_window_modes(session, state, modes);
     retro_ui_label(piccolo_text(strings, Str::guests_mode));
     retro_ui_same_line_at(retro_ui_font_size() * 8.0f);
     retro_ui_next_width(number_width() * 2.0f);
-    uint32_t shown = mode == GuestSessionMode::link ? 1u : 0u;
-    if (retro_ui_begin_choice("guest_mode", names[shown]))
+    if (retro_ui_begin_choice("guest_mode", piccolo_text(strings, guest_window_mode_name(mode))))
     {
-        for (uint32_t i = 0; i < 2; i++)
+        for (uint32_t i = 0; i < count; i++)
         {
-            if (retro_ui_choice_item(i, names[i], i == shown) && i != shown)
+            bool now = modes[i] == mode;
+            if (retro_ui_choice_item(i, piccolo_text(strings, guest_window_mode_name(modes[i])), now) && !now)
             {
                 action->mode_changed = true;
-                action->mode = i == 1 ? GuestSessionMode::link : GuestSessionMode::stream;
+                action->mode = modes[i];
             }
         }
         retro_ui_end_choice();
@@ -405,7 +405,7 @@ static void draw_mode_row(const GuestSession* session, const GuestWindowState* s
     retro_ui_item_tooltip(help);
 }
 
-// A LINK room's consoles: CONSOLE 1 is this device, then each seat's guest
+// A LINK room's consoles (a ROLLBACK room's players): CONSOLE 1 is this device, then each seat's guest
 // (its name, whether it plays yet, the ping, KICK and BAN) or FREE.
 // ASKING TO JOIN (the mockup's 2B), under the consoles while devices ask:
 // each one's name, where it found the room, ACCEPT and REFUSE.
@@ -460,7 +460,7 @@ static void draw_link_guests(const GuestWindowState* state, GuestWindowAction* a
     const Localization* strings = state->strings;
     float font = retro_ui_font_size();
     uint32_t ask_rows = state->ask_count > 0 ? 1u + state->ask_count : 0u;
-    if (!retro_ui_begin_list("##link_guests", 0.0f, retro_ui_list_height(3u + NET_GUEST_NETPLAY_SEATS + ask_rows)))
+    if (!retro_ui_begin_list("##link_guests", 0.0f, retro_ui_list_height(3u + state->room_seats + ask_rows)))
     {
         retro_ui_end_list();
         return;
@@ -470,11 +470,11 @@ static void draw_link_guests(const GuestWindowState* state, GuestWindowAction* a
     retro_ui_dim_text(piccolo_text(strings, Str::guests_in_now), nullptr);
     retro_ui_same_line_at(retro_ui_right_edge() - retro_ui_text_width(count));
     retro_ui_dim_text(count, nullptr);
-    const char* console = piccolo_text(strings, Str::guests_console);
+    const char* console = piccolo_text(strings, state->players ? Str::guests_player : Str::guests_console);
     retro_ui_text_format("%s 1", console);
     retro_ui_same_line_at(font * 9.0f);
     retro_ui_dim_text(piccolo_text(strings, Str::guests_this_device), nullptr);
-    for (uint32_t seat = 1; seat <= NET_GUEST_NETPLAY_SEATS; seat++)
+    for (uint32_t seat = 1; seat <= state->room_seats; seat++)
     {
         uint32_t found = NET_MAX_PEERS;
         for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
@@ -701,7 +701,7 @@ static void draw_rooms(GuestWindow* window, const GuestWindowState* state, Guest
             columns[2].label = piccolo_text(strings, Str::guests_rooms_core);
             columns[2].width = font * 7.0f;
             columns[3].label = piccolo_text(strings, Str::guests_mode);
-            columns[3].width = font * 5.0f;
+            columns[3].width = font * 6.0f;
             columns[4].label = piccolo_text(strings, Str::guests_rooms_seats);
             columns[4].width = font * 7.0f;
             columns[5].label = piccolo_text(strings, Str::guests_rooms_ping);
@@ -721,7 +721,7 @@ static void draw_rooms(GuestWindow* window, const GuestWindowState* state, Guest
                     retro_ui_item_tooltip(help);
                     retro_ui_table_cell(row->game);
                     retro_ui_table_cell(row->core);
-                    retro_ui_table_cell(piccolo_text(strings, Str::guests_mode_link));
+                    retro_ui_table_cell(piccolo_text(strings, row->rollback ? Str::guests_mode_rollback : Str::guests_mode_link));
                     char seats[32];
                     room_seats_text(row, strings, seats, sizeof(seats));
                     retro_ui_table_cell(seats);

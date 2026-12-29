@@ -101,6 +101,7 @@ struct App
     AppScreenshots   screenshots;
     AppGuest         guest;
     AppJoin          join;            // JOIN: a netplay LINK room joined by its link (app_join.h)
+    AppRollback      rollback;        // NETPLAY's ROLLBACK mode, hosted or joined (app_rollback.h)
     AppShare         share;
     AppPair          pair;    // TOOLS > PAIR (app_pair.h)
     AppPicture       picture;

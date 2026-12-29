@@ -24,10 +24,10 @@ struct AppGuest
     char       name[NET_MAX_PEERS][NET_GUEST_MAX_NAME + 1] = {};   // each guest's name: `closed` comes after
                                                                               // the peer was reset, with no name
     bool       beside = false;         // the page's ?invite: its guest plays port 1 beside whoever is there
-    // MODE's LINK room has the game's netpacket on the network
-    // (netplay_link_on as the server; guest_netplay_follow).
+    // MODE's netplay room has the game on the network: LINK's netpacket or
+    // ROLLBACK's frames (app_netplay_on; guest_netplay_follow).
     bool       netpacket_net = false;
-    bool       netpacket_failed = false;   // netplay_link_on failed for this room's game: not tried again until it ends
+    bool       netpacket_failed = false;   // app_netplay_on failed for this room's game: not tried again until it ends
     JoinAsks   asks;                   // the LAN's asks to join, copied once a frame (the card over the game)
 };
 
@@ -45,7 +45,7 @@ void guest_update_locked(App* app);
 void guest_hold_accept(App* app, bool held);
 // Netplay LINK mode (NETPLAY's MODE): every loop after net_update, and
 // the access's netplay events (app_net.cpp's loop, under the network lock).
-bool guest_link_offered(const App* app);
+GuestSessionOffer guest_offered(App* app);
 void guest_netplay_follow(App* app);
 void guest_netplay_game_ending(App* app);
 void guest_netplay_event(App* app, const NetAccessEvent* event, const char* name);
