@@ -28,6 +28,7 @@
 #include "file_picker.h"
 #include "fps_meter.h"
 #include "guest_window.h"
+#include "join_window.h"
 #include "hud_view.h"
 #include "image_window.h"
 #include "screen_layout.h"
@@ -173,6 +174,8 @@ struct UiView
     PairWindowState         pair = {};
     bool                    guest_shown = false;
     GuestWindowState        guest = {};
+    bool                    join_shown = false;
+    JoinWindowState         join = {};
     InputWindowState        input = {};
     MapWindowState          map = {};
     bool                    safe_start_shown = false;
@@ -239,6 +242,7 @@ struct UiWindows
     const Pairing*     pairing = nullptr;   // ...what it shows
     GuestWindow*       guest = nullptr;
     const GuestSession* guest_session = nullptr;   // ...what it shows
+    JoinWindow*        join = nullptr;
     InputWindow*       input = nullptr;
     const BindCapture* bind_capture = nullptr;       // ...its SET / BIND ALL in progress
     MapWindow*         map = nullptr;
@@ -279,6 +283,7 @@ struct UiActions
     FileManagerWindowAction        share = {};
     PairWindowAction         pair = {};
     GuestWindowAction        guest = {};
+    JoinWindowAction         join = {};
     InputWindowAction        input = {};
     MapWindowAction          map = {};
     SafeStartWindowAction    safe_start = {};

@@ -61,6 +61,7 @@ enum class UiLayer
     guest,             // REMOTE PLAY
     pair,              // TOOLS > PAIR, also a device asking to pair
     devices,           // TOOLS > DEVICES: connected and paired devices
+    join,              // JOIN: a netplay LINK room opened by its invite link (join_window.h)
     tour,              // the first start's tour (tour.h), over what it explains; a game waits for it
     count,
 };

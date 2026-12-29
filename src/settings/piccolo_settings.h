@@ -159,12 +159,18 @@ constexpr const char* PICCOLO_CORES_SHOW_EXPERIMENTAL = "cores_show_experimental
 // MENU > DEBUG > EXPERIMENTAL FEATURES (Andrés, 2026-12-09): features not ready
 // for everyone, one check each (Andrés, 2026-12-27). Off: none of the
 // feature's buttons or rows show, and what it runs stops. Global only.
-// LINK CABLE: the link cable's consoles (app_second.h).
+// LOCAL LINK CABLE: the link cable's consoles (app_second.h).
 constexpr const char* PICCOLO_EXPERIMENTAL_LINK_CABLE = "experimental_link_cable";
 // INTERNAL RUN-AHEAD CALLBACK: SETTINGS > LATENCY > RUN-AHEAD, which only
 // cores with a run-ahead of their own apply (piccolo has none yet). Off: no
 // row, and the cores run with none (the value is kept).
 constexpr const char* PICCOLO_EXPERIMENTAL_RUN_AHEAD = "experimental_run_ahead";
+// NETPLAY (Andrés, 2026-12-28): playing with other devices over the network,
+// each running its own console (a LINK room: REMOTE PLAY's MODE, the JOIN
+// window for a guest link; app_guest.h, app_join.h). Off: no MODE, guest
+// links say REMOTE PLAY UNSUPPORTED as before, and a LINK room or a join
+// that runs ends.
+constexpr const char* PICCOLO_EXPERIMENTAL_NETPLAY = "experimental_netplay";
 // MENU > DEBUG > SNOW (debug_window.h's DebugSnow), no row in SETTINGS. Its
 // other knobs aren't kept. Global only.
 constexpr const char* PICCOLO_DEBUG_SNOW = "debug_snow";

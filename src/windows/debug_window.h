@@ -32,8 +32,9 @@ enum class DebugExperimental : uint32_t
 {
     link_cable,
     run_ahead,   // INTERNAL RUN-AHEAD CALLBACK
+    netplay,     // NETPLAY
 };
-constexpr uint32_t DEBUG_EXPERIMENTAL_COUNT = 2;
+constexpr uint32_t DEBUG_EXPERIMENTAL_COUNT = 3;
 
 // One check: its SETTINGS label and help, translated.
 struct DebugExperimentalCheck

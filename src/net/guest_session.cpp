@@ -52,7 +52,8 @@ std::string guest_session_beacon_host(const char* setting_text)
 }
 
 bool guest_session_make_link(GuestSession* session, NetAccess* access, const char* beacon_host,
-                             const char* core_path, const char* content_path, uint64_t now_ms)
+                             const char* core_path, const char* content_path, const NetGuestNetplayRoom* netplay,
+                             uint64_t now_ms)
 {
     NetGuestLink link;
     if (!net_guest_link_make(&link))
@@ -60,8 +61,20 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
         SDL_Log("Guest link: no randomness for a link");
         return false;
     }
-    net_access_guest_open(access, &link, static_cast<uint32_t>(session->players),
-                          static_cast<uint32_t>(session->spectators));
+    if (netplay != nullptr)
+    {
+        // A room's seats are its own (net_access_guest_set_netplay): every
+        // guest has one, nobody only watches.
+        net_access_guest_open(access, &link, netplay->seats, 0);
+    }
+    else
+    {
+        net_access_guest_open(access, &link, static_cast<uint32_t>(session->players),
+                              static_cast<uint32_t>(session->spectators));
+    }
+    // With the link, before anyone joins (a REFRESH LINK says it again: the same room).
+    net_access_guest_set_netplay(access, netplay);
+    session->netplay = netplay != nullptr;
     session->link = link;
     net_guest_link_url(&link, beacon_host, session->link_text, sizeof(session->link_text));
     net_guest_link_wipe(&link);
@@ -71,14 +84,47 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
         session->content_path = content_path;
     }
     session->live = true;
-    SDL_Log("Guest link: open for \"%s\", %d players, %d spectators", session->title, session->players,
-            session->spectators);
+    if (session->netplay)
+    {
+        SDL_Log("Guest link: a LINK room for \"%s\" (%s %s), %u seats", session->title, netplay->core.library_name,
+                netplay->core.version, static_cast<unsigned>(netplay->seats));
+    }
+    else
+    {
+        SDL_Log("Guest link: open for \"%s\", %d players, %d spectators", session->title, session->players,
+                session->spectators);
+    }
     // The link shows once its room is on the beacon and its card is sent
     // (guest_session_update): pasted anywhere, it has its card at once.
     session->preparing = true;
     session->prepare_sent = false;
     session->prepare_started_ms = now_ms;
     return true;
+}
+
+bool guest_session_link_offered(bool netplay_feature, bool core_netpacket)
+{
+    return netplay_feature && core_netpacket;
+}
+
+GuestSessionMode guest_session_mode_now(const GuestSession* session, bool link_offered)
+{
+    return link_offered ? session->mode : GuestSessionMode::stream;
+}
+
+bool guest_session_set_mode(GuestSession* session, GuestSessionMode mode, bool link_offered)
+{
+    if (mode == GuestSessionMode::link && !link_offered)
+    {
+        return false;
+    }
+    session->mode = mode;
+    return session->live && session->netplay != (mode == GuestSessionMode::link);
+}
+
+bool guest_session_netplay_lost(const GuestSession* session, bool netplay_feature)
+{
+    return session->live && session->netplay && !netplay_feature;
 }
 
 bool guest_session_same_game(const GuestSession* session, const char* core_path,
@@ -94,6 +140,7 @@ void guest_session_end(GuestSession* session, NetAccess* access)
         net_access_guest_close(access);
     }
     session->live = false;
+    session->netplay = false;
     session->preparing = false;
     session->prepare_sent = false;
     session->seats_sent = NetGuestSeats{};

@@ -68,7 +68,8 @@ static void snow_slider_int(const char* label, const char* id, int32_t* value, i
 // other lines, at any UI size (Andrés, 2026-12-27).
 static void draw_experimental(const DebugWindowState* state, DebugWindowAction* action)
 {
-    static const char* const IDS[DEBUG_EXPERIMENTAL_COUNT] = {"experimental_link_cable", "experimental_run_ahead"};
+    static const char* const IDS[DEBUG_EXPERIMENTAL_COUNT] = {"experimental_link_cable", "experimental_run_ahead",
+                                                                           "experimental_netplay"};
     retro_ui_dim_text_wrapped_at(state->experimental_help, 0.0f);
     for (uint32_t i = 0; i < DEBUG_EXPERIMENTAL_COUNT; i++)
     {

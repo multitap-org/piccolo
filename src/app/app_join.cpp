@@ -1,0 +1,455 @@
+// JOIN: a netplay LINK room joined by its invite link (app_join.h).
+
+#include "app_join.h"
+
+#include "app.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "core_catalog.h"
+#include "host_fs.h"
+#include "libretro_netpacket.h"
+#include "net_client.h"
+#include "netplay_link.h"
+#include "pairing.h"
+#include "piccolo_settings.h"
+#include "piccolo_text.h"
+#include "settings.h"
+
+#include "app_game.h"
+#include "app_guest.h"
+#include "app_net.h"
+#include "app_second.h"
+#include "app_share.h"
+
+// While the room's core is missing (or the wrong one) and the window is up,
+// the cores are looked at again this often: one installed meanwhile from
+// TOOLS > CORE MANAGER is found.
+constexpr uint64_t CORE_RECHECK_MS = 2000;
+
+// --- The connection ---------------------------------------------------------
+
+// Our game's netpacket off the network, then the connection closed (both
+// only if they're there). Nothing is told to the host here.
+static void close_connection(App* app)
+{
+    AppJoin* join = &app->join;
+    if (join->netpacket_net)
+    {
+        netplay_link_off(&app->second.session, &join->service.link);   // before the pipe goes with the service
+        join->netpacket_net = false;
+        app_second_set_netplay(app, app->guest.netpacket_net);
+        SDL_Log("Join: our game's netpacket is off the network");
+    }
+    if (join->service_running)
+    {
+        net_client_service_stop(&join->service);
+        join->service_running = false;
+    }
+}
+
+// Our game stopped (or we leave while it runs): the host is told, so its
+// seat stops waiting for our packets.
+static void tell_stopped(App* app)
+{
+    AppJoin* join = &app->join;
+    if (!join->service_running)
+    {
+        return;
+    }
+    net_client_service_lock(&join->service);
+    net_client_guest_send_stopped(&join->service.client);
+    net_client_service_unlock(&join->service);
+}
+
+// The join is over: everything closed, the window and its LOAD GAME too,
+// idle again. `status`: what the player is told (nullptr: nothing).
+static void finish(App* app, const char* status)
+{
+    AppJoin* join = &app->join;
+    close_connection(app);
+    join->window.open = false;
+    if (join->picking)
+    {
+        app->settings_state.picker.open = false;
+        join->picking = false;
+    }
+    link_join_reset(&join->join);
+    if (status != nullptr)
+    {
+        set_status(app, status);
+    }
+}
+
+// What an ended join says.
+static const char* end_text(App* app, const LinkJoin* join)
+{
+    switch (join->end)
+    {
+    case LinkJoinEnd::refused:
+        return piccolo_text(&app->strings, pairing_refusal_text(join->refusal));
+    case LinkJoinEnd::stream_room:
+        return piccolo_text(&app->strings, Str::status_join_stream_room);
+    case LinkJoinEnd::no_netpacket:
+        return piccolo_text(&app->strings, Str::status_join_no_netpacket);
+    case LinkJoinEnd::cancelled:
+    case LinkJoinEnd::game_stopped:
+        return piccolo_text(&app->strings, Str::status_join_left);
+    case LinkJoinEnd::none:
+        break;
+    }
+    return nullptr;
+}
+
+// A guest link opened while NETPLAY is on (handle_links): a join starts,
+// connected as a guest through the link's beacon, and JOIN opens. A join
+// already going is left first (its game, if any, runs on alone). False when
+// the connection can't start (no network: the status says so).
+bool app_join_link(App* app, const NetGuestLink* link, const char* beacon)
+{
+    AppJoin* join = &app->join;
+    if (join->join.step != LinkJoinStep::idle)
+    {
+        if (link_join_in_game(&join->join))
+        {
+            tell_stopped(app);
+        }
+        finish(app, nullptr);
+    }
+    // The device key is the listener's (a guest's session uses a throwaway one anyway).
+    if (!net_prepare(app) ||
+        !net_client_service_start(&join->service, &app->net.identity, net_device_info(app), ""))
+    {
+        SDL_Log("Join: the network couldn't start");
+        set_status(app, piccolo_text(&app->strings, Str::status_join_no_network));
+        return false;
+    }
+    join->service_running = true;
+    net_client_service_lock(&join->service);
+    bool joining = net_client_join_guest_named(&join->service.client, beacon, link);
+    net_client_service_unlock(&join->service);
+    if (!joining)
+    {
+        SDL_Log("Join: the link's room couldn't be joined (beacon \"%s\")", beacon);
+        close_connection(app);
+        set_status(app, piccolo_text(&app->strings, Str::net_refused_guest_link));
+        return false;
+    }
+    SDL_Log("Join: joining a room through %s", beacon);
+    link_join_start(&join->join, SDL_GetTicks());
+    join->window.open = true;
+    return true;
+}
+
+// --- Every loop ---------------------------------------------------------------
+
+// The connection's events: connected, the room and our seat, the host's OK,
+// refusals and the close.
+static void take_events(App* app, uint64_t now_ms)
+{
+    AppJoin* join = &app->join;
+    net_client_service_lock(&join->service);
+    NetClientEvent event;
+    while (net_client_service_next(&join->service, &event))
+    {
+        if (event.type == NetClientEventType::ready)
+        {
+            SDL_Log("Join: connected to \"%s\"", event.host.name);
+            link_join_ready(&join->join, now_ms);
+        }
+        else if (event.type == NetClientEventType::netplay_room)
+        {
+            SDL_Log("Join: a LINK room for %s %s (build \"%s\"), our seat %u", event.netplay_room.core.library_name,
+                    event.netplay_room.core.version, event.netplay_room.core.build,
+                    static_cast<unsigned>(event.netplay_seat));
+            link_join_room(&join->join, &event.netplay_room, event.netplay_seat, now_ms);
+            join->checked_ms = 0;   // looked for at once
+        }
+        else if (event.type == NetClientEventType::netplay_core_ok)
+        {
+            link_join_core_ok(&join->join, event.netplay_unverified, now_ms);
+            char status[256] = {};
+            Str text = event.netplay_unverified ? Str::status_join_unverified : Str::status_join_linked;
+            std::snprintf(status, sizeof(status), piccolo_text(&app->strings, text),
+                          static_cast<int>(join->join.seat + 1u));
+            set_status(app, status);
+            SDL_Log("Join: the host took our core%s: linked as console %u", event.netplay_unverified ? " (unverified)" : "",
+                    static_cast<unsigned>(join->join.seat + 1u));
+        }
+        else if (event.type == NetClientEventType::refused)
+        {
+            SDL_Log("Join: refused (%s)", net_client_refusal_english(event.refusal));
+            link_join_closed(&join->join, true, event.refusal, NetGuestBye::none, now_ms);
+        }
+        else if (event.type == NetClientEventType::closed)
+        {
+            SDL_Log("Join: the host closed (bye %d%s)", static_cast<int>(event.guest_bye),
+                    event.timed_out ? ", it went silent" : "");
+            link_join_closed(&join->join, false, NetClientRefusal::none, event.guest_bye, now_ms);
+        }
+    }
+    net_client_service_unlock(&join->service);
+}
+
+// The room's core among the installed ones (the core catalog; each build
+// as the downloader installed it): while choosing, at the room and again
+// every CORE_RECHECK_MS while it can't be used and JOIN is up.
+static void check_core(App* app, uint64_t now_ms)
+{
+    AppJoin* join = &app->join;
+    if (join->join.step != LinkJoinStep::choosing)
+    {
+        return;
+    }
+    bool due = join->join.core == LinkJoinCore::unknown ||
+               (!link_join_core_usable(join->join.core) && join->window.open && now_ms - join->checked_ms >= CORE_RECHECK_MS);
+    if (!due)
+    {
+        return;
+    }
+    join->checked_ms = now_ms;
+    CoreCatalog* catalog = &app->game.catalog;
+    core_catalog_scan(catalog, app->session.host);
+    std::vector<LinkJoinInstalled> installed;
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        const CoreCatalogEntry* entry = &catalog->entries[i];
+        // Only the room's core: its build is read from disk.
+        if (!entry->info.usable || std::strcmp(entry->info.name, join->join.room.core.library_name) != 0)
+        {
+            continue;
+        }
+        char path[LIBRETRO_PATH_MAX] = {};
+        if (!core_catalog_path(catalog, entry, path, sizeof(path)))
+        {
+            continue;
+        }
+        LinkJoinInstalled one;
+        one.path = path;
+        one.library_name = entry->info.name;
+        one.version = entry->info.version;
+        one.build = netplay_link_installed_build(catalog->directory, entry->file_name);
+        installed.push_back(one);
+    }
+    LinkJoinCore before = join->join.core;
+    link_join_check_cores(&join->join, &installed);
+    if (join->join.core != before)
+    {
+        SDL_Log("Join: the room's core here: %d (%s)", static_cast<int>(join->join.core), join->join.core_path.c_str());
+    }
+}
+
+// The game the room's join started (from `starting` on): its core said to
+// the host once it runs (our netpacket on the network as our seat's
+// client), the host told when it stops.
+static void follow_game(App* app, uint64_t now_ms)
+{
+    AppJoin* join = &app->join;
+    bool ours = false;
+    if (game_running(app) && app->session.host != nullptr && !join->join.core_path.empty())
+    {
+        ours = std::strcmp(host_fs_file_name(app->session.host->core_path), host_fs_file_name(join->join.core_path.c_str())) == 0;
+    }
+    LinkJoinGameAction action = link_join_game(&join->join, ours, app->second.leader.netpacket_given, now_ms);
+    if (action == LinkJoinGameAction::send_core)
+    {
+        NetGuestCore core;
+        std::string build = netplay_link_installed_build(app->game.cores_directory.c_str(), app->game.running_core_file);
+        if (!netplay_link_core(app->session.host, build.c_str(), &core))
+        {
+            SDL_Log("Join: our core's name or version can't travel: leaving the room");
+            tell_stopped(app);
+            finish(app, piccolo_text(&app->strings, Str::status_join_no_netpacket));
+            return;
+        }
+        // The net and the sink first: the host's packets after its OK find them.
+        app_second_set_netplay(app, true);   // the local LINK CABLE's consoles stop first
+        join->netpacket_net = netplay_link_on(&app->second.session, &join->service.link, LibretroNetpacketRole::client,
+                                              join->join.seat);
+        app_second_set_netplay(app, join->netpacket_net || app->guest.netpacket_net);
+        net_client_service_lock(&join->service);
+        net_client_guest_send_core(&join->service.client, &core);
+        net_client_service_unlock(&join->service);
+        SDL_Log("Join: our game runs: told the host %s %s (build \"%s\")", core.library_name, core.version, core.build);
+    }
+    else if (action == LinkJoinGameAction::stopped)
+    {
+        tell_stopped(app);
+    }
+}
+
+// Once a loop, after net_update: the connection's events, the core check,
+// our game, and a join that ended or whose host left. NETPLAY turned off
+// leaves the room (a game that runs goes on alone).
+void app_join_update(App* app)
+{
+    AppJoin* join = &app->join;
+    if (join->join.step == LinkJoinStep::idle)
+    {
+        return;
+    }
+    uint64_t now_ms = SDL_GetTicks();
+    if (!settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_NETPLAY))
+    {
+        if (link_join_in_game(&join->join))
+        {
+            tell_stopped(app);
+        }
+        finish(app, piccolo_text(&app->strings, Str::status_join_left));
+        return;
+    }
+    if (join->service_running)
+    {
+        take_events(app, now_ms);
+    }
+    link_join_update(&join->join, now_ms);
+    check_core(app, now_ms);
+    if (join->join.step == LinkJoinStep::starting || link_join_in_game(&join->join))
+    {
+        follow_game(app, now_ms);
+    }
+    // LOAD GAME closed without a game: JOIN again.
+    if (join->picking && !app->settings_state.picker.open)
+    {
+        join->picking = false;
+        join->window.open = join->join.step == LinkJoinStep::choosing;
+    }
+    if (join->join.step == LinkJoinStep::host_left && join->service_running)
+    {
+        // The game runs on alone (Andrés, 2026-12-28), off the network.
+        SDL_Log("Join: the host left, the game runs on alone");
+        close_connection(app);
+        join->window.open = false;
+        set_status(app, piccolo_text(&app->strings, Str::status_join_host_left));
+    }
+    if (join->join.step == LinkJoinStep::ended)
+    {
+        SDL_Log("Join: over (%d)", static_cast<int>(join->join.end));
+        finish(app, end_text(app, &join->join));
+    }
+}
+
+// The game ends (app_game_ending): if it is the room's, the host is told
+// and our netpacket comes off the network before its core goes. The join
+// itself ends at the next update.
+void app_join_game_ending(App* app)
+{
+    AppJoin* join = &app->join;
+    if (!link_join_in_game(&join->join))
+    {
+        return;   // (JOIN's own start ends the game before it: still starting)
+    }
+    tell_stopped(app);
+    close_connection(app);
+}
+
+// Quitting: the connection closed (the game's end already told the host).
+void app_join_shutdown(App* app)
+{
+    close_connection(app);
+}
+
+// --- The window -----------------------------------------------------------------
+
+void app_join_fill(App* app, JoinWindowState* state)
+{
+    const LinkJoin* join = &app->join.join;
+    state->strings = &app->strings;
+    state->step = join->step;
+    std::snprintf(state->core_name, sizeof(state->core_name), "%s", join->room.core.library_name);
+    std::snprintf(state->core_version, sizeof(state->core_version), "%s", join->room.core.version);
+    state->seat = join->seat;
+    state->core = join->core;
+    state->game[0] = '\0';
+    if (!join->game_path.empty())
+    {
+        std::snprintf(state->game, sizeof(state->game), "%s", host_fs_file_name(join->game_path.c_str()));
+    }
+    state->may_pick = link_join_may_pick(join);
+    state->may_join = link_join_may_join(join);
+}
+
+// PICK GAME: LOAD GAME with the room's core, which can't change; JOIN comes
+// back when it closes (app_join_picked, or app_join_update without a game).
+static void open_pick_game(App* app)
+{
+    AppJoin* join = &app->join;
+    FilePicker* picker = &app->settings_state.picker;
+    std::vector<std::string> game_folders;
+    piccolo_settings_game_folders(&app->settings, &game_folders);
+    file_picker_open(picker, &app->game.catalog, "", join->join.core_path.c_str(), &game_folders);
+    if (app->phone_ui)
+    {
+        file_picker_on_page(picker);
+    }
+    char title[128] = {};
+    std::snprintf(title, sizeof(title), "%s · %s", piccolo_text(&app->strings, Str::picker_title),
+                  piccolo_text(&app->strings, Str::join_title));
+    if (!file_picker_lock_core(picker, &app->game.catalog, join->join.core_path.c_str(), title))
+    {
+        picker->open = false;
+        SDL_Log("Join: the room's core isn't in the catalog any more");
+        join->join.core = LinkJoinCore::unknown;   // looked for again
+        return;
+    }
+    join->picking = true;
+    join->window.open = false;   // LOAD GAME takes its place
+}
+
+void app_join_apply(App* app, const JoinWindowAction* action)
+{
+    AppJoin* join = &app->join;
+    uint64_t now_ms = SDL_GetTicks();
+    if (action->press == JoinWindowPress::pick_game && link_join_may_pick(&join->join))
+    {
+        open_pick_game(app);
+    }
+    else if (action->press == JoinWindowPress::join && link_join_press_join(&join->join, now_ms))
+    {
+        // The game starts with the room's core (its own save); its core is
+        // said to the host once it runs (app_join_update).
+        FilePickerChoice choice;
+        std::snprintf(choice.core_path, sizeof(choice.core_path), "%s", join->join.core_path.c_str());
+        std::snprintf(choice.content_path, sizeof(choice.content_path), "%s", join->join.game_path.c_str());
+        app->game.pending_start = choice;
+        app->game.has_pending_start = true;
+        join->window.open = false;
+        SDL_Log("Join: starting %s with %s", choice.content_path, choice.core_path);
+    }
+    else if (action->press == JoinWindowPress::cancel)
+    {
+        app_join_window_closed(app);
+    }
+}
+
+// CANCEL, the X, or BACK: the room is left, unless our game already runs
+// for it (then only the window closes).
+void app_join_window_closed(App* app)
+{
+    AppJoin* join = &app->join;
+    join->window.open = false;
+    link_join_cancel(&join->join, SDL_GetTicks());   // (ended: app_join_update finishes it)
+}
+
+// LOAD GAME's pick while it was open for PICK GAME: the game is the join's,
+// JOIN comes back. False when LOAD GAME wasn't JOIN's.
+bool app_join_picked(App* app, const FilePickerChoice* picked)
+{
+    AppJoin* join = &app->join;
+    if (!join->picking)
+    {
+        return false;
+    }
+    join->picking = false;
+    if (picked->content_path[0] != '\0')
+    {
+        link_join_pick_game(&join->join, picked->content_path);
+    }
+    join->window.open = join->join.step == LinkJoinStep::choosing;
+    return true;
+}

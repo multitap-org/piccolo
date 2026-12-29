@@ -366,6 +366,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         guest_window_draw(windows->guest, windows->guest_session, &view->guest, pixel_font, scale, &actions->guest);
     }
+    if (view->join_shown && window_shown(view, UiLayer::join))
+    {
+        join_window_draw(windows->join, &view->join, pixel_font, scale, &actions->join);
+    }
     if (!input_hosted && window_shown(view, UiLayer::input))
     {
         input_window_draw(windows->input, windows->bind_capture, &view->input, pixel_font, scale, nullptr, &actions->input);

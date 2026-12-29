@@ -530,6 +530,8 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::experimental_link_cable_setting), .help = text_id(Str::experimental_link_cable_help)},
     {.key = PICCOLO_EXPERIMENTAL_RUN_AHEAD, .type = SettingType::boolean, .default_value = "false",
      .label = text_id(Str::experimental_run_ahead_setting), .help = text_id(Str::experimental_run_ahead_help)},
+    {.key = PICCOLO_EXPERIMENTAL_NETPLAY, .type = SettingType::boolean, .default_value = "false",
+     .label = text_id(Str::experimental_netplay_setting), .help = text_id(Str::experimental_netplay_help)},
     {.key = PICCOLO_DEBUG_SNOW, .type = SettingType::enumeration, .default_value = "auto", .values = DEBUG_SNOW_VALUES,
      .value_count = DEBUG_SNOW_COUNT},
     {.key = PICCOLO_PATH_GAMES[0], .type = SettingType::path, .default_value = "", .label = text_id(Str::setting_path_games),

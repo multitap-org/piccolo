@@ -28,6 +28,7 @@
 #include "host_fs.h"
 #include "frame_timing.h"
 #include "guest_window.h"
+#include "app_join.h"
 #include "button_guide.h"
 #include "input_devices.h"
 #include "libretro_input.h"
@@ -663,6 +664,11 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
             net_service_unlock(&app->net_service);
         }
     }
+    view->join_shown = app->join.window.open;   // JOIN
+    if (view->join_shown)
+    {
+        app_join_fill(app, &view->join);
+    }
     input_window_state(&view->input, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
                        app->game.game_name, &app->files.layouts, frame->input_now);
     view->input.scope = &app->settings_state.scope.layer;
@@ -781,6 +787,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->pairing = &app->pair.pairing;
     windows->guest = &app->guest.guest_window;
     windows->guest_session = &app->guest.session;
+    windows->join = &app->join.window;
     windows->input = &app->input_state.input_window;
     windows->bind_capture = &app->input_state.bind_capture;
     windows->map = &app->input_state.map_window;
@@ -883,6 +890,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         else if (app_link_ui_picked(app, &picked))
         {
             // START A DIFFERENT GAME: a link console started with it (the game stays).
+        }
+        else if (app_join_picked(app, &picked))
+        {
+            // JOIN's PICK GAME: the game is kept for JOIN, which comes back.
         }
         else
         {
@@ -1073,6 +1084,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     if (view->guest_shown)
     {
         guest_apply(app, &actions->guest);
+    }
+    if (view->join_shown)
+    {
+        app_join_apply(app, &actions->join);
     }
     InputWindowRequest input_request =
         input_window_apply(&app->input_state.input_window, &app->input_state.bind_capture, &actions->input, &app->input,

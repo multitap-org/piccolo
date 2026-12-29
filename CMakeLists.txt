@@ -194,6 +194,7 @@ set(PICCOLO_SOURCES
     src/app/app_files.cpp
     src/app/app_game.cpp
     src/app/app_guest.cpp
+    src/app/app_join.cpp
     src/app/app_help.cpp
     src/app/app_input.cpp
     src/app/app_menus.cpp
@@ -234,6 +235,7 @@ set(PICCOLO_SOURCES
     src/windows/load_game_page.cpp
     src/windows/load_game_rules.cpp
     src/windows/guest_window.cpp
+    src/windows/join_window.cpp
     src/windows/adjust_panel.cpp
     src/windows/image_window.cpp
     src/windows/image_window_state.cpp
@@ -285,9 +287,11 @@ set(PICCOLO_SOURCES
     src/net/guest_card.cpp
     src/net/guest_session.cpp
     src/net/link_away.cpp
+    src/net/link_join.cpp
     src/net/link_console.cpp
     src/net/net_games.cpp
     src/net/net_remote.cpp
+    src/net/netplay_link.cpp
     src/net/pairing.cpp
     src/net/session_switch.cpp
     src/net/share_browser.cpp
@@ -902,6 +906,10 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(guest_session
                      SOURCES tests/guest_session_test.cpp src/net/guest_session.cpp src/net/guest_card.cpp
                      LIBS frontend_net PASS "guest session: all checks passed")
+
+    # JOIN's process (a netplay LINK room joined by its link: the steps, the core check, refusals, the host leaving), no GUI.
+    piccolo_add_test(link_join SOURCES tests/link_join_test.cpp src/net/link_join.cpp LIBS frontend_net
+                     PASS "link join: all checks passed")
 
     # SET / BIND ALL and the macro recorder (their steps, time-outs and conversion), no GUI and no SDL.
     piccolo_add_test(bind_capture SOURCES tests/bind_capture_test.cpp src/input/bind_capture.cpp LIBS frontend_common

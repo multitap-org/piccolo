@@ -25,6 +25,7 @@ struct ExperimentalCheck
 static const ExperimentalCheck EXPERIMENTAL_CHECKS[DEBUG_EXPERIMENTAL_COUNT] = {
     {PICCOLO_EXPERIMENTAL_LINK_CABLE, Str::experimental_link_cable_setting, Str::experimental_link_cable_help},
     {PICCOLO_EXPERIMENTAL_RUN_AHEAD, Str::experimental_run_ahead_setting, Str::experimental_run_ahead_help},
+    {PICCOLO_EXPERIMENTAL_NETPLAY, Str::experimental_netplay_setting, Str::experimental_netplay_help},
 };
 
 // What the debug window shows (debug_window.h), from the App.

@@ -165,6 +165,8 @@ static bool app_frame(App* app)
     app_handle_events(app);
     handle_links(app);
     net_update(app);
+    guest_netplay_follow(app);   // a LINK room's netpacket on the network, or taken back
+    app_join_update(app);        // JOIN: a LINK room joined by its link
     if (app->game.pending_close_game)
     {
         app->game.pending_close_game = false;
@@ -844,6 +846,7 @@ static void app_shutdown(App* app)
         input_sdl_shutdown(&app->input_state.input_sdl);
         onscreen_pad_shutdown(&app->input_state.onscreen_pad);
         stop_file_manager(app);   // FILE MANAGER's changes: the one running ends first
+        app_join_shutdown(app);   // JOIN's connection (app_game_ending told its host)
         net_shutdown_all(app);
     }
     core_session_destroy(&app->session, &app->shell);   // (gone already after a full start: nothing happens)

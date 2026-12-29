@@ -1,0 +1,157 @@
+#pragma once
+
+// JOIN: this device joins a netplay LINK room by its guest link
+// (EXPERIMENTAL FEATURES > NETPLAY; Andrés, 2026-12-28), with no GUI. Each
+// device runs its own console, core, game and save; the cores' netpacket
+// crosses the network (net_guest.h, "Netplay rooms"). The window
+// (join_window.h) shows it and passes the presses on; the app (app_join.cpp)
+// runs the connection (a NetClientService), starts the game and hands the
+// core's packets over, and calls these.
+//
+// The steps, in order:
+//   connecting    the link was opened: the host is being reached
+//   waiting_room  connected; the host says its room right after the welcome
+//                 (a room that never says one in LINK_JOIN_ROOM_MS is a STREAM
+//                 room: piccoletto's, ended with stream_room)
+//   choosing      the room is known: its core is looked for on this device
+//                 (link_join_check), a game is picked, JOIN
+//   starting      JOIN: the game loads with the room's core
+//   checking      the game runs and its core gave netpacket: its core was said
+//                 to the host (net_client_guest_send_core), waiting for its OK
+//   playing       the host took our core: linked (our console is seat + 1)
+//   host_left     the host went away while we played: the game runs on alone
+//                 (Andrés, 2026-12-28)
+//   ended         over before the game ran on its own (`end` says why)
+// From any step but host_left and ended, our game stopping (it closed, or
+// another game loaded) ends the join: the app says stopped to the host first.
+//
+// The seat is the room's: it is reserved when we connect (Andrés,
+// 2026-12-28), so a full room says so before a game is picked.
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "net_client.h"
+#include "net_guest.h"
+
+// A connected room that hasn't said it is a netplay room by then is not one.
+constexpr uint64_t LINK_JOIN_ROOM_MS = 5000;
+
+enum class LinkJoinStep
+{
+    idle,
+    connecting,
+    waiting_room,
+    choosing,
+    starting,
+    checking,
+    playing,
+    host_left,
+    ended,
+};
+
+// The room's core on this device.
+enum class LinkJoinCore
+{
+    unknown,         // no room yet
+    same_build,      // installed, the same build as the host's
+    unverified,      // installed, the same name and version, a build id unknown (a core installed by hand): a warning
+    missing,         // no installed core has the room's library_name
+    other_version,   // installed, another version (refused by the host)
+    other_build,     // installed, another build (refused by the host)
+};
+
+// Why a join ended.
+enum class LinkJoinEnd
+{
+    none,
+    cancelled,      // CANCEL, or the window closed before the game
+    refused,        // the host refused or closed us (`refusal`)
+    stream_room,    // the room is not a netplay room (a STREAM room is for piccoletto)
+    no_netpacket,   // the game's core gave no netpacket interface: it can't link
+    game_stopped,   // our game stopped
+};
+
+// One installed core, as the app finds it (the core catalog and the
+// downloader's installed list).
+struct LinkJoinInstalled
+{
+    std::string path;           // the core file
+    std::string library_name;   // retro_system_info.library_name
+    std::string version;        // library_version
+    std::string build;          // the downloader's build id ("" = unknown)
+};
+
+struct LinkJoin
+{
+    LinkJoinStep        step = LinkJoinStep::idle;
+    uint64_t            step_ms = 0;            // when the step began
+    NetGuestNetplayRoom room;                   // the host's room (choosing on)
+    uint8_t             seat = 0;               // our netpacket client id (our console is seat + 1)
+    bool                unverified = false;     // the host took our core with a build id unknown
+    LinkJoinCore        core = LinkJoinCore::unknown;
+    std::string         core_path;              // the installed core that matches (same_build or unverified)
+    std::string         game_path;              // the game picked ("" = none yet)
+    LinkJoinEnd         end = LinkJoinEnd::none;
+    NetClientRefusal    refusal = NetClientRefusal::none;   // end == refused
+};
+
+// The link was opened: connecting from `now_ms` (a join in any step starts over).
+void link_join_start(LinkJoin* join, uint64_t now_ms);
+// The connection, the host's `ready`.
+void link_join_ready(LinkJoin* join, uint64_t now_ms);
+// The host's netplay room and our seat: choosing (the app checks the core next).
+void link_join_room(LinkJoin* join, const NetGuestNetplayRoom* room, uint8_t seat, uint64_t now_ms);
+// Once a loop: a room that never says it is one ends (stream_room).
+void link_join_update(LinkJoin* join, uint64_t now_ms);
+
+// The room's core among `count` installed cores (pure). The first one with
+// its library_name decides (`index` set to it, -1 when none has it): the
+// same build, or unverified when either build id is unknown, or why not.
+LinkJoinCore link_join_check(const NetGuestCore* host, const LinkJoinInstalled* installed, size_t count,
+                             int32_t* index);
+// The check for the room, while choosing: `core` and `core_path` set.
+void link_join_check_cores(LinkJoin* join, const std::vector<LinkJoinInstalled>* installed);
+// The check lets this device join (same_build or unverified).
+bool link_join_core_usable(LinkJoinCore core);
+
+// PICK GAME is offered (choosing, the core usable); the game picked.
+bool link_join_may_pick(const LinkJoin* join);
+void link_join_pick_game(LinkJoin* join, const char* game_path);
+// JOIN is offered (choosing, the core usable, a game picked); pressed: starting.
+bool link_join_may_join(const LinkJoin* join);
+bool link_join_press_join(LinkJoin* join, uint64_t now_ms);
+
+// What the app does after link_join_game.
+enum class LinkJoinGameAction
+{
+    none,
+    send_core,   // our game runs: say its core to the host (and hand its packets over)
+    stopped,     // our game stopped: say so to the host, take the packets back, leave
+    leave,       // the core can't link (no_netpacket): leave the room
+};
+// Every loop from `starting` on: whether a game runs with the room's core
+// (the one at `core_path`: the app compares the running core's file), and
+// whether that core gave netpacket.
+LinkJoinGameAction link_join_game(LinkJoin* join, bool ours_running, bool netpacket, uint64_t now_ms);
+
+// The host took our core (netplay_core_ok).
+void link_join_core_ok(LinkJoin* join, bool unverified, uint64_t now_ms);
+// The connection ended: `refused` (before ready: `refusal`), or `closed`
+// after it (`bye`: what the host said; none when it went silent). While our
+// game runs with the host's OK that is host_left; else the join ends.
+void link_join_closed(LinkJoin* join, bool refused, NetClientRefusal refusal, NetGuestBye bye, uint64_t now_ms);
+// CANCEL or the window's X: ends the join, unless our game already runs
+// (then only the window closes). True when it ended.
+bool link_join_cancel(LinkJoin* join, uint64_t now_ms);
+// After ended or host_left was dealt with: idle again.
+void link_join_reset(LinkJoin* join);
+
+// The connection is up or coming (connecting .. playing).
+bool link_join_connected(const LinkJoin* join);
+// Our game was started for the room and runs (checking, playing, host_left).
+bool link_join_in_game(const LinkJoin* join);
+// A refusal for a bye after the welcome (netplay_core, netplay_build,
+// kicked...), as the host's words before it would be: none for ended or none.
+NetClientRefusal link_join_bye_refusal(NetGuestBye bye);
