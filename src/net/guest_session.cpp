@@ -76,17 +76,9 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
     net_access_guest_set_netplay(access, netplay);
     session->netplay = netplay != nullptr;
     session->link = link;
-    // A LINK room's guests join from piccolo, so its link opens piccolo
-    // (piccolo://join/...); a STREAM room's opens the beacon's page, for
-    // piccoletto.
-    if (session->netplay)
-    {
-        net_guest_link_app_url(&link, beacon_host, session->link_text, sizeof(session->link_text));
-    }
-    else
-    {
-        net_guest_link_url(&link, beacon_host, session->link_text, sizeof(session->link_text));
-    }
+    // Every room's link is the beacon's page (https://), so it opens in any
+    // browser (Andrés, 2026-12-28); piccolo reads it too.
+    net_guest_link_url(&link, beacon_host, session->link_text, sizeof(session->link_text));
     net_guest_link_wipe(&link);
     if (!session->live)
     {
