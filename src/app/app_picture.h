@@ -72,6 +72,7 @@ struct AppPicture
 // The window and the picture
 void toggle_fullscreen(App* app);
 void update_window(App* app);
+void show_window(App* app);
 void prepare_game_picture(App* app, UiView* view);
 
 // Frame delay

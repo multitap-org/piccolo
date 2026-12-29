@@ -488,6 +488,7 @@ static bool app_startup(App* app, const AppOptions* options)
     config.identifier = "site.multitap.piccolo";
     config.icons      = app_icon_images;
     config.icon_count = app_icon_image_count;
+    config.start_hidden = !PICCOLO_MOBILE && !PICCOLO_BROWSER;   // show_window, once its size is known
 
     // The options (parse_options) that change how piccolo starts.
     bool landscape = options->landscape;
@@ -590,21 +591,8 @@ static bool app_startup(App* app, const AppOptions* options)
     // Without it nothing is saved, but games still run.
     bool have_paths = app_paths_init(&app->paths, bundled_files_folder_name());
 
-    // The files that come with piccolo (layouts, themes, shaders): next to the
-    // program; on Android a copy out of the APK (frontends-common's app_assets),
-    // which an update replaces. The user's own are in piccolo's folder: made
-    // empty here, never written to. Lists show both; the same name there wins.
-    // The copy and the bundled cores (before the catalog first looks) run
-    // with PREPARING FILES up when they're slow (app_prepare.h).
-    // shaders: piccolo's own presets + the curated ones.
-    constexpr uint32_t USER_FOLDER_COUNT = 3;
-    const char* const shipped_folders[USER_FOLDER_COUNT] = {"layouts", "themes", "shaders"};
-    std::string program_folder =
-        app_prepare_files(app, have_paths ? app->paths.cores.c_str() : nullptr, shipped_folders, USER_FOLDER_COUNT);
-    host_fs_forward_slashes(program_folder.data());
-    // The rounded version of the pixel font, for the themes that ask for it.
-    ui_toolkit_add_hd_font();
-
+    // The settings and the window's size before anything slow: PREPARING
+    // FILES may show the window.
     if (have_paths)
     {
         ui_toolkit_set_layout_file((app->paths.settings + "/imgui.ini").c_str());
@@ -622,9 +610,37 @@ static bool app_startup(App* app, const AppOptions* options)
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s exists but could not be read: defaults for this run, nothing is saved over it",
                          app->files.settings_path.c_str());
         }
+        load_last_used(app);
+        piccolo_window_restore(&app->window, app->shell.window, &app->settings);
+    }
+    else
+    {
+        ui_toolkit_set_layout_file(nullptr);   // nowhere to keep it
+    }
+    if (options->window_width > 0)
+    {
+        piccolo_window_ask_size(&app->window, app->shell.window, &app->settings, options->window_width, options->window_height);
+    }
+
+    // The files that come with piccolo (layouts, themes, shaders): next to the
+    // program; on Android a copy out of the APK (frontends-common's app_assets),
+    // which an update replaces. The user's own are in piccolo's folder: made
+    // empty here, never written to. Lists show both; the same name there wins.
+    // The copy and the bundled cores (before the catalog first looks) run
+    // with PREPARING FILES up when they're slow (app_prepare.h).
+    // shaders: piccolo's own presets + the curated ones.
+    constexpr uint32_t USER_FOLDER_COUNT = 3;
+    const char* const shipped_folders[USER_FOLDER_COUNT] = {"layouts", "themes", "shaders"};
+    std::string program_folder =
+        app_prepare_files(app, have_paths ? app->paths.cores.c_str() : nullptr, shipped_folders, USER_FOLDER_COUNT);
+    host_fs_forward_slashes(program_folder.data());
+    // The rounded version of the pixel font, for the themes that ask for it.
+    ui_toolkit_add_hd_font();
+
+    if (have_paths)
+    {
         apply_folders(app);
         guest_load_seats(app);
-        load_last_used(app);
         app->menus.recent_path = app->paths.settings + "/recent.cfg";
         app->files.recent_unreadable = !recent_games_load(&app->menus.recent, app->menus.recent_path.c_str());
         app->files.continue_path = app->paths.settings + "/continue.cfg";
@@ -641,15 +657,6 @@ static bool app_startup(App* app, const AppOptions* options)
         app->session.option_cache = &app->files.option_cache;
         app->files.frame_delay_saved_path = app->paths.settings + "/frame_delay.cfg";
         settings_file_load(&app->files.frame_delay_saved, app->files.frame_delay_saved_path.c_str());
-        piccolo_window_restore(&app->window, app->shell.window, &app->settings);
-    }
-    else
-    {
-        ui_toolkit_set_layout_file(nullptr);   // nowhere to keep it
-    }
-    if (options->window_width > 0)
-    {
-        piccolo_window_ask_size(&app->window, app->shell.window, &app->settings, options->window_width, options->window_height);
     }
     app_log_start(app);   // LOGGING (the defaults without a settings file)
 
@@ -774,6 +781,7 @@ static bool app_startup(App* app, const AppOptions* options)
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Audio subsystem: %s", SDL_GetError());
     }
     refresh_audio_devices(app);
+    show_window(app);
 
     if (start_menu != nullptr)
     {

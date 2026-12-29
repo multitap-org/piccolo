@@ -6,6 +6,7 @@
 
 #include "app_assets.h"
 #include "app_loop.h"
+#include "app_picture.h"
 #include "bundled_files.h"
 #include "loading_screen.h"
 #include "retro_ui.h"
@@ -100,6 +101,7 @@ std::string app_prepare_files(App* app, const char* cores_directory, const char*
             if (!shown)
             {
                 SDL_Log("Start: PREPARING FILES shown");
+                show_window(app);
                 shown = true;
             }
             draw_loading_frame(app, &job);   // paced by the display (vsync)

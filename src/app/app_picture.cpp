@@ -95,6 +95,23 @@ void update_window(App* app)
     }
 }
 
+// The window's first show, at the size it keeps: opened at the shell's own
+// size it was seen changing to the settings' (Andrés, 2026-12-29). After the
+// settings are read; nothing once it shows (phones and the browser: from the start).
+void show_window(App* app)
+{
+    if (app->shell.shown)
+    {
+        return;
+    }
+    update_window(app);
+    if (!app->window.position_restored && !piccolo_window_kms_drm())
+    {
+        SDL_SetWindowPosition(app->shell.window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);   // for this size, not the shell's
+    }
+    app_shell_show(&app->shell);
+}
+
 // PICTURE SETTINGS or PARAMETERS (adjust_panel.h): the one drawn (nullptr: none).
 static const AdjustPanel* adjust_panel_shown(const App* app)
 {

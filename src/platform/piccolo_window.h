@@ -27,6 +27,9 @@ struct PiccoloWindow
     // settings only apply once one is changed, and nothing is remembered.
     bool     size_asked         = false;
 
+    // The remembered position was put back: the first show doesn't center it.
+    bool     position_restored  = false;
+
     // What was applied last (to notice changes).
     bool     applied            = false;
     bool     fullscreen         = false;

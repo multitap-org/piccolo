@@ -196,6 +196,7 @@ void piccolo_window_restore(PiccoloWindow* state, SDL_Window* window, const Sett
     if (on_display)
     {
         SDL_SetWindowPosition(window, state->saved_x, state->saved_y);
+        state->position_restored = true;
     }
     state->mode = mode;
     state->applied = true;
