@@ -110,6 +110,7 @@ static void test_preparing_and_refresh()
           "the NetAccess has the link with PLAYERS and SPECTATORS");
     check(!g_access.netplay && !session.netplay, "STREAM: not a netplay room");
     check(std::strstr(session.link_text, "beacon.example.org") != nullptr, "the link names the beacon");
+    check(std::strncmp(session.link_text, "https://", 8) == 0, "a STREAM room's link opens the beacon's page");
 
     // Its room is never joined here: only the time-out gets it going.
     uint64_t waiting = NOW + GUEST_PREPARE_MS - 1;
@@ -193,6 +194,7 @@ static void test_mode()
     check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", &room, NOW),
           "a LINK room is made");
     check(session.live && session.netplay, "the session is a LINK room");
+    check(std::strncmp(session.link_text, "piccolo://join/", 15) == 0, "a LINK room's link opens piccolo");
     check(g_access.guest_open && g_access.netplay && g_access.netplay_room.seats == NET_GUEST_NETPLAY_SEATS &&
               std::strcmp(g_access.netplay_room.core.library_name, "melonDS DS") == 0,
           "the NetAccess has the room with our core and its seats");

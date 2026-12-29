@@ -212,7 +212,8 @@ static void draw_invite(QrView* qr, const GuestSession* session, const GuestWind
     }
     else if (shown)
     {
-        help = piccolo_text(strings, state->clipboard ? Str::guests_link_tip : Str::guests_no_clipboard);
+        Str tip = session->netplay ? Str::guests_link_tip_netplay : Str::guests_link_tip;
+        help = piccolo_text(strings, state->clipboard ? tip : Str::guests_no_clipboard);
     }
     retro_ui_dim_text_wrapped_at(help, 0.0f);
     retro_ui_end_group();
