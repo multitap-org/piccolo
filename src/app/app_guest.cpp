@@ -357,20 +357,15 @@ void handle_links(App* app)
         // A guest link (piccolo://join/...): guests play in piccoletto; piccolo
         // has no player of its own yet (it may get one), so it only says so
         // (Andrés, testing round 3: no more handing it to the browser).
-        // With NETPLAY on (Andrés, 2026-12-28) piccolo joins it: a LINK
-        // room opens JOIN (app_join.h); a STREAM room says so there.
+        // piccolo joins it (Andrés, 2026-12-28): a LINK room opens JOIN
+        // (app_join.h); a STREAM room says so there. Joining needs no
+        // EXPERIMENTAL check, so a link works in the browser too; NETPLAY
+        // only gates making a LINK room.
         NetGuestLink guest;
         char beacon[NET_GUEST_MAX_BEACON];
         if (net_guest_link_parse(link.c_str(), &guest, beacon, sizeof(beacon)))
         {
-            if (settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_NETPLAY))
-            {
-                app_join_link(app, &guest, beacon);
-            }
-            else
-            {
-                set_status(app, piccolo_text(&app->strings, Str::status_guest_link));
-            }
+            app_join_link(app, &guest, beacon);
             net_guest_link_wipe(&guest);
             continue;
         }

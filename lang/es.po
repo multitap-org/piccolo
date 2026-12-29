@@ -4077,8 +4077,8 @@ msgid "NETPLAY"
 msgstr "NETPLAY"
 
 msgctxt "experimental_netplay_help"
-msgid "Plays a game with other devices over the network, each one running its own console. REMOTE PLAY gets a LINK mode, and an invite link opens JOIN."
-msgstr "Juega con otros dispositivos por la red, cada uno con su propia consola. JUGAR A DISTANCIA gana un modo LINK, y un enlace de invitación abre UNIRSE."
+msgid "Plays a game with other devices over the network, each one running its own console. REMOTE PLAY gets a LINK mode. Joining a room from its link works without this."
+msgstr "Juega con otros dispositivos por la red, cada uno con su propia consola. JUGAR A DISTANCIA gana un modo LINK. Entrar a una sala con su enlace funciona sin esto."
 
 msgctxt "experimental_run_ahead_help"
 msgid "Passes the RUN-AHEAD setting to cores that have a run-ahead of their own. Its row shows in SETTINGS > LATENCY, in the app and on the web page."
@@ -5891,10 +5891,6 @@ msgstr "%s SE UNIÓ A LA SESIÓN"
 msgctxt "status_guest_left"
 msgid "%s LEFT THE SESSION"
 msgstr "%s SALIÓ DE LA SESIÓN"
-
-msgctxt "status_guest_link"
-msgid "REMOTE PLAY UNSUPPORTED, USE PICCOLETTO"
-msgstr "JUEGO REMOTO NO DISPONIBLE, USA PICCOLETTO"
 
 msgctxt "guests_mode"
 msgid "MODE"

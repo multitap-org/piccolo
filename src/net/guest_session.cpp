@@ -51,6 +51,34 @@ std::string guest_session_beacon_host(const char* setting_text)
     return name;
 }
 
+std::string guest_session_core_id(const char* core_path)
+{
+    std::string name = core_path;
+    size_t slash = name.find_last_of("/\\");
+    if (slash != std::string::npos)
+    {
+        name = name.substr(slash + 1);
+    }
+    size_t dot = name.find('.');
+    if (dot != std::string::npos)
+    {
+        name.resize(dot);
+    }
+    size_t libretro = name.find("_libretro");
+    if (libretro != std::string::npos)
+    {
+        name.resize(libretro);
+    }
+    for (char& c : name)
+    {
+        if (c >= 'A' && c <= 'Z')
+        {
+            c = static_cast<char>(c - 'A' + 'a');
+        }
+    }
+    return name;
+}
+
 bool guest_session_make_link(GuestSession* session, NetAccess* access, const char* beacon_host,
                              const char* core_path, const char* content_path, const NetGuestNetplayRoom* netplay,
                              uint64_t now_ms)
@@ -77,8 +105,22 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
     session->netplay = netplay != nullptr;
     session->link = link;
     // Every room's link is the beacon's page (https://), so it opens in any
-    // browser (Andrés, 2026-12-28); piccolo reads it too.
-    net_guest_link_url(&link, beacon_host, session->link_text, sizeof(session->link_text));
+    // browser (Andrés, 2026-12-28); piccolo reads it too. A LINK room's names
+    // its mode and core, so the page offers piccolo (and piccolo in the
+    // browser with that core) instead of piccoletto.
+    if (session->netplay)
+    {
+        std::string core = guest_session_core_id(core_path);
+        if (net_guest_link_url_link_room(&link, beacon_host, core.c_str(), session->link_text,
+                                         sizeof(session->link_text)) == 0)
+        {
+            net_guest_link_url(&link, beacon_host, session->link_text, sizeof(session->link_text));
+        }
+    }
+    else
+    {
+        net_guest_link_url(&link, beacon_host, session->link_text, sizeof(session->link_text));
+    }
     net_guest_link_wipe(&link);
     if (!session->live)
     {

@@ -512,6 +512,18 @@ void app_web_press(App* app, UiActions* actions)
 // Once the game runs: the network on for this run (nothing saved), a link
 // with two players and no spectators, its guests beside port 1; the page
 // reads the link and its QR when they show (WebShell::invite_link, invite_qr).
+// The page's #join= link: to the links, as one passed to the program
+// (app_guest.cpp's handle_links opens JOIN with it).
+static void follow_join(App* app)
+{
+    WebShell* shell = &app->web.shell;
+    if (!shell->join_link.empty())
+    {
+        app_links_push(&app->links, shell->join_link.c_str());
+        shell->join_link.clear();
+    }
+}
+
 static void follow_invite(App* app)
 {
     WebShell* shell = &app->web.shell;
@@ -565,6 +577,7 @@ void app_web_update(App* app)
     if (PICCOLO_BROWSER)
     {
         follow_invite(app);
+        follow_join(app);
     }
     if (!PICCOLO_BROWSER || !web_shell_busy(&app->web.shell, now))
     {

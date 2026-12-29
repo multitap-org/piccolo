@@ -125,6 +125,11 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
 // MODE's LINK can be offered: NETPLAY is on and the running core gave the
 // netpacket interface.
 bool guest_session_link_offered(bool netplay_feature, bool core_netpacket);
+
+// A core's name in links and in Play's folders: its file name without the
+// folder, the extension and "_libretro", in lowercase
+// ("/cores/lotusgba_libretro.so" -> "lotusgba").
+std::string guest_session_core_id(const char* core_path);
 // The mode CREATE LINK opens now: the one chosen, STREAM when LINK isn't offered.
 GuestSessionMode guest_session_mode_now(const GuestSession* session, bool link_offered);
 // MODE chosen. True when a live link is of the other mode now: the app ends

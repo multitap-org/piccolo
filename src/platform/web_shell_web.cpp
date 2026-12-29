@@ -45,6 +45,19 @@ extern "C" EMSCRIPTEN_KEEPALIVE const char* piccolo_web_invite_qr()
     return shell != nullptr ? shell->invite_qr : "";
 }
 
+// The page's #join= link (a netplay room): taken by app_web.cpp's next
+// frame. 0: main() hasn't attached the shell yet, the page asks again.
+extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_join(const char* link)
+{
+    WebShell* shell = web_shell_attached();
+    if (shell == nullptr || link == nullptr)
+    {
+        return 0;
+    }
+    shell->join_link = link;
+    return 1;
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_command(int32_t command, int32_t a, int32_t b, const char* key,
                                                            const char* text)
 {

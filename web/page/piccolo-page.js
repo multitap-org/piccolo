@@ -131,6 +131,7 @@ function piccolo_page_start() {
       piccolo_files_start();
       piccolo_page_open_linked_game();
       piccolo_page_invite();
+      piccolo_page_join();
     },
   });
 }
@@ -158,6 +159,25 @@ async function piccolo_page_open_linked_game() {
   } catch (error) {
     console.log('piccolo: could not open ' + url.href + ': ' + error.message);
   }
+}
+
+// #join=<room>.<token>[&b=<beacon>]: the beacon's join page sends a netplay
+// LINK room's guests to this core's page with it. piccolo opens JOIN with it
+// (the token goes nowhere but to piccolo), and the hash is cleared so a
+// reload doesn't join again.
+function piccolo_page_join() {
+  const join = /^#join=([a-z2-7]{13})\.([a-z2-7]{26})(&b=[a-z0-9.:-]{1,253})?$/i.exec(location.hash);
+  if (join === null || typeof Module._piccolo_web_join !== 'function') {
+    return;
+  }
+  // As piccolo's own link, which its links take (piccolo://join/<room>#<token>).
+  const link = 'piccolo://join/' + join[1] + '#' + join[2] + (join[3] || '');
+  history.replaceState(null, '', location.pathname + location.search);
+  const timer = setInterval(function () {
+    if (Module.ccall('piccolo_web_join', 'number', ['string'], [link]) === 1) {
+      clearInterval(timer);
+    }
+  }, 250);
 }
 
 // ?invite (with ?game, in a frame of this same site): piccolo makes a guest

@@ -82,6 +82,10 @@ struct WebShell
     bool              invite = false;
     const char*       invite_link = "";
     const char*       invite_qr = "";      // its QR ("0101/1100/...": dark modules, rows by /)
+    // The page's #join=<room>.<token>[&b=<beacon>] (the beacon's join page
+    // sends a netplay LINK room's guests here, with the host's core), as the
+    // piccolo://join link it stands for: handed to piccolo's links.
+    std::string       join_link;
 };
 
 // What the documents tell, this frame.

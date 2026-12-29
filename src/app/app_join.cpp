@@ -284,8 +284,7 @@ static void follow_game(App* app, uint64_t now_ms)
 }
 
 // Once a loop, after net_update: the connection's events, the core check,
-// our game, and a join that ended or whose host left. NETPLAY turned off
-// leaves the room (a game that runs goes on alone).
+// our game, and a join that ended or whose host left.
 void app_join_update(App* app)
 {
     AppJoin* join = &app->join;
@@ -294,15 +293,6 @@ void app_join_update(App* app)
         return;
     }
     uint64_t now_ms = SDL_GetTicks();
-    if (!settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_NETPLAY))
-    {
-        if (link_join_in_game(&join->join))
-        {
-            tell_stopped(app);
-        }
-        finish(app, piccolo_text(&app->strings, Str::status_join_left));
-        return;
-    }
     if (join->service_running)
     {
         take_events(app, now_ms);
