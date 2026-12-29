@@ -458,6 +458,13 @@ void app_join_apply(App* app, const JoinWindowAction* action)
 void app_join_window_closed(App* app)
 {
     AppJoin* join = &app->join;
+    if (join->join.step == LinkJoinStep::starting)
+    {
+        // JOIN closed it to start our game: the stack's closing as that game
+        // starts is no CANCEL (the start's end is followed in follow_game).
+        join->window.open = false;
+        return;
+    }
     join->window.open = false;
     link_join_cancel(&join->join, SDL_GetTicks());   // (ended: app_join_update finishes it)
 }
