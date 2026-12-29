@@ -1,4 +1,4 @@
-// Checks REMOTE PLAY's guest-link session (guest_session.h) with no window and
+// Checks NETPLAY's guest-link session (guest_session.h) with no window and
 // no network: the card's title, the beacon's host name, whether a game is the
 // session's, the preparing time-out and the card's refresh timing (driven on a
 // NetAccess that was never started, with no beacon: the card's upload fails at

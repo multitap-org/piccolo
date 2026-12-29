@@ -88,7 +88,7 @@ static void test_context()
     ui_open(&state, UiLayer::quick_menu);
     uint32_t changes = state.changes;
     ui_open(&state, UiLayer::guest);
-    check(state.changes == changes + 1, "REMOTE PLAY over QUICK MENU takes the input");
+    check(state.changes == changes + 1, "NETPLAY over QUICK MENU takes the input");
     ui_open(&state, UiLayer::main_menu);
     check(ui_menu_shown(&state), "MAIN MENU over QUICK MENU shows");
     ui_open(&state, UiLayer::quick_menu);
@@ -267,7 +267,7 @@ static void test_quick_menu_resumes()
     check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::background), "quick menu: other causes stay");
 }
 
-// REMOTE PLAY TOGETHER from QUICK MENU: over it, and back to it.
+// NETPLAY from QUICK MENU: over it, and back to it.
 static void test_window_from_quick_menu()
 {
     UiFacts facts = {};

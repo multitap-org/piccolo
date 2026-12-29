@@ -134,7 +134,7 @@ static void write_invite(WebDocument* document, const Localization* strings, con
     {
         // The page copies it itself: a browser allows that only right after the press.
         open_row(document, "remote:copy", "copy", piccolo_text(strings, Str::guests_copy_link),
-                 piccolo_text(strings, Str::guests_link_tip));
+                 piccolo_text(strings, session->netplay ? Str::guests_link_tip_netplay : Str::guests_link_tip));
         web_document_string(document, "copied", piccolo_text(strings, Str::guests_copied));
         web_document_close(document, '}');
         write_action(document, "remote:refresh", piccolo_text(strings, Str::guests_new), piccolo_text(strings, Str::guests_new_tip));

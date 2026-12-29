@@ -400,7 +400,7 @@ static void test_quick_menu()
     check(!frame(&page).quick.slot_picked, "there is no slot 12");
     send(&page, WebShellCommand::run, 0, "quick:tab", "remote");
     WebShellAction tab = frame(&page);
-    check(tab.quick.tab && tab.quick.press == QuickMenuPress::invite, "REMOTE PLAY: the link's title and picture are asked for");
+    check(tab.quick.tab && tab.quick.press == QuickMenuPress::invite, "NETPLAY: the link's title and picture are asked for");
     send(&page, WebShellCommand::run, 0, "quick:tab", "picture");
     tab = frame(&page);
     check(tab.quick.tab && tab.quick.page == QuickMenuPage::picture, "a tab of the page's");
