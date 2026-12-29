@@ -82,7 +82,8 @@ void lan_rooms_rows(const NetRoomList* list, const std::vector<std::string>* cor
     for (uint32_t i = 0; i < list->count; i++)
     {
         const NetFoundRoom* found = &list->found[i];
-        if (found->room.mode != static_cast<uint8_t>(NetGuestNetplayMode::link) ||
+        bool rollback = found->room.mode == static_cast<uint8_t>(NetGuestNetplayMode::rollback);
+        if ((!rollback && found->room.mode != static_cast<uint8_t>(NetGuestNetplayMode::link)) ||
             !core_installed(cores, found->room.core_name))
         {
             continue;
@@ -93,6 +94,7 @@ void lan_rooms_rows(const NetRoomList* list, const std::vector<std::string>* cor
         std::snprintf(row.host, sizeof(row.host), "%s", found->room.host_name);
         std::snprintf(row.game, sizeof(row.game), "%s", found->room.game);
         std::snprintf(row.core, sizeof(row.core), "%s", found->room.core_name);
+        row.rollback = rollback;
         row.seats_free = found->room.seats_free;
         row.seats = found->room.seats;
         row.ping_ms = found->room.round_trip_ms;

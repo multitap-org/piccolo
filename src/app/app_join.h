@@ -27,7 +27,7 @@ struct AppJoin
     JoinWindow       window;
     NetClientService service;                // the connection to the room's host, while service_running
     bool             service_running = false;
-    bool             netpacket_net = false;  // our game's netpacket is on the network (netplay_link_on as a client)
+    bool             netpacket_net = false;  // our game is on the network (app_netplay_on as the seat's guest)
     bool             picking = false;        // LOAD GAME is open for PICK GAME
     uint64_t         checked_ms = 0;         // when the room's core was last looked for (again while it's missing)
     uint32_t         pressed_starts = 0;     // AppFiles::game_starts when JOIN was pressed

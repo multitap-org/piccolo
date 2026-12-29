@@ -183,6 +183,7 @@ set(PICCOLO_SOURCES
     src/app/app_continue.cpp
     src/app/app_prepare.cpp
     src/app/app_debug.cpp
+    src/app/app_rollback.cpp
     src/app/app_second.cpp
     src/app/app_link_ui.cpp
     src/app/app_log.cpp
@@ -296,6 +297,7 @@ set(PICCOLO_SOURCES
     src/net/net_remote.cpp
     src/net/netplay_link.cpp
     src/net/pairing.cpp
+    src/net/rollback_play.cpp
     src/net/session_switch.cpp
     src/net/share_browser.cpp
     src/net/share_connect.cpp
@@ -526,7 +528,7 @@ endif()
 add_library(multitap_dep_qrcodegen STATIC "${MULTITAP_DEPS_DIR}/qrcodegen/c/qrcodegen.c")
 target_include_directories(multitap_dep_qrcodegen SYSTEM PUBLIC "${MULTITAP_DEPS_DIR}/qrcodegen/c")
 
-target_link_libraries(piccolo PRIVATE frontend_libretro frontend_net retroui multitap_dep_qrcodegen)
+target_link_libraries(piccolo PRIVATE frontend_libretro frontend_net retroui multitap_dep_qrcodegen multitap_dep_miniz)
 # The guest links' card goes up with net_http (where there's a backend).
 if(TARGET frontend_download)
     target_link_libraries(piccolo PRIVATE frontend_download)
@@ -798,6 +800,17 @@ if(MULTITAP_BUILD_TESTS)
         piccolo_add_test(dvr_widget SOURCES tests/dvr_widget_test.cpp src/widgets/dvr_widget.cpp src/ui/button_names.cpp src/ui/button_guide.cpp
                          LIBS piccolo_logic retroui frontend_libretro SDL3::SDL3 ARGS "$<TARGET_FILE:test_core>"
                          PASS "dvr widget: all checks passed")
+        # NETPLAY's ROLLBACK: two devices, each its own copy of the test core, over a made-up network that
+        # delays, loses and shuffles packets; no window and no sockets.
+        piccolo_add_test(rollback_play SOURCES tests/rollback_play_test.cpp src/net/rollback_play.cpp
+                         LIBS frontend_common frontend_net frontend_libretro host_libretro
+                         ARGS "$<TARGET_FILE:test_core>" "${CMAKE_CURRENT_BINARY_DIR}/rollback_play_test"
+                         PASS "rollback play: all checks passed")
+        # The same over the real services (UDP on loopback, their threads), a few seconds in real time.
+        piccolo_add_test(rollback_net SOURCES tests/rollback_net_test.cpp src/net/rollback_play.cpp
+                         LIBS frontend_common frontend_net frontend_libretro host_libretro
+                         ARGS "$<TARGET_FILE:test_core>" "${CMAKE_CURRENT_BINARY_DIR}/rollback_net_test"
+                         PASS "rollback net: all checks passed")
     endif()
 
     # The shaders' own parameters: the values by shader and SCOPE, and their order.

@@ -30,6 +30,12 @@
 // False when a text can't travel (too long, not printable ASCII).
 bool netplay_link_core(const LibretroHost* host, const char* build, NetGuestCore* core);
 
+// The game that runs as a ROLLBACK room says it: its file's CRC-32 and size
+// (of a disc image, the first NETPLAY_GAME_CRC_BYTES: enough to tell two
+// apart, and quick) and its name. Reads the file when the core loaded it by itself.
+constexpr size_t NETPLAY_GAME_CRC_BYTES = 32 * 1024 * 1024;
+bool netplay_link_game(const LibretroHost* host, NetGuestGame* game);
+
 // The core downloader's build id of the core file `file_name` in
 // `cores_directory` (its installed.cfg), read from disk: the downloader
 // itself reads that list only once CORE MANAGER opens. "" when unknown (a

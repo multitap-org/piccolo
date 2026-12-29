@@ -31,8 +31,11 @@
 // core on its own device, with its own game and save, and the cores'
 // netpacket crosses the network (the app hands it to host-libretro:
 // app_guest.cpp). LINK is offered only while NETPLAY is on and the running
-// core gave the netpacket interface (guest_session_link_offered); a room
-// takes NET_GUEST_NETPLAY_SEATS guests, piccolo only. The mode is chosen
+// core gave the netpacket interface (guest_session_offered); a room
+// takes NET_GUEST_NETPLAY_SEATS guests, piccolo only. ROLLBACK (Andrés,
+// 2026-12-29) is a netplay room too, for one more player: the host's game
+// runs on both devices and only the pads cross (rollback_play.h). It is
+// offered for a core whose states can be sent. The mode is chosen
 // before CREATE LINK; changed with a link live, that link ends (its guests
 // are told) and a new one opens in the new mode.
 //
@@ -53,13 +56,25 @@ enum class GuestSessionMode
 {
     stream,   // guests stream the game in piccoletto (the guest links as they were before LINK)
     link,     // a netplay LINK room: each guest runs its own console
+    rollback, // a netplay ROLLBACK room: the same game on both devices, only the pads cross
+};
+
+// ROLLBACK's guests: 2 players, the host is the first.
+constexpr uint8_t GUEST_SESSION_ROLLBACK_SEATS = 1;
+
+// What MODE offers besides STREAM.
+struct GuestSessionOffer
+{
+    bool link = false;
+    bool rollback = false;
 };
 
 struct GuestSession
 {
     bool     live = false;                       // a link is open on the NetAccess
-    GuestSessionMode mode = GuestSessionMode::stream;   // MODE, kept for CREATE LINK (LINK only when offered)
-    bool     netplay = false;                    // the live link is a LINK room
+    GuestSessionMode mode = GuestSessionMode::stream;   // MODE, kept for CREATE LINK (LINK and ROLLBACK only when offered)
+    GuestSessionMode live_mode = GuestSessionMode::stream;   // the live link's
+    bool     netplay = false;                    // the live link is a netplay room (LINK or ROLLBACK)
     char     title[NET_GUEST_MAX_TITLE + 1] = {};
     int32_t  players = 2;                        // PLAYERS: guests that play (Andrés, 2026-12-18)
     int32_t  spectators = 0;                     // SPECTATORS: guests that only watch
@@ -115,27 +130,28 @@ std::string guest_session_beacon_host(const char* setting_text);
 // CREATE LINK (or REFRESH LINK), under the network lock: opens a link on
 // `access` with the session's PLAYERS and SPECTATORS, and starts preparing it. The
 // session belongs to `core_path` / `content_path` when it wasn't live.
-// `netplay`: a LINK room with our core (nullptr: STREAM); a room has
-// NET_GUEST_NETPLAY_SEATS seats whatever PLAYERS says. False when no link
+// `netplay`: a netplay room with our core (nullptr: STREAM), its mode and its
+// seats, whatever PLAYERS says. False when no link
 // could be made (no randomness).
 bool guest_session_make_link(GuestSession* session, NetAccess* access, const char* beacon_host,
                              const char* core_path, const char* content_path, const NetGuestNetplayRoom* netplay,
                              uint64_t now_ms);
 
-// MODE's LINK can be offered: NETPLAY is on and the running core gave the
-// netpacket interface.
-bool guest_session_link_offered(bool netplay_feature, bool core_netpacket);
+// What MODE can offer: nothing but STREAM unless NETPLAY is on; LINK when the
+// running core gave the netpacket interface, ROLLBACK when its states can be sent.
+GuestSessionOffer guest_session_offered(bool netplay_feature, bool core_netpacket, bool core_states);
+bool guest_session_mode_offered(const GuestSessionOffer* offer, GuestSessionMode mode);
 
 // A core's name in links and in Play's folders: its file name without the
 // folder, the extension and "_libretro", in lowercase
 // ("/cores/lotusgba_libretro.so" -> "lotusgba").
 std::string guest_session_core_id(const char* core_path);
-// The mode CREATE LINK opens now: the one chosen, STREAM when LINK isn't offered.
-GuestSessionMode guest_session_mode_now(const GuestSession* session, bool link_offered);
+// The mode CREATE LINK opens now: the one chosen, STREAM when that isn't offered.
+GuestSessionMode guest_session_mode_now(const GuestSession* session, const GuestSessionOffer* offer);
 // MODE chosen. True when a live link is of the other mode now: the app ends
 // it and opens a new one (guest_session_end, then CREATE LINK).
-bool guest_session_set_mode(GuestSession* session, GuestSessionMode mode, bool link_offered);
-// A live LINK room whose reason went (NETPLAY turned off): it must end.
+bool guest_session_set_mode(GuestSession* session, GuestSessionMode mode, const GuestSessionOffer* offer);
+// A live netplay room whose reason went (NETPLAY turned off): it must end.
 bool guest_session_netplay_lost(const GuestSession* session, bool netplay_feature);
 
 // The game is the one the session belongs to (a hard reset keeps it).

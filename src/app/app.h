@@ -29,6 +29,7 @@
 #include "app_game.h"
 #include "app_guest.h"
 #include "app_join.h"
+#include "app_rollback.h"
 #include "app_input.h"
 #include "app_menus.h"
 #include "app_net.h"
@@ -100,7 +101,8 @@ struct App
     AppSavestates    savestates;
     AppScreenshots   screenshots;
     AppGuest         guest;
-    AppJoin          join;            // JOIN: a netplay LINK room joined by its link (app_join.h)
+    AppJoin          join;            // JOIN: a netplay room joined by its link (app_join.h)
+    AppRollback      rollback;        // NETPLAY's ROLLBACK mode, hosted or joined (app_rollback.h)
     AppShare         share;
     AppPair          pair;    // TOOLS > PAIR (app_pair.h)
     AppPicture       picture;

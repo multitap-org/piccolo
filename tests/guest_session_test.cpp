@@ -172,18 +172,21 @@ static void test_preparing_and_refresh()
 // changed with a link live asks for a new link.
 static void test_mode()
 {
-    check(guest_session_link_offered(true, true), "LINK offered: NETPLAY on, the core gives netpacket");
-    check(!guest_session_link_offered(false, true), "NETPLAY off: no LINK");
-    check(!guest_session_link_offered(true, false), "a core without netpacket: no LINK");
+    const GuestSessionOffer offer = guest_session_offered(true, true, true);
+    const GuestSessionOffer nothing = guest_session_offered(false, true, true);
+    check(offer.link && offer.rollback, "LINK and ROLLBACK offered: NETPLAY on, the core gives netpacket and states");
+    check(!nothing.link && !nothing.rollback, "NETPLAY off: STREAM only");
+    check(!guest_session_offered(true, false, true).link, "a core without netpacket: no LINK");
+    check(!guest_session_offered(true, true, false).rollback, "a core without states to send: no ROLLBACK");
 
     GuestSession session;
-    check(guest_session_mode_now(&session, true) == GuestSessionMode::stream, "STREAM by default");
-    check(!guest_session_set_mode(&session, GuestSessionMode::link, false) && session.mode == GuestSessionMode::stream,
+    check(guest_session_mode_now(&session, &offer) == GuestSessionMode::stream, "STREAM by default");
+    check(!guest_session_set_mode(&session, GuestSessionMode::link, &nothing) && session.mode == GuestSessionMode::stream,
           "LINK not offered: it can't be chosen");
-    check(!guest_session_set_mode(&session, GuestSessionMode::link, true) && session.mode == GuestSessionMode::link,
+    check(!guest_session_set_mode(&session, GuestSessionMode::link, &offer) && session.mode == GuestSessionMode::link,
           "LINK chosen with no link: kept for CREATE LINK, nothing to remake");
-    check(guest_session_mode_now(&session, true) == GuestSessionMode::link, "CREATE LINK opens LINK");
-    check(guest_session_mode_now(&session, false) == GuestSessionMode::stream,
+    check(guest_session_mode_now(&session, &offer) == GuestSessionMode::link, "CREATE LINK opens LINK");
+    check(guest_session_mode_now(&session, &nothing) == GuestSessionMode::stream,
           "LINK chosen, then not offered (another core): CREATE LINK opens STREAM");
 
     g_access = NetAccess();
@@ -206,10 +209,10 @@ static void test_mode()
     check(g_access.guest_players == NET_GUEST_NETPLAY_SEATS && g_access.guest_spectators == 0,
           "a room's seats, whatever PLAYERS and SPECTATORS say");
     check(session.players == 1 && session.spectators == 2, "PLAYERS and SPECTATORS are kept for STREAM");
-    check(!guest_session_set_mode(&session, GuestSessionMode::link, true), "LINK again on a LINK room: nothing");
+    check(!guest_session_set_mode(&session, GuestSessionMode::link, &offer), "LINK again on a LINK room: nothing");
     check(!guest_session_netplay_lost(&session, true), "NETPLAY on: the room stays");
     check(guest_session_netplay_lost(&session, false), "NETPLAY off: the room must end");
-    check(guest_session_set_mode(&session, GuestSessionMode::stream, true) && session.mode == GuestSessionMode::stream,
+    check(guest_session_set_mode(&session, GuestSessionMode::stream, &offer) && session.mode == GuestSessionMode::stream,
           "STREAM with a LINK room live: a new link is due");
     guest_session_end(&session, &g_access);
     guest_card_finish(&session.card);
@@ -219,9 +222,23 @@ static void test_mode()
                                   NOW + 1),
           "then a STREAM link");
     check(!session.netplay && !g_access.netplay && g_access.guest_players == 1, "STREAM: PLAYERS again, no room");
-    check(guest_session_set_mode(&session, GuestSessionMode::link, true), "LINK with a STREAM link live: a new link is due");
+    check(guest_session_set_mode(&session, GuestSessionMode::link, &offer), "LINK with a STREAM link live: a new link is due");
     guest_session_end(&session, &g_access);
     guest_card_finish(&session.card);
+
+    room.mode = NetGuestNetplayMode::rollback;
+    room.seats = GUEST_SESSION_ROLLBACK_SEATS;
+    net_guest_game_set(&room.game, 0x12345678, 4096, "Tetris");
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", &room, NOW + 2),
+          "a ROLLBACK room is made");
+    check(session.netplay && session.live_mode == GuestSessionMode::rollback && g_access.guest_players == 1 &&
+              g_access.netplay_room.mode == NetGuestNetplayMode::rollback && g_access.netplay_room.game.crc == 0x12345678,
+          "the NetAccess has its mode, its seat and its game");
+    check(std::strstr(session.link_text, "&m=rollback&c=m") != nullptr, "its link says the mode");
+    check(guest_session_set_mode(&session, GuestSessionMode::link, &offer), "LINK with a ROLLBACK room live: a new link is due");
+    guest_session_end(&session, &g_access);
+    guest_card_finish(&session.card);
+    check(session.live_mode == GuestSessionMode::stream, "end: no mode is live");
 }
 
 static void test_end()

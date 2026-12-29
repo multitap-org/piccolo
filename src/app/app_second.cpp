@@ -17,6 +17,7 @@
 #include "link_saves.h"
 #include "platform.h"
 #include "piccolo_settings.h"
+#include "app_rollback.h"
 #include "app_vhs.h"
 
 // A cable that didn't say how many consoles it joins: two, as every cable does.
@@ -415,7 +416,7 @@ void app_second_set_netplay(App* app, bool on)
 {
     if (on && !app->second.netplay)
     {
-        app_second_stop_all(app, "netplay's LINK mode has the game's netpacket");
+        app_second_stop_all(app, "the game is in a netplay room");
     }
     app->second.netplay = on;
 }
@@ -486,14 +487,14 @@ LinkConsoleError app_second_error(const App* app, uint32_t console)
 bool app_second_rewind_off(const App* app)
 {
     return game_running(app) &&
-           (app_second_linked(app) || (app->session.host != nullptr && libretro_host_linked(app->session.host)));
+           (app_second_linked(app) || app_rollback_tied(app) || (app->session.host != nullptr && libretro_host_linked(app->session.host)));
 }
 
 // Why, on a card, and the NO sign among the state icons.
 static void say_refused(App* app)
 {
     app->game.refused_ms = SDL_GetTicks();
-    set_status(app, piccolo_text(&app->strings, Str::second_no_rewind));
+    set_status(app, piccolo_text(&app->strings, app_rollback_tied(app) ? Str::status_rollback_disabled : Str::second_no_rewind));
 }
 
 bool app_second_refuse_rewind(App* app)
@@ -509,7 +510,7 @@ bool app_second_refuse_rewind(App* app)
 bool app_second_refuse_speed(App* app, bool fast_forward)
 {
     bool asked = fast_forward && app->session.host != nullptr && libretro_host_fast_forward_inhibited(app->session.host);
-    if (!app_second_rewind_off(app) || (!asked && !libretro_netpacket_net_linked(&app->second.session)))
+    if (!app_second_rewind_off(app) || (!asked && !app_rollback_tied(app) && !libretro_netpacket_net_linked(&app->second.session)))
     {
         return false;
     }

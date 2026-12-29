@@ -658,8 +658,9 @@ static void test_quick_remote()
 
     // A LINK room (NETPLAY on, the core gave netpacket): MODE, the consoles
     // in place of PLAYERS and SPECTATORS, each guest by its console.
-    guests.link_offered = true;
+    guests.offered.link = true;
     session.mode = GuestSessionMode::link;
+    session.live_mode = GuestSessionMode::link;
     session.netplay = true;
     guests.guests[1].netplay_seat = 1;
     guests.guests[1].netplay_ready = true;
@@ -675,6 +676,18 @@ static void test_quick_remote()
     check(action.quick.guest.mode_changed && action.quick.guest.mode == GuestSessionMode::stream, "MODE to STREAM");
     send(&page, WebShellCommand::set, 0, "remote:mode", "link");
     check(!frame(&page).quick.guest.mode_changed, "... and the mode it is changes nothing");
+    send(&page, WebShellCommand::set, 0, "remote:mode", "rollback");
+    check(!frame(&page).quick.guest.mode_changed, "ROLLBACK isn't offered: nothing");
+
+    // A ROLLBACK room: one console, its players.
+    guests.offered.rollback = true;
+    session.live_mode = GuestSessionMode::rollback;
+    guest_window_set_room(&session, &guests);
+    page.now += WEB_SHELL_INTERVAL_MS;
+    frame(&page);
+    check(has(value_of(&page, "remote:mode"), "\"rollback\""), "a ROLLBACK room: MODE says so");
+    check(has(value_of(&page, "remote:guest:1"), "PLAYER 2"), "... a guest is a player");
+    check(has(value_of(&page, "remote:count"), "GUESTS 1 OF 1"), "... and there is one seat");
 }
 
 // The sidebar closed: nothing is written, and what was sent still runs.

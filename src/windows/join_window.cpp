@@ -59,7 +59,7 @@ static void draw_room(const JoinWindowState* state, JoinWindowAction* action)
     retro_ui_dim_text(piccolo_text(strings, Str::join_room), nullptr);
     retro_ui_same_line_at(column);
     retro_ui_text_format("%s %s", state->core_name, state->core_version);
-    std::snprintf(help, sizeof(help), piccolo_text(strings, Str::join_room_help), static_cast<int>(state->seat + 1u));
+    std::snprintf(help, sizeof(help), piccolo_text(strings, state->rollback ? Str::join_room_rollback_help : Str::join_room_help), static_cast<int>(state->seat + 1u));
     retro_ui_item_tooltip(help);
 
     retro_ui_separator_text(piccolo_text(strings, Str::join_core));
@@ -78,6 +78,12 @@ static void draw_room(const JoinWindowState* state, JoinWindowAction* action)
 
     retro_ui_separator_text(piccolo_text(strings, Str::join_game));
     const char* game = state->game[0] != '\0' ? state->game : piccolo_text(strings, Str::join_no_game);
+    if (state->host_game[0] != '\0')
+    {
+        std::snprintf(line, sizeof(line), piccolo_text(strings, Str::join_host_game), state->host_game);
+        retro_ui_text_wrapped(line);
+    }
+    Str pick_help = state->rollback ? Str::join_pick_rollback_help : Str::join_pick_help;
     float pick_width = retro_ui_button_width(piccolo_text(strings, Str::join_pick));
     if (state->game[0] != '\0')
     {
@@ -93,7 +99,7 @@ static void draw_room(const JoinWindowState* state, JoinWindowAction* action)
     {
         action->press = JoinWindowPress::pick_game;
     }
-    retro_ui_disabled_item_tooltip(piccolo_text(strings, state->may_pick ? Str::join_pick_help : Str::join_pick_blocked));
+    retro_ui_disabled_item_tooltip(piccolo_text(strings, state->may_pick ? pick_help : Str::join_pick_blocked));
     retro_ui_end_disabled();
 }
 

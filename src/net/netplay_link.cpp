@@ -1,5 +1,10 @@
 #include "netplay_link.h"
 
+#include <vector>
+
+#include "host_fs.h"
+#include "host_log.h"
+#include "miniz.h"
 #include "settings_file.h"
 
 // The core downloader's list of what it installed, beside the cores
@@ -11,6 +16,42 @@ bool netplay_link_core(const LibretroHost* host, const char* build, NetGuestCore
     const char* name = host->system_info.library_name != nullptr ? host->system_info.library_name : "";
     const char* version = host->system_info.library_version != nullptr ? host->system_info.library_version : "";
     return net_guest_core_set(core, name, version, build);
+}
+
+bool netplay_link_game(const LibretroHost* host, NetGuestGame* game)
+{
+    if (host->content_data != nullptr)
+    {
+        size_t size = host->content_size < NETPLAY_GAME_CRC_BYTES ? host->content_size : NETPLAY_GAME_CRC_BYTES;
+        uint32_t crc = static_cast<uint32_t>(mz_crc32(MZ_CRC32_INIT, host->content_data, size));
+        net_guest_game_set(game, crc, host->content_size, host->game_name);
+        return true;
+    }
+    if (host->content_path[0] == '\0')
+    {
+        net_guest_game_set(game, 0, 0, host->game_name);   // a core that runs without one
+        return true;
+    }
+    uint64_t size = 0;
+    uint64_t mtime = 0;
+    HostFsFile* file = host_fs_file_info(host->content_path, &size, &mtime) ? host_fs_open_read(host->content_path, 0) : nullptr;
+    if (file == nullptr)
+    {
+        host_log(LogLevel::error, "Netplay: %s can't be read to tell which game it is", host->content_path);
+        return false;
+    }
+    std::vector<uint8_t> chunk(256 * 1024);
+    mz_ulong crc = MZ_CRC32_INIT;
+    size_t done = 0;
+    size_t read = 0;
+    while (done < NETPLAY_GAME_CRC_BYTES && host_fs_file_read(file, chunk.data(), chunk.size(), &read) && read > 0)
+    {
+        crc = mz_crc32(crc, chunk.data(), read);
+        done += read;
+    }
+    host_fs_file_close(file);
+    net_guest_game_set(game, static_cast<uint32_t>(crc), size, host->game_name);
+    return true;
 }
 
 std::string netplay_link_installed_build(const char* cores_directory, const char* file_name)

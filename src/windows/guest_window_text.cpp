@@ -34,21 +34,79 @@ bool guest_window_shows_link(const GuestSession* session, const GuestWindowState
     {
         return session->netplay;
     }
-    return guest_session_mode_now(session, state->link_offered) == GuestSessionMode::link;
+    return guest_session_mode_now(session, &state->offered) != GuestSessionMode::stream;
 }
 
 bool guest_window_shows_mode(const GuestSession* session, const GuestWindowState* state)
 {
-    return state->link_offered || session->netplay;
+    return state->offered.link || state->offered.rollback || session->netplay;
 }
 
 GuestSessionMode guest_window_mode(const GuestSession* session, const GuestWindowState* state)
 {
     if (session->live)
     {
-        return session->netplay ? GuestSessionMode::link : GuestSessionMode::stream;
+        return session->live_mode;
     }
-    return guest_session_mode_now(session, state->link_offered);
+    return guest_session_mode_now(session, &state->offered);
+}
+
+uint32_t guest_window_modes(const GuestSession* session, const GuestWindowState* state, GuestSessionMode modes[GUEST_WINDOW_MODES])
+{
+    const GuestSessionMode all[GUEST_WINDOW_MODES] = {GuestSessionMode::stream, GuestSessionMode::link, GuestSessionMode::rollback};
+    GuestSessionMode now = guest_window_mode(session, state);
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < GUEST_WINDOW_MODES; i++)
+    {
+        if (all[i] == now || guest_session_mode_offered(&state->offered, all[i]))
+        {
+            modes[count++] = all[i];
+        }
+    }
+    return count;
+}
+
+Str guest_window_mode_name(GuestSessionMode mode)
+{
+    switch (mode)
+    {
+    case GuestSessionMode::link:
+        return Str::guests_mode_link;
+    case GuestSessionMode::rollback:
+        return Str::guests_mode_rollback;
+    case GuestSessionMode::stream:
+        break;
+    }
+    return Str::guests_mode_stream;
+}
+
+Str guest_window_mode_text(GuestSessionMode mode)
+{
+    switch (mode)
+    {
+    case GuestSessionMode::link:
+        return Str::guests_mode_link_help;
+    case GuestSessionMode::rollback:
+        return Str::guests_mode_rollback_help;
+    case GuestSessionMode::stream:
+        break;
+    }
+    return Str::guests_mode_stream_help;
+}
+
+Str guest_window_link_tip(const GuestSession* session)
+{
+    if (session->live_mode == GuestSessionMode::rollback)
+    {
+        return Str::guests_link_tip_rollback;
+    }
+    return session->netplay ? Str::guests_link_tip_netplay : Str::guests_link_tip;
+}
+
+void guest_window_set_room(const GuestSession* session, GuestWindowState* state)
+{
+    state->players = guest_window_mode(session, state) == GuestSessionMode::rollback;
+    state->room_seats = state->players ? GUEST_SESSION_ROLLBACK_SEATS : NET_GUEST_NETPLAY_SEATS;
 }
 
 void guest_window_mode_help(const GuestSession* session, const GuestWindowState* state, char* out, size_t out_size)
@@ -56,7 +114,7 @@ void guest_window_mode_help(const GuestSession* session, const GuestWindowState*
     const Localization* strings = state->strings;
     GuestSessionMode mode = guest_window_mode(session, state);
     std::snprintf(out, out_size, "%s%s%s",
-                  piccolo_text(strings, mode == GuestSessionMode::link ? Str::guests_mode_link_help : Str::guests_mode_stream_help),
+                  piccolo_text(strings, guest_window_mode_text(mode)),
                   session->live ? " " : "", session->live ? piccolo_text(strings, Str::guests_mode_live_help) : "");
 }
 
@@ -68,9 +126,9 @@ void guest_window_link_count(const GuestWindowState* state, char* out, size_t ou
         seated += state->guests[peer].present && state->guests[peer].netplay_seat != 0 ? 1u : 0u;
     }
     const Localization* strings = state->strings;
-    bool full = seated >= NET_GUEST_NETPLAY_SEATS;
+    bool full = seated >= state->room_seats;
     std::snprintf(out, out_size, "%s %u %s %u%s%s", piccolo_text(strings, Str::guests_section), static_cast<unsigned>(seated),
-                  piccolo_text(strings, Str::guests_of), static_cast<unsigned>(NET_GUEST_NETPLAY_SEATS), full ? "   " : "",
+                  piccolo_text(strings, Str::guests_of), static_cast<unsigned>(state->room_seats), full ? "   " : "",
                   full ? piccolo_text(strings, Str::guests_full) : "");
 }
 
@@ -83,6 +141,6 @@ void guest_window_link_role(const GuestWindowState* state, const GuestWindowGues
         std::snprintf(out, out_size, "%s", piccolo_text(strings, doing));
         return;
     }
-    std::snprintf(out, out_size, "%s %u · %s", piccolo_text(strings, Str::guests_console),
+    std::snprintf(out, out_size, "%s %u · %s", piccolo_text(strings, state->players ? Str::guests_player : Str::guests_console),
                   static_cast<unsigned>(guest->netplay_seat + 1u), piccolo_text(strings, doing));
 }
