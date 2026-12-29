@@ -692,9 +692,10 @@ void hud_fill(App* app, UiView* view)
     // Beside PICTURE SETTINGS or PARAMETERS: over the game.
     float game_width = 0.0f;
     float game_height = 0.0f;
-    if (adjust_panel_room(app, &game_width, &game_height))
+    const AdjustPanel* panel = adjust_panel_shown(app);
+    if (panel != nullptr && adjust_panel_room(app, &game_width, &game_height))
     {
-        float panel_left = adjust_panel_shown(app)->panel_left;
+        float panel_left = panel->panel_left;
         area.right = (panel_left > 0.0f && panel_left < game_width ? panel_left : game_width) / block;
         area.bottom = game_height / block - HUD_VIEW_MARGIN;
     }

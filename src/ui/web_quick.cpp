@@ -566,7 +566,8 @@ void web_quick_live(WebDocument* document, const WebQuickView* view)
     {
         return;   // the slots are read while it is open
     }
-    web_document_string(document, "tab", tab_of(view->menu->page) != nullptr ? tab_of(view->menu->page)->id : TABS[0].id);
+    const QuickTab* tab = tab_of(view->menu->page);
+    web_document_string(document, "tab", tab != nullptr ? tab->id : TABS[0].id);
     web_document_int(document, "slot", view->menu->slot);
     web_document_string(document, "replace", piccolo_text(strings, Str::web_quick_replace_question));
     web_document_string(document, "empty", piccolo_text(strings, Str::quick_menu_empty));

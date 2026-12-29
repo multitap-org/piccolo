@@ -8,9 +8,8 @@ struct MenuItem
     int32_t     submenu = -1;   // MenuAction::submenu: the menu it opens (an index in MENUS)
 };
 
-// The menus items open, after the bar's in MENUS.
+// The menu an item opens, the first after the bar's in MENUS.
 constexpr int32_t MENU_VIDEO = 4;
-constexpr int32_t MENU_INPUT = 5;
 
 struct Menu
 {
@@ -107,7 +106,7 @@ static const Menu MENUS[] = {
     { Str::menu_tools,  TOOLS_ITEMS,  static_cast<int32_t>(sizeof(TOOLS_ITEMS) / sizeof(TOOLS_ITEMS[0])) },
     { Str::menu_misc,   MISC_ITEMS,   static_cast<int32_t>(sizeof(MISC_ITEMS) / sizeof(MISC_ITEMS[0])) },
     { Str::menu_video,  VIDEO_ITEMS,  static_cast<int32_t>(sizeof(VIDEO_ITEMS) / sizeof(VIDEO_ITEMS[0])) },   // MENU_VIDEO
-    { Str::menu_input,  INPUT_ITEMS,  static_cast<int32_t>(sizeof(INPUT_ITEMS) / sizeof(INPUT_ITEMS[0])) },   // MENU_INPUT
+    { Str::menu_input,  INPUT_ITEMS,  static_cast<int32_t>(sizeof(INPUT_ITEMS) / sizeof(INPUT_ITEMS[0])) },
 };
 
 constexpr int32_t MENU_TOTAL = static_cast<int32_t>(sizeof(MENUS) / sizeof(MENUS[0]));

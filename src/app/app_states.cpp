@@ -250,7 +250,7 @@ void save_state_on_exit(App* app)
         else if (host_fs_write_file(path, state.data(), state.size()))   // what the host filled, not the size asked before
         {
             record.saved = ContinueSaved::state;
-            SDL_Log("Save state on exit: %s (%zu bytes)", path, state.size());
+            SDL_Log("Save state on exit: %s (%u bytes)", path, static_cast<unsigned>(state.size()));
         }
         else
         {
