@@ -154,8 +154,29 @@ async function piccolo_files_fits(bytes) {
   }
 }
 
+// Games go in piccolo's games folder: made at the start, so uploads have a
+// place other than piccolo's own folder (its saves, states and settings).
+function piccolo_files_games_folder() {
+  return piccolo_files_join(multitap_storage.folder, 'games');
+}
+
+function piccolo_files_make_games_folder() {
+  try {
+    Module.FS.mkdir(piccolo_files_games_folder());
+  } catch (error) {
+    // Already there.
+  }
+}
+
+// An upload into piccolo's own folder goes to its games folder (Andrés,
+// 2026-12-29), and FILES shows it there.
 async function piccolo_files_upload(files) {
-  const folder = piccolo_files.folder;
+  let folder = piccolo_files.folder;
+  if (folder === multitap_storage.folder) {
+    piccolo_files_make_games_folder();
+    folder = piccolo_files_games_folder();
+    piccolo_files.folder = folder;
+  }
   for (const file of files) {
     if (!(await piccolo_files_fits(file.size))) {
       window.alert(piccolo_web_text('web_files_no_room', { name: file.name }));
@@ -336,6 +357,7 @@ function piccolo_files_set_open(open) {
 // From Module.onRuntimeInitialized (the filesystem exists).
 function piccolo_files_start() {
   piccolo_files.folder = multitap_storage.folder;
+  piccolo_files_make_games_folder();
   piccolo_files_element('ms-open').hidden = false;
   const input = piccolo_files_element('files-input');
   input.addEventListener('change', function () {
