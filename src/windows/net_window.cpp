@@ -152,24 +152,27 @@ void net_window_state(NetWindowState* state, const Settings* settings, const Loc
 // DEVICE ID: this device's key in short (net_key_fingerprint), the same the
 // other device shows when it pairs with this one. Not a field: it can't be
 // typed, only made again with REGENERATE, after a NO / YES question (every
-// pairing is lost; Andrés, 2026-12-20).
-static void draw_device_id(NetWindow* window, const NetWindowState* state, float label_width, NetWindowAction* action)
+// pairing is lost; Andrés, 2026-12-20). The button goes under it: next to it,
+// it covered the ID's end (Andrés, 2026-12-29).
+static void draw_device_id(NetWindow* window, const NetWindowState* state, const SettingsUiContext* rows, NetWindowAction* action)
 {
     const Localization* strings = state->strings;
     RetroUiRow row = {};
     row.id = "this_device";
     row.label = piccolo_text(strings, Str::net_this_device);
     row.help = piccolo_text(strings, Str::net_this_device_help);
-    row.label_width = label_width;
-    row.end_button = piccolo_text(strings, Str::net_regenerate);
-    row.end_button_help = piccolo_text(strings, Str::net_regenerate_help);
-    row.end_button_hidden = state->this_device[0] == '\0';   // no key yet: nothing to make again
+    row.label_width = settings_ui_value_column(rows);   // (no boxes: their room too)
     retro_ui_row_begin(&row);
     retro_ui_label(state->this_device[0] != '\0' ? state->this_device : "-");
-    if (retro_ui_row_end(&row))
+    settings_ui_to_value_column(rows);
+    retro_ui_begin_disabled(state->this_device[0] == '\0');   // no key yet: nothing to make again
+    if (retro_ui_button(piccolo_text(strings, Str::net_regenerate)))
     {
         window->regenerate_asking = true;
     }
+    retro_ui_end_disabled();
+    retro_ui_item_tooltip(piccolo_text(strings, Str::net_regenerate_help));
+    retro_ui_row_end(&row);
     RetroUiAnswer answer = net_caps_ui_question(strings, "net_regenerate", piccolo_text(strings, Str::net_regenerate_title),
                                                 piccolo_text(strings, Str::net_regenerate_text), window->regenerate_asking);
     if (answer == RetroUiAnswer::yes)
@@ -339,7 +342,7 @@ static void draw_internet(NetWindow* window, const NetWindowState* state, const 
     else
     {
         draw_beacon_server(window, state, rows);
-        draw_device_id(window, state, settings_ui_value_column(rows), action);   // (no boxes: their room too)
+        draw_device_id(window, state, rows, action);
         draw_beacon_status(state, settings_ui_value_column(rows));
     }
     retro_ui_end_disabled();
