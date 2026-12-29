@@ -89,6 +89,7 @@ static void finish(App* app, const char* status)
     join->host[0] = '\0';
     join->take_running = false;
     join->running_seen = 0;
+    join->other_game = false;
     if (status != nullptr)
     {
         set_status(app, status);
@@ -198,6 +199,7 @@ void app_join_prepare(App* app, const GameRoom* room)
     std::snprintf(join->host, sizeof(join->host), "%s", room->host);
     link_join_prepare(&join->join, &wanted, SDL_GetTicks());
     join->checked_ms = 0;
+    join->other_game = false;
     SDL_Log("Join: getting ready for \"%s\"'s room (%s)", room->host, room->core.library_name);
 }
 
@@ -731,6 +733,20 @@ void app_join_leave(App* app)
     finish(app, piccolo_text(&app->strings, Str::status_join_left));
 }
 
+// A ROLLBACK room takes only its host's game: told apart here, before the host
+// is asked. The file is read as the core gets it (out of its archive).
+static bool picked_the_rooms_game(const App* app, const char* content_path)
+{
+    if (!rollback_room(app))
+    {
+        return true;
+    }
+    std::string path;
+    NetGuestGame game;
+    return content_archive_resolve(content_path, app->session.cache_directory, &path) &&
+           netplay_link_file_game(path.c_str(), "", &game) && net_guest_game_same(&game, &app->join.join.room.game);
+}
+
 // LOAD GAME's pick while it was open for SELECT GAME: the game is the join's,
 // JOINING comes back. False when LOAD GAME wasn't for that.
 bool app_join_picked(App* app, const FilePickerChoice* picked)
@@ -743,7 +759,8 @@ bool app_join_picked(App* app, const FilePickerChoice* picked)
     join->picking = false;
     if (picked->content_path[0] != '\0')
     {
-        link_join_pick_game(&join->join, picked->content_path);
+        join->other_game = !picked_the_rooms_game(app, picked->content_path);
+        link_join_pick_game(&join->join, join->other_game ? "" : picked->content_path);
     }
     open_netplay_window(app);
     return true;

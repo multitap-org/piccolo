@@ -53,7 +53,8 @@ struct NetplayRoomAsk
     uint8_t  key[NET_KEY_SIZE] = {};             // which asker (ACCEPT checks it's still the same one)
     char     name[NET_GUEST_MAX_NAME + 1] = {};
     char     game[NET_GUEST_MAX_TITLE + 1] = {}; // the game it comes with, when it isn't the host's ("" : the same, or not said)
-    bool     from_beacon = false;                // it found the room on the public list, not on the local network
+    bool     ping_known = false;
+    uint32_t round_trip_ms = 0;
 };
 
 // One guest in the room.
@@ -81,6 +82,7 @@ struct NetplayRoomState
     bool             clipboard = true;           // there's one to copy the link to
     bool             netplay = false;            // EXPERIMENTAL FEATURES > NETPLAY: the modes besides STREAM
     GuestSessionOffer offered;                   // the modes the running game can do
+    char             our_name[NET_GUEST_MAX_NAME + 1] = {};   // this device, as its guests see it: the app's
     uint32_t         room_seats = NET_GUEST_NETPLAY_SEATS;   // a netplay room's guests: the mode's
     bool             players = false;            // ...play one console together (ROLLBACK), each seat a PLAYER
     char             seat_names[NETPLAY_ROOM_SEAT_NAMES][24] = {};   // "GBA 1" (the host's), "GBA 2"...: the app's, "" : CONSOLE n

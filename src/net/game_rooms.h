@@ -4,7 +4,7 @@
 // docs/mockups/netplay-flow, 1A to 1D): the rooms on the local network
 // (net_room_list.h) and the public ones the beacon lists (net_public_list.h)
 // as one kind of row, what this device is missing for each (STATUS), and the
-// FILTER. The app gathers the two lists (app_join.cpp); the window draws the
+// FILTER. The app gathers the two lists (app_netplay.cpp); the window draws the
 // rows.
 //
 // Every room is listed, whether its core is installed or not: STATUS says what
@@ -61,6 +61,10 @@ struct GameRoom
 struct GameRoomFilter
 {
     std::string game;               // a game's title, as the rooms say it
+    // With `game`: PASSTHROUGH rooms on this core pass whatever their game is,
+    // theirs may link with it (their host sees the game and decides). ""
+    // when `game` isn't the one that runs here.
+    std::string links_core;
     std::string core;               // a core's library_name
     bool        by_mode = false;    // only `mode`
     NetGuestNetplayMode mode = NetGuestNetplayMode::link;
@@ -83,6 +87,8 @@ bool game_room_same(const GameRoom* a, const GameRoom* b);
 int32_t game_rooms_find(const std::vector<GameRoom>* rooms, const GameRoom* room);
 // JOIN ROOM takes it: a seat is free.
 bool game_room_open(const GameRoom* room);
+// Its row's id in a list: the same while the room is open, wherever the row moves.
+uint32_t game_room_row_id(const GameRoom* room);
 
 // Two titles name the same game: letters of either case, spaces around them aside.
 bool game_rooms_same_title(const char* a, const char* b);

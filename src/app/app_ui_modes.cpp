@@ -299,6 +299,8 @@ static bool layer_has_page(const App* app, UiLayer layer)
             return app->phone_ui && app->debug.help_window.reading;   // a page: the sections again
         case UiLayer::tour:
             return app->tour.widget.at > 0;
+        case UiLayer::netplay:
+            return app->netplay.window.qr_open;   // SHOW QR's window over it
         default:
             return false;
     }
@@ -313,6 +315,9 @@ static bool layer_page_up(App* app, UiLayer layer)
     }
     switch (layer)
     {
+        case UiLayer::netplay:
+            app->netplay.window.qr_open = false;
+            return true;
         case UiLayer::quick_menu:
             return quick_menu_back(&app->modes.quick_menu);
         case UiLayer::load_game:

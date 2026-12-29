@@ -23,7 +23,7 @@ enum class NetplayCoreGet
     idle,
     asked,        // its list was asked for (once per join), to know whether it has the core
     installing,   // INSTALL or UPDATE is on its way
-    failed,       // ...and it didn't work
+    failed,       // that, or its list, didn't come: INSTALL or UPDATE tries again
 };
 
 struct AppNetplay
@@ -34,6 +34,7 @@ struct AppNetplay
     std::vector<LinkJoinInstalled> installed;       // the cores here, read when the lists open and on REFRESH
     std::vector<GameRoom>          rooms;           // both lists' rows
     uint64_t       rows_ms = 0;                     // when they were last gathered
+    uint64_t       lan_retry_ms = 0;                // the local network couldn't be asked: not again before this
     NetplayCoreGet core_get = NetplayCoreGet::idle;
 };
 

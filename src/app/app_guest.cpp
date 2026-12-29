@@ -97,6 +97,7 @@ void netplay_room_fill(App* app, const NetAccess* access, NetplayRoomState* stat
                        !app->net.beacon_applied.empty(), &app->strings);
     state->netplay = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_NETPLAY);
     state->offered = guest_offered(app);
+    std::snprintf(state->our_name, sizeof(state->our_name), "%.*s", static_cast<int>(sizeof(state->our_name) - 1), app_user_name(app));
     netplay_room_set_seats(&app->guest.session, state);
     for (uint32_t i = 0; i < NETPLAY_ROOM_SEAT_NAMES && game_running(app); i++)
     {
@@ -133,7 +134,7 @@ static bool guest_netplay_room(const App* app, GuestSessionMode mode, NetGuestNe
     room->seats = static_cast<uint8_t>(NET_GUEST_NETPLAY_SEATS);
     if (!netplay_link_core(app->session.host, build.c_str(), &room->core))
     {
-        SDL_Log("Guest link: the core's name or version can't be told to guests: a STREAM room instead");
+        SDL_Log("Guest link: the core's name or version can't be told to guests");
         return false;
     }
     bool known = netplay_link_game(app->session.host, &room->game);
@@ -316,7 +317,13 @@ void guest_apply(App* app, const NetplayRoomAction* action)
     NetGuestNetplayRoom room;
     GuestSessionMode mode = guest_session_mode_now(session, &offer);
     bool create = replaced || (action->press == NetplayRoomPress::create && !session->live && app->net.running);
-    bool netplay = create && mode != GuestSessionMode::stream && guest_netplay_room(app, mode, &room);
+    bool netplay = create && mode != GuestSessionMode::stream;
+    if (netplay && !guest_netplay_room(app, mode, &room))
+    {
+        create = false;   // (a live room of another mode stays)
+        replaced = false;
+        set_status(app, piccolo_text(&app->strings, Str::status_guests_room_failed));
+    }
     // Acts on the NetAccess, so under the lock.
     NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
     if (access != nullptr)
@@ -440,7 +447,8 @@ void guest_netplay_event(App* app, const NetAccessEvent* event, const char* name
     {
         bool rollback = app->guest.session.live_mode == GuestSessionMode::rollback;
         SDL_Log("Network: guest \"%s\" linked as %s %u (%s %s%s)", who,
-                rollback ? "player" : "console", static_cast<unsigned>(event->netplay_seat + 1u), event->netplay_core.library_name, event->netplay_core.version,
+                rollback ? "player" : "console", static_cast<unsigned>(event->netplay_seat + 1u),
+                event->netplay_core.library_name, event->netplay_core.version,
                 event->netplay_check == NetGuestCoreCheck::unverified ? ", build unverified" : "");
         Str text = event->netplay_check == NetGuestCoreCheck::unverified ? Str::status_netplay_unverified
                                                                          : Str::status_netplay_joined;

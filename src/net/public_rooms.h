@@ -2,7 +2,7 @@
 
 // NETPLAY > GAME ROOMS > PUBLIC GAME ROOMS: the beacon's list and the ping to
 // each of its rooms, while the list is on screen (the app decides:
-// app_join.cpp), with no GUI. multitap-net reads the list and measures
+// app_netplay.cpp), with no GUI. multitap-net reads the list and measures
 // (net_public_list.h, net_ping.h) but does no HTTP and needs its pings polled
 // more often than once a frame, so this brings both:
 //
@@ -11,6 +11,7 @@
 // - a thread that polls the pings about every millisecond, as the network's.
 //
 // Nothing is asked of the beacon while INTERNET DISCOVERY is off (`beacon` "").
+// A browser has no list (it joins by a link), so nothing asks there.
 
 #include <cstdint>
 #include <string>
@@ -49,8 +50,9 @@ struct PublicRooms
 // device's (its own rooms aren't listed), `folder`: an existing one to write in
 // (the cache). Where there is HTTP the app has started net_http.
 void public_rooms_start(PublicRooms* rooms, const char* beacon, const uint8_t* public_key, const char* folder);
-// Never waits: a request under way ends on its own, and its answer is dropped
-// or, if the list is on screen again by then, used.
+// Never waits: a request under way ends on its own, and its answer is used if
+// the list is on screen again by then. The list itself is kept a while, so
+// it's there when JOINING is cancelled.
 void public_rooms_stop(PublicRooms* rooms);
 // Quitting: stopped, and the request waited for (at most its own time limit).
 void public_rooms_shutdown(PublicRooms* rooms);

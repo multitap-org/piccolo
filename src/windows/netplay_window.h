@@ -74,12 +74,14 @@ struct NetplayWindow
     bool rooms_open = true;               // GAME ROOMS isn't folded (the lists are asked for only then)
     bool filter_open = false;             // FILTER's rows are unfolded under it
     bool qr_open = false;                 // SHOW QR's window
-    NetplayView shown = NetplayView::looking;   // drawn last: a new one takes the focus to its first button
+    NetplayView shown = NetplayView::looking;   // drawn last
+    bool entering = false;                // the window opened, or `shown` changed: this frame puts the focus where it's of use
+    uint32_t join_focus = 0;              // JOINING: the step whose button had the focus last (JOIN_FOCUS_*)
     QrView qr;
     GameRoomFilter filter;
     bool     picked = false;              // a room is picked
     GameRoom pick;                        // it (kept as it was picked: the lists change under it)
-    // What FILTER's lists offer, gathered when they open.
+    // What FILTER's lists offer, gathered while its rows are unfolded.
     std::vector<std::string> titles;
     std::vector<std::string> cores;
 };
@@ -111,6 +113,7 @@ struct NetplayJoinState
     bool             core_here = false;       // some build of it is installed: UPDATE, not INSTALL
     float            progress = 0.0f;         // downloading: 0..1
     char             game[256] = {};          // the game picked, its file's name ("": none yet)
+    bool             other_game = false;      // the one just picked isn't the ROLLBACK room's
     bool             may_pick = false;
     bool             may_join = false;        // JOIN ROOM
     bool             asking = false;          // the host was asked: `seconds_left` to answer
@@ -138,8 +141,11 @@ struct NetplayWindowState
     bool                rooms_offered = false;   // EXPERIMENTAL FEATURES > NETPLAY, and not in the browser
     bool                browser = false;
     bool                internet = false;        // the beacon's list is asked for
+    bool                public_loaded = false;   // ...and came
+    bool                public_failed = false;   // ...or the last ask for it didn't work
     const std::vector<GameRoom>* rooms = nullptr;
     const char*         running_game = "";       // the running game's title, "" none
+    const char*         running_core = "";       // ...and its core's library_name
     // HOST THIS GAME and ROOM.
     const GuestSession* session = nullptr;
     NetplayRoomState    room;
@@ -171,7 +177,8 @@ struct NetplayWindowAction
 // may be opened while a room of ours is up, which ends once the game joins).
 NetplayView netplay_view(const GuestSession* session, LinkJoinStep step);
 
-// Opens it, with FILTER on the running game (`running_game`, "" none). Already open: nothing changes.
-void netplay_window_open(NetplayWindow* window, const char* running_game);
+// Opens it, with FILTER on the running game (`running_game`, "" none, on
+// `running_core`) and what may link with it. Already open: nothing changes.
+void netplay_window_open(NetplayWindow* window, const char* running_game, const char* running_core);
 void netplay_window_draw(NetplayWindow* window, const NetplayWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                          NetplayWindowAction* action);

@@ -32,12 +32,17 @@ bool netplay_link_game(const LibretroHost* host, NetGuestGame* game)
         net_guest_game_set(game, 0, 0, host->game_name);   // a core that runs without one
         return true;
     }
+    return netplay_link_file_game(host->content_path, host->game_name, game);
+}
+
+bool netplay_link_file_game(const char* path, const char* name, NetGuestGame* game)
+{
     uint64_t size = 0;
     uint64_t mtime = 0;
-    HostFsFile* file = host_fs_file_info(host->content_path, &size, &mtime) ? host_fs_open_read(host->content_path, 0) : nullptr;
+    HostFsFile* file = host_fs_file_info(path, &size, &mtime) ? host_fs_open_read(path, 0) : nullptr;
     if (file == nullptr)
     {
-        host_log(LogLevel::error, "Netplay: %s can't be read to tell which game it is", host->content_path);
+        host_log(LogLevel::error, "Netplay: %s can't be read to tell which game it is", path);
         return false;
     }
     std::vector<uint8_t> chunk(256 * 1024);
@@ -50,7 +55,7 @@ bool netplay_link_game(const LibretroHost* host, NetGuestGame* game)
         done += read;
     }
     host_fs_file_close(file);
-    net_guest_game_set(game, static_cast<uint32_t>(crc), size, host->game_name);
+    net_guest_game_set(game, static_cast<uint32_t>(crc), size, name);
     return true;
 }
 

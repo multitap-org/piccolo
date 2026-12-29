@@ -94,6 +94,8 @@ static void test_rows()
     check(rooms[2].ping == NetPingResult::unknown, "rows: a public room's ping isn't known before it is measured");
     check(game_room_open(&rooms[2]) && !game_room_open(&rooms[3]) && !game_room_open(&rooms[1]), "rows: a full room isn't open");
     check(game_rooms_find(&rooms, &rooms[3]) == 3 && game_rooms_find(&rooms, &rooms[1]) == 1, "rows: the pick is found again");
+    check(game_room_row_id(&rooms[0]) != game_room_row_id(&rooms[1]) && game_room_row_id(&rooms[2]) != game_room_row_id(&rooms[3]),
+          "rows: each its own id");
     GameRoom gone = rooms[2];
     std::memset(&gone.meeting, 9, sizeof(gone.meeting));
     check(game_rooms_find(&rooms, &gone) == -1, "rows: a room that was closed isn't");
@@ -131,6 +133,11 @@ static void test_filter()
     check(!game_rooms_filter_set(&filter) && passing(&rooms, &filter) == 4, "filter: empty, every room");
     filter.game = "pokemon emerald ";
     check(game_rooms_filter_set(&filter) && passing(&rooms, &filter) == 1, "filter: a game, in either case");
+    check(game_rooms_filter_set(&filter), "filter: set");
+    filter.game = "Pokemon Sapphire";
+    check(passing(&rooms, &filter) == 0, "filter: another game");
+    filter.links_core = "mGBA";
+    check(passing(&rooms, &filter) == 1, "filter: ...with the PASSTHROUGH rooms on the running game's core");
     filter = GameRoomFilter{};
     filter.core = "Snes9x";
     check(passing(&rooms, &filter) == 2, "filter: a core");

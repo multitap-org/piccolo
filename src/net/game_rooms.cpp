@@ -148,6 +148,18 @@ bool game_room_open(const GameRoom* room)
     return room->seats_free > 0;
 }
 
+uint32_t game_room_row_id(const GameRoom* room)
+{
+    uint32_t id = 0;
+    if (room->place == GameRoomPlace::beacon)
+    {
+        std::memcpy(&id, &room->meeting, sizeof(id));
+        return id;
+    }
+    std::memcpy(&id, room->key_id, sizeof(id));
+    return id ^ room->address.port;   // (a device may run two)
+}
+
 // --- The same game ----------------------------------------------------------
 
 static char lower(char c)
@@ -200,7 +212,8 @@ bool game_rooms_same_game(const NetGuestGame* a, const NetGuestGame* b)
 
 bool game_rooms_pass(const GameRoomFilter* filter, const GameRoom* room)
 {
-    if (!filter->game.empty() && !game_rooms_same_title(filter->game.c_str(), room->game.name))
+    bool may_link = !filter->links_core.empty() && room->mode == NetGuestNetplayMode::link && filter->links_core == room->core.library_name;
+    if (!filter->game.empty() && !may_link && !game_rooms_same_title(filter->game.c_str(), room->game.name))
     {
         return false;
     }

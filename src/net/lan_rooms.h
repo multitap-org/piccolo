@@ -25,6 +25,8 @@ struct LanRoomScan
 // device's `public_key`: its own room is never listed. False (logged) if
 // the socket can't be opened.
 bool lan_rooms_start(LanRoomScan* scan, const uint8_t* public_key);
+// What answered stays for the next start: a room not heard from is dropped by
+// its age (net_room_list.h).
 void lan_rooms_stop(LanRoomScan* scan);
 // Once a loop while it runs (`now`: net_seconds()).
 void lan_rooms_update(LanRoomScan* scan, double now);

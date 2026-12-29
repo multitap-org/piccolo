@@ -35,6 +35,8 @@ bool netplay_link_core(const LibretroHost* host, const char* build, NetGuestCore
 // apart, and quick) and its name. Reads the file when the core loaded it by itself.
 constexpr size_t NETPLAY_GAME_CRC_BYTES = 32 * 1024 * 1024;
 bool netplay_link_game(const LibretroHost* host, NetGuestGame* game);
+// The same of a file that doesn't run: as the core would get it, so not a path into an archive.
+bool netplay_link_file_game(const char* path, const char* name, NetGuestGame* game);
 
 // The core downloader's build id of the core file `file_name` in
 // `cores_directory` (its installed.cfg), read from disk: the downloader

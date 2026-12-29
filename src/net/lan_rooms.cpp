@@ -12,13 +12,13 @@ bool lan_rooms_start(LanRoomScan* scan, const uint8_t* public_key)
     {
         return true;
     }
-    scan->list = NetRoomList{};
     if (!net_host_create_client(&scan->host))
     {
         host_log(LogLevel::warning, "Netplay: no socket to look for rooms on the local network");
         return false;
     }
     net_room_list_set_own_key(&scan->list, public_key);
+    net_room_list_ask_now(&scan->list);
     scan->running = true;
     host_log(LogLevel::info, "Netplay: looking for rooms on the local network");
     NetAddress networks[NET_ADDRESS_MAX_BROADCASTS];
@@ -40,7 +40,6 @@ void lan_rooms_stop(LanRoomScan* scan)
     }
     net_host_destroy(&scan->host);
     scan->running = false;
-    scan->list = NetRoomList{};
 }
 
 void lan_rooms_update(LanRoomScan* scan, double now)

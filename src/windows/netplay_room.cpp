@@ -31,7 +31,8 @@ void netplay_room_state(NetplayRoomState* state, const NetAccess* access, const 
     state->failures = access->guest_failures;
     NetAccessPublicState listed;
     net_access_public_state(access, &listed);
-    std::snprintf(state->public_name, sizeof(state->public_name), "%s", listed.name);
+    std::snprintf(state->public_name, sizeof(state->public_name), "%.*s", static_cast<int>(sizeof(state->public_name) - 1),
+                  listed.name);
     state->ask_count = 0;
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
     {
@@ -43,7 +44,9 @@ void netplay_room_state(NetplayRoomState* state, const NetAccess* access, const 
             std::memcpy(ask->key, asking->key, sizeof(ask->key));
             std::snprintf(ask->name, sizeof(ask->name), "%s", asking->guest_name);
             std::snprintf(ask->game, sizeof(ask->game), "%s", join_asks_other_game(access, asking));
-            ask->from_beacon = asking->guest_public;
+            NetLinkStats asking_stats;
+            ask->ping_known = net_access_peer_stats(access, peer, &asking_stats);
+            ask->round_trip_ms = ask->ping_known ? asking_stats.round_trip_ms : 0;
         }
         const NetAccessPeer* guest = net_access_guest(access, peer);
         if (guest == nullptr)

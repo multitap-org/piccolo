@@ -25,13 +25,22 @@
 
 // The lists' rows are gathered this often: a reply or a ping shows soon enough.
 constexpr uint64_t ROWS_MS = 200;
+// The local network couldn't be asked (no socket): tried again after this.
+constexpr uint64_t LAN_RETRY_MS = 5000;
+
+// The running game's core, as the rooms name theirs; "" none.
+static const char* running_core(const App* app)
+{
+    const LibretroHost* host = game_running(app) ? app->session.host : nullptr;
+    return host != nullptr && host->system_info.library_name != nullptr ? host->system_info.library_name : "";
+}
 
 // It opens with FILTER on the running game, and that game ready for CREATE
 // ROOM (guest_prepare).
 void open_netplay_window(App* app)
 {
     guest_prepare(app);
-    netplay_window_open(&app->netplay.window, game_running(app) ? app->guest.session.title : "");
+    netplay_window_open(&app->netplay.window, game_running(app) ? app->guest.session.title : "", running_core(app));
 }
 
 static NetplayView view_now(const App* app)
@@ -109,17 +118,21 @@ static void follow_lists(App* app)
         stop_lists(app);
         return;
     }
-    if (!netplay->lan.running)
+    uint64_t now_ms = SDL_GetTicks();
+    if (!net_prepare(app))
     {
-        if (!net_prepare(app) || !lan_rooms_start(&netplay->lan, app->net.identity.public_key))
-        {
-            return;   // (tried again next loop)
-        }
+        return;
+    }
+    if (netplay->rows_ms == 0)   // they just came on screen
+    {
         app_join_installed_cores(app, nullptr, &netplay->installed);
+    }
+    if (!netplay->lan.running && now_ms >= netplay->lan_retry_ms && !lan_rooms_start(&netplay->lan, app->net.identity.public_key))
+    {
+        netplay->lan_retry_ms = now_ms + LAN_RETRY_MS;
     }
     lan_rooms_update(&netplay->lan, net_seconds());
     follow_public_list(app);
-    uint64_t now_ms = SDL_GetTicks();
     if (netplay->rows_ms == 0 || now_ms - netplay->rows_ms >= ROWS_MS)
     {
         netplay->rows_ms = now_ms;
@@ -130,9 +143,9 @@ static void follow_lists(App* app)
 static void refresh_lists(App* app)
 {
     AppNetplay* netplay = &app->netplay;
-    if (!netplay->lan.running)
+    if (netplay->rows_ms == 0)
     {
-        return;
+        return;   // not on screen
     }
     app_join_installed_cores(app, nullptr, &netplay->installed);   // (one may have been installed meanwhile)
     lan_rooms_refresh(&netplay->lan);
@@ -141,36 +154,70 @@ static void refresh_lists(App* app)
 
 // --- JOINING's core ---------------------------------------------------------
 
-// The downloader's entry for the room's core: by the file installed here, else
-// by its name; -1: it doesn't have it.
+// Two names of a core are the same but for case, spaces and signs: its library
+// says "DOSBox-pure" and the downloader "DOSBox Pure".
+static bool same_core_name(const char* a, const char* b)
+{
+    while (true)
+    {
+        while (*a != '\0' && !SDL_isalnum(static_cast<unsigned char>(*a)))
+        {
+            a++;
+        }
+        while (*b != '\0' && !SDL_isalnum(static_cast<unsigned char>(*b)))
+        {
+            b++;
+        }
+        if (*a == '\0' || *b == '\0')
+        {
+            return *a == *b;
+        }
+        if (SDL_tolower(static_cast<unsigned char>(*a)) != SDL_tolower(static_cast<unsigned char>(*b)))
+        {
+            return false;
+        }
+        a++;
+        b++;
+    }
+}
+
+static bool core_installed_as(const CoreCatalog* catalog, const char* file, const char* name)
+{
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        if (std::strcmp(catalog->entries[i].file_name, file) == 0 && std::strcmp(catalog->entries[i].info.name, name) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The downloader's entry for the room's core: the host's very build, else the
+// file it is installed as here, else by its name; -1: it doesn't have it.
 static int32_t core_entry(const App* app)
 {
-    const CoreIndex* index = &app->settings_state.core_updater.index;
-    const char* name = app->join.join.room.core.library_name;
-    for (size_t i = 0; i < index->entries.size(); i++)
+    const std::vector<CoreIndexEntry>* entries = &app->settings_state.core_updater.index.entries;
+    const NetGuestCore* core = &app->join.join.room.core;
+    int32_t by_file = -1;
+    int32_t by_name = -1;
+    for (size_t i = 0; i < entries->size(); i++)
     {
-        const CoreIndexEntry* entry = &index->entries[i];
-        if (SDL_strcasecmp(entry->name.c_str(), name) == 0)
+        const CoreIndexEntry* entry = &(*entries)[i];
+        if (core->build[0] != '\0' && entry->build == core->build)
         {
             return static_cast<int32_t>(i);
         }
-    }
-    const CoreCatalog* catalog = &app->game.catalog;
-    for (int32_t i = 0; i < catalog->count; i++)
-    {
-        if (std::strcmp(catalog->entries[i].info.name, name) != 0)
+        if (by_file < 0 && core_installed_as(&app->game.catalog, entry->file.c_str(), core->library_name))
         {
-            continue;
+            by_file = static_cast<int32_t>(i);
         }
-        for (size_t e = 0; e < index->entries.size(); e++)
+        if (by_name < 0 && same_core_name(entry->name.c_str(), core->library_name))
         {
-            if (index->entries[e].file == catalog->entries[i].file_name)
-            {
-                return static_cast<int32_t>(e);
-            }
+            by_name = static_cast<int32_t>(i);
         }
     }
-    return -1;
+    return by_file >= 0 ? by_file : by_name;
 }
 
 static bool room_core_wanting(const App* app)
@@ -179,15 +226,27 @@ static bool room_core_wanting(const App* app)
     return core != LinkJoinCore::unknown && !link_join_core_usable(core);
 }
 
+static void ask_for_core_list(App* app)
+{
+    app->netplay.core_get = NetplayCoreGet::asked;
+    core_updater_prepare(app);
+    core_updater_refresh(&app->settings_state.core_updater);
+}
+
 // Once a loop while JOINING shows: the downloader's list is asked for when the
-// room's core isn't here, and what it installs is looked at right away.
+// room's core isn't here, and what it installs is looked at right away. CANCEL
+// stops an install that JOINING started.
 static void follow_core(App* app)
 {
     AppNetplay* netplay = &app->netplay;
     CoreUpdater* updater = &app->settings_state.core_updater;
     if (view_now(app) != NetplayView::joining)
     {
-        netplay->core_get = NetplayCoreGet::idle;   // (an install on its way goes on)
+        if (netplay->core_get == NetplayCoreGet::installing)
+        {
+            core_updater_cancel(updater);
+        }
+        netplay->core_get = NetplayCoreGet::idle;
         return;
     }
     if (netplay->core_get == NetplayCoreGet::installing && updater->state == CoreUpdaterState::idle)
@@ -196,12 +255,15 @@ static void follow_core(App* app)
         SDL_Log("Join: the room's core: %s", updater->message.c_str());
         app_join_check_core_now(app);
     }
+    bool list_failed = updater->state == CoreUpdaterState::idle && updater->message_is_error && updater->index.entries.empty();
+    if (netplay->core_get == NetplayCoreGet::asked && list_failed)
+    {
+        netplay->core_get = NetplayCoreGet::failed;
+    }
     if (netplay->core_get == NetplayCoreGet::idle && room_core_wanting(app) && core_updater_available() &&
         updater->state == CoreUpdaterState::idle)
     {
-        netplay->core_get = NetplayCoreGet::asked;
-        core_updater_prepare(app);
-        core_updater_refresh(updater);
+        ask_for_core_list(app);
     }
 }
 
@@ -243,16 +305,16 @@ static NetplayCoreStep core_step(App* app, float* progress)
     {
         return NetplayCoreStep::checking;   // (its list is on its way, or CORE MANAGER is busy)
     }
-    int32_t index = core_entry(app);
-    if (index < 0)
-    {
-        return NetplayCoreStep::not_offered;
-    }
-    const CoreIndexEntry* entry = &updater->index.entries[static_cast<size_t>(index)];
     if (app->netplay.core_get == NetplayCoreGet::failed)
     {
         return NetplayCoreStep::failed;
     }
+    int32_t index = core_entry(app);
+    if (index < 0 || (updater->free_only && !updater->index.entries[static_cast<size_t>(index)].free))
+    {
+        return NetplayCoreStep::not_offered;
+    }
+    const CoreIndexEntry* entry = &updater->index.entries[static_cast<size_t>(index)];
     if (app->join.join.core == LinkJoinCore::missing)
     {
         return NetplayCoreStep::missing;
@@ -271,6 +333,11 @@ static void get_core(App* app)
     NetplayCoreStep step = core_step(app, &progress);
     if (step != NetplayCoreStep::missing && step != NetplayCoreStep::outdated && step != NetplayCoreStep::failed)
     {
+        return;
+    }
+    if (app->settings_state.core_updater.index.entries.empty())
+    {
+        ask_for_core_list(app);   // it was the list that didn't come
         return;
     }
     bool started = core_updater_install(&app->settings_state.core_updater, core_entry(app), app->game.running_core_file);
@@ -309,6 +376,7 @@ static void fill_join(App* app, NetplayJoinState* state)
     {
         std::snprintf(state->game, sizeof(state->game), "%s", host_fs_file_name(join->game_path.c_str()));
     }
+    state->other_game = app->join.other_game && join->game_path.empty();
     state->may_pick = link_join_may_pick(join);
     state->may_join = link_join_may_ask(join, now_ms) || link_join_may_join(join);
     state->asking = join->asking;
@@ -351,8 +419,11 @@ void app_netplay_fill(App* app, NetplayWindowState* state)
     state->rooms_offered = netplay_lists_offered(app);
     state->browser = PICCOLO_BROWSER;
     state->internet = net_internet_now(app);
+    state->public_loaded = app->netplay.public_rooms.list.loaded;
+    state->public_failed = app->netplay.public_rooms.list.failed;
     state->rooms = &app->netplay.rooms;
     state->running_game = game_running(app) ? app->guest.session.title : "";
+    state->running_core = running_core(app);
     state->session = &app->guest.session;
     NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
     if (access != nullptr)

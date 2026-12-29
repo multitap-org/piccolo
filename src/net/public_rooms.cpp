@@ -11,9 +11,6 @@
 #if defined(PICCOLO_GUEST_CARD)   // this build has HTTP (CMakeLists.txt)
 #include "net_http.h"
 #endif
-#if defined(SDL_PLATFORM_EMSCRIPTEN)
-#include <emscripten/emscripten.h>
-#endif
 
 enum class PublicRoomsRequest
 {
@@ -23,37 +20,10 @@ enum class PublicRoomsRequest
 };
 
 constexpr uint32_t PING_POLL_MS = 1;
+// Off the screen for less than this, the list is still worth showing until the next one comes.
+constexpr double   LIST_KEPT_SECONDS = 30.0;
 
 // --- The request ------------------------------------------------------------
-
-#if defined(SDL_PLATFORM_EMSCRIPTEN)
-// On the request's thread, a worker: there a browser allows a request that
-// waits for its answer. The size, or -1.
-EM_JS(int, public_rooms_browser_get, (const char* url, uint8_t* out, int capacity), {
-    var request = new XMLHttpRequest();
-    try
-    {
-        request.open('GET', UTF8ToString(url), false);
-        request.responseType = 'arraybuffer';
-        request.send();
-    }
-    catch (error)
-    {
-        return -1;
-    }
-    if (request.status !== 200 || !request.response)
-    {
-        return -1;
-    }
-    var bytes = new Uint8Array(request.response);
-    if (bytes.length > capacity)
-    {
-        return -1;
-    }
-    HEAPU8.set(bytes, out);
-    return bytes.length;
-});
-#endif
 
 #if defined(PICCOLO_GUEST_CARD)
 static bool read_answer(const char* path, std::vector<uint8_t>* answer)
@@ -85,10 +55,6 @@ static int request_thread(void* user)
     {
         host_log(LogLevel::warning, "Netplay: the public rooms came, but %s can't be read", rooms->request_path.c_str());
     }
-#elif defined(SDL_PLATFORM_EMSCRIPTEN)
-    rooms->answer.resize(NET_PUBLIC_LIST_MAX_BYTES);
-    int size = public_rooms_browser_get(rooms->request_url.c_str(), rooms->answer.data(), static_cast<int>(rooms->answer.size()));
-    rooms->answer.resize(size > 0 ? static_cast<size_t>(size) : 0);
 #endif
     SDL_SetAtomicInt(&rooms->asking, static_cast<int>(PublicRoomsRequest::finished));
     return 0;
@@ -203,14 +169,18 @@ void public_rooms_start(PublicRooms* rooms, const char* beacon, const uint8_t* p
     {
         return;
     }
+    if (rooms->beacon != beacon || net_seconds() - rooms->last_ask > LIST_KEPT_SECONDS)
+    {
+        rooms->list = NetPublicList{};
+    }
     rooms->beacon = beacon;
     rooms->folder = folder;
-    rooms->list = NetPublicList{};
     net_public_list_set_own_key(&rooms->list, public_key);
     // Closed and opened again soon after: the beacon's pace holds all the same.
     rooms->next_ask = rooms->last_ask < 0.0 ? 0.0 : rooms->last_ask + NET_PUBLIC_LIST_SECONDS;
     rooms->running = true;
     start_pings(rooms);
+    measure(rooms);   // (the list kept from before)
 }
 
 void public_rooms_stop(PublicRooms* rooms)
@@ -220,7 +190,6 @@ void public_rooms_stop(PublicRooms* rooms)
         return;
     }
     stop_pings(rooms);
-    rooms->list = NetPublicList{};
     rooms->running = false;
 }
 
