@@ -14,6 +14,7 @@
 #include "core_catalog.h"
 #include "host_fs.h"
 #include "libretro_netpacket.h"
+#include "net_beacon.h"
 #include "net_client.h"
 #include "netplay_link.h"
 #include "pairing.h"
@@ -142,8 +143,9 @@ static bool begin_join(App* app)
 }
 
 // A guest link opened (handle_links): a join starts, connected as a guest
-// through the link's beacon, and JOIN opens. False when the connection
-// can't start.
+// through the link's beacon (one that names none, as the join page's for the
+// default beacon, goes through that one), and JOIN opens. False when the
+// connection can't start.
 bool app_join_link(App* app, const NetGuestLink* link, const char* beacon)
 {
     AppJoin* join = &app->join;
@@ -151,13 +153,14 @@ bool app_join_link(App* app, const NetGuestLink* link, const char* beacon)
     {
         return false;
     }
+    beacon = beacon[0] != '\0' ? beacon : NET_BEACON_DEFAULT_SERVER;
     bool joining = net_client_join_guest_named(&join->service.client, beacon, link);
     net_client_service_unlock(&join->service);
     if (!joining)
     {
         SDL_Log("Join: the link's room couldn't be joined (beacon \"%s\")", beacon);
         close_connection(app);
-        set_status(app, piccolo_text(&app->strings, Str::net_refused_guest_link));
+        set_status(app, piccolo_text(&app->strings, Str::net_refused_connection));   // (the link was never tried)
         return false;
     }
     SDL_Log("Join: joining a room through %s", beacon);
@@ -376,18 +379,49 @@ static void check_core(App* app, uint64_t now_ms)
     }
 }
 
-// Whether the game that runs is the room's: the room's core with the picked game.
-static bool room_game_runs(const App* app)
+// Whether the game that runs is on the room's core.
+static bool room_core_runs(const App* app)
 {
     const AppJoin* join = &app->join;
     return game_running(app) && app->session.host != nullptr && !join->join.core_path.empty() &&
-           std::strcmp(host_fs_file_name(app->session.host->core_path), host_fs_file_name(join->join.core_path.c_str())) == 0 &&
-           std::strcmp(host_fs_file_name(app->files.marker_content_path.c_str()), host_fs_file_name(join->join.game_path.c_str())) == 0;
+           std::strcmp(host_fs_file_name(app->session.host->core_path), host_fs_file_name(join->join.core_path.c_str())) == 0;
+}
+
+// ...and is the picked game.
+static bool room_game_runs(const App* app)
+{
+    return room_core_runs(app) && std::strcmp(host_fs_file_name(app->files.marker_content_path.c_str()),
+                                              host_fs_file_name(app->join.join.game_path.c_str())) == 0;
+}
+
+// The game that runs is our game, as if JOIN had started it: no restart.
+static bool join_with_running_game(App* app, uint64_t now_ms)
+{
+    AppJoin* join = &app->join;
+    if (!room_core_runs(app) || !link_join_take_running(&join->join, app->files.marker_content_path.c_str(), now_ms))
+    {
+        return false;
+    }
+    join->game_starts = app->files.game_starts;
+    join->window.open = false;
+    SDL_Log("Join: joining with the game that runs (%s)", host_fs_file_name(join->join.game_path.c_str()));
+    return true;
+}
+
+// JOIN starts with the game that already runs on the room's core as the one
+// picked (Andrés, 2026-12-29); PICK GAME changes it.
+static void offer_running_game(App* app)
+{
+    LinkJoin* join = &app->join.join;
+    if (link_join_may_pick(join) && join->game_path.empty() && room_core_runs(app))
+    {
+        link_join_pick_game(join, app->files.marker_content_path.c_str());
+    }
 }
 
 // The join panel's game (app_join_link_running), once the room is known and
-// its core checked: when it runs with the room's core it is our game, as if
-// JOIN had started it. Asked once; otherwise JOIN shows the room as usual.
+// its core checked: joined with it when it runs on the room's core. Asked
+// once; otherwise JOIN shows the room as usual.
 static void take_running_game(App* app, uint64_t now_ms)
 {
     AppJoin* join = &app->join;
@@ -396,17 +430,10 @@ static void take_running_game(App* app, uint64_t now_ms)
         return;
     }
     join->take_running = false;
-    bool core_runs = game_running(app) && app->session.host != nullptr && !join->join.core_path.empty() &&
-                     std::strcmp(host_fs_file_name(app->session.host->core_path),
-                                 host_fs_file_name(join->join.core_path.c_str())) == 0;
-    if (!core_runs || !link_join_take_running(&join->join, app->files.marker_content_path.c_str(), now_ms))
+    if (!join_with_running_game(app, now_ms))
     {
         SDL_Log("Join: the game that runs isn't on the room's core here: JOIN shows the room");
-        return;
     }
-    join->game_starts = app->files.game_starts;
-    join->window.open = false;
-    SDL_Log("Join: joining with the game that runs (%s)", host_fs_file_name(join->join.game_path.c_str()));
 }
 
 // The game the room's join started (from `starting` on): its core said to
@@ -420,7 +447,7 @@ static void follow_game(App* app, uint64_t now_ms)
     bool ours = false;
     if (join->join.step == LinkJoinStep::starting && join->join.took_running)
     {
-        // The game that ran is ours (take_running_game): nothing to wait for.
+        // The game that ran is ours (join_with_running_game): nothing to wait for.
         if (!room_game_runs(app) || app->files.game_starts != join->game_starts)
         {
             SDL_Log("Join: the game that ran stopped, leaving the room");
@@ -496,6 +523,7 @@ void app_join_update(App* app)
     link_join_update(&join->join, now_ms);
     check_core(app, now_ms);
     take_running_game(app, now_ms);
+    offer_running_game(app);
     if (join->join.step == LinkJoinStep::starting || link_join_in_game(&join->join))
     {
         follow_game(app, now_ms);
@@ -597,6 +625,10 @@ void app_join_apply(App* app, const JoinWindowAction* action)
     if (action->press == JoinWindowPress::pick_game && link_join_may_pick(&join->join))
     {
         open_pick_game(app);
+    }
+    else if (action->press == JoinWindowPress::join && room_game_runs(app) && join_with_running_game(app, now_ms))
+    {
+        // (It goes on in follow_game.)
     }
     else if (action->press == JoinWindowPress::join && link_join_press_join(&join->join, now_ms))
     {

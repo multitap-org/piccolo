@@ -6193,8 +6193,8 @@ msgid "JOIN"
 msgstr "UNIRSE"
 
 msgctxt "join_join_help"
-msgid "STARTS THE GAME AND JOINS THE ROOM."
-msgstr "INICIA EL JUEGO Y SE UNE A LA SALA."
+msgid "JOINS THE ROOM WITH THIS GAME."
+msgstr "SE UNE A LA SALA CON ESTE JUEGO."
 
 msgctxt "join_join_blocked"
 msgid "PICK A GAME FIRST."
