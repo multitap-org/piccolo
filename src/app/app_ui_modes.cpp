@@ -566,10 +566,12 @@ void app_panel_quick_page(App* app, int32_t page)
 
 // The desktop's menu for the running game is the bar's GAME, not the QUICK
 // MENU's panel, whose pages are windows there (Andrés, 2026-12-27). The
-// browser has the bar too, but its page draws the QUICK MENU.
+// browser has the bar, so the same goes for it: its panel beside the bar was
+// half a phone's UI (Andrés, 2026-12-29). The page's own menu (☰) is drawn by
+// the page (app_web.cpp).
 bool app_game_menu_on_bar(const App* app)
 {
-    return app_desktop_ui(app) && !PICCOLO_BROWSER;
+    return app_desktop_ui(app);
 }
 
 // Leaving the running game's menu resumes it, also from the player's own pause
@@ -608,10 +610,10 @@ bool quick_menu_drawn_here(const App* app)
     return quick_menu_up(app) && !app->modes.quick_menu.page_draws;
 }
 
-// ROTATE does something: a phone, or a window.
+// ROTATE does something: a phone, or a window (the browser's page owns its own).
 bool app_screen_rotates(const App* app)
 {
-    return app->phone_ui || (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_FULLSCREEN) == 0;
+    return app->phone_ui || (!PICCOLO_BROWSER && (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_FULLSCREEN) == 0);
 }
 
 void app_quick_menu_state(const App* app, QuickMenuState* state)

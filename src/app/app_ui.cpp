@@ -163,7 +163,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     }
     if (web_pad_take_quick_menu() && game_running(app))
     {
-        app_toggle_widget(app, UiLayer::quick_menu);
+        app_menu_key(app);
     }
     if (web_pad_take_game_dvr() && game_has_keyboard(app))
     {
@@ -192,7 +192,8 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         settings_view_scope_quick_menu(&app->settings, &app->settings_state.scope);   // it never offers GLOBAL
     }
     file_picker_update(&app->settings_state.picker, &app->game.catalog);
-    app->modes.quick_menu.window = app_game_menu_on_bar(app);   // a page in a window of its own, or the panel
+    // A page in a window of its own, or the panel (the browser's page draws it as one).
+    app->modes.quick_menu.window = app_game_menu_on_bar(app) && !app->modes.quick_menu.page_draws;
     quick_menu_update(&app->modes.quick_menu, &app->session);
     if (quick_menu_up(app))
     {

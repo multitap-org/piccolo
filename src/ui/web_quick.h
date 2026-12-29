@@ -6,8 +6,8 @@
 // drawing is the page's. No GUI here.
 //
 // Its tabs are the native menu's. PICTURE's rows are settings (web_shell.cpp
-// writes them). The menu's own ways in (the hotkey, a pad) still open the
-// native one: the page's can't be used with a pad yet.
+// writes them). The hotkey and a pad open the menu bar's GAME, as on the
+// desktop: the page's can't be used with a pad yet.
 
 #include <cstdint>
 
