@@ -27,12 +27,15 @@
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "piccolo_version.h"
+#include "platform.h"
 #include "settings.h"
 
 #include "app_game.h"
 #include "app_join.h"
 #include "app_net.h"
+#include "app_pair.h"
 #include "app_second.h"
+#include "app_settings.h"
 #include "input_net.h"
 
 // --- The link and its card --------------------------------------------------
@@ -102,6 +105,15 @@ void guest_window_fill(App* app, const NetAccess* access, GuestWindowState* stat
     guest_window_state(state, access, &app->net.input_net, &app->input, game_running(app), net_enabled_now(app), app->net.port,
                        !app->net.beacon_applied.empty(), &app->strings);
     state->link_offered = guest_link_offered(app);
+    // JOIN A ROOM's LOCAL NETWORK: the rooms app_join_rooms found.
+    const AppJoin* join = &app->join;
+    state->lan = app_join_lan_offered(app);
+    state->lan_scanning = join->lan.running;
+    state->room_count = 0;
+    for (size_t i = 0; i < join->lan_rows.size() && state->room_count < NET_ROOM_LIST_MAX; i++)
+    {
+        state->rooms[state->room_count++] = join->lan_rows[i];
+    }
 }
 
 // MODE's LINK: NETPLAY is on and the running core gave netpacket (the link
@@ -170,12 +182,32 @@ void guest_end(App* app, NetAccess* access)
     SDL_Log("Guest link: the session ended");
 }
 
+// A LINK room is listed on the local network while it's live (the NetAccess
+// lists only a netplay room): as guests see it, by our NICKNAME (else the
+// device's name) and the game's title. The asks are copied for the card.
+// Under the network lock, once a frame.
+static void guest_lan_locked(App* app)
+{
+    NetAccess* access = &app->net_service.access;
+    GuestSession* session = &app->guest.session;
+    if (session->live && !PICCOLO_BROWSER)
+    {
+        net_access_guest_set_lan_room(access, app_user_name(app), session->title);
+    }
+    else if (access->lan_room)
+    {
+        net_access_guest_set_lan_room(access, nullptr, nullptr);
+    }
+    join_asks_take(&app->guest.asks, access);
+}
+
 // Once a frame under the network lock: the session follows its game, and
 // each guest learns its port. Another game (or core) ends it, a guest can't
 // control what's shown; a hard reset starts the same files again and keeps
 // it (Andrés, 2026-11-25).
 void guest_update_locked(App* app)
 {
+    guest_lan_locked(app);
     GuestSession* session = &app->guest.session;
     NetAccess* access = &app->net_service.access;
     bool same_game = guest_session_same_game(session, app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str());
@@ -203,6 +235,25 @@ void guest_update_locked(App* app)
         }
     }
     guest_session_tell_ports(session, access, &app->net.input_net, &app->input);
+}
+
+// The ask card's HOLD START (every frame, `held`: START on any controller,
+// or a finger on the card): accepts the oldest ask, as its ACCEPT in NETPLAY.
+void guest_hold_accept(App* app, bool held)
+{
+    if (!app->net.running)
+    {
+        app->guest.asks.asks.clear();   // the network stopped: its asks went with it
+    }
+    JoinAsk accepted;
+    if (!join_asks_hold(&app->guest.asks, pair_request_in_game(app), held, SDL_GetTicks(), &accepted) || !app->net.running)
+    {
+        return;
+    }
+    net_service_lock(&app->net_service);
+    bool answered = net_access_guest_answer(&app->net_service.access, accepted.peer, accepted.key, true);
+    net_service_unlock(&app->net_service);
+    SDL_Log("Network: \"%s\"'s ask to join accepted from the game%s", accepted.name, answered ? "" : ", but it was gone");
 }
 
 // JOIN A ROOM's PASTE: the clipboard's text into the field. SDL gives ""
@@ -253,6 +304,22 @@ void guest_apply(App* app, const GuestWindowAction* action)
     if (action->press == GuestWindowPress::join)
     {
         guest_join_typed(app);
+        return;
+    }
+    if (action->press == GuestWindowPress::refresh_rooms)
+    {
+        app_join_refresh_rooms(app);
+        return;
+    }
+    if (action->press == GuestWindowPress::ask_room)
+    {
+        GuestWindowState state;
+        guest_window_fill(app, nullptr, &state);   // (the rooms only: no NetAccess needed)
+        const LanRoomRow* room = guest_window_picked_room(&app->guest.guest_window, &state);
+        if (room != nullptr && lan_rooms_may_ask(room) && app_join_lan(app, room))
+        {
+            app->guest.guest_window.open = false;   // JOIN's window takes over
+        }
         return;
     }
     // ENABLE NETWORK / ENABLE INTERNET DISCOVERY in NETPLAY: for this

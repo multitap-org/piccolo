@@ -47,14 +47,35 @@
 // netpacket; Andrés, 2026-12-28): STREAM or LINK, under the game, as in the
 // mockup's 1A. In LINK the GUESTS part lists the consoles instead of PLAYERS
 // and SPECTATORS: CONSOLE 1 is THIS DEVICE, each seat's guest is the next
-// console (or FREE), with KICK and BAN.
+// console (or FREE), with KICK and BAN. A LINK room is listed on the local
+// network too (net/lan_rooms.h), and a device that found it there asks to
+// join: under the consoles, ASKING TO JOIN lists each ask with where it came
+// from (LOCAL NETWORK), ACCEPT and REFUSE (the mockup's 2B); ACCEPT gives
+// it the next free console. Over the game the same ask is a card with HOLD
+// START TO ACCEPT (net/join_asks.h, the mockup's 2A).
 //
-// JOIN A ROOM (the mockup's 3C, PASTE LINK): an invite link typed or pasted,
-// in either case, and JOIN opens it as a link opened from outside does
-// (handle_links: app_join_link, JOIN's window). It needs no game and no
-// EXPERIMENTAL check. The mockup's LOCAL NETWORK and PUBLIC ROOMS lists
-// aren't built yet, so they aren't shown (tabs that don't exist yet are
-// hidden, as in the QUICK MENU).
+//   |  ASKING TO JOIN                                         |
+//   |  BRAVE OTTER    LOCAL NETWORK       [ACCEPT] [REFUSE]   |
+//
+// JOIN A ROOM has two tabs of its own while EXPERIMENTAL FEATURES > NETPLAY
+// is on (the mockup's 3A and 3C; PUBLIC ROOMS, 3B, isn't built yet, so it
+// isn't shown): LOCAL NETWORK and PASTE LINK. Without NETPLAY, and in the
+// browser (no LAN there), JOIN A ROOM is PASTE LINK alone, with no bar.
+//
+//   |  [ LOCAL NETWORK           ][ PASTE LINK               ] |
+//   |  HOST        GAME          CORE    MODE  SEATS    PING   |
+//   |  LIVING ROOM POKEMON EMER. mGBA    LINK  2 FREE   3 MS   |
+//   |  [ ASK TO JOIN    ][ REFRESH          ][ CLOSE         ] |
+//
+// LOCAL NETWORK lists the LINK rooms with a core installed here (the app
+// scans while the tab shows, app_join.cpp); ASK TO JOIN asks the picked
+// room's host, and JOIN's window waits for the answer, then goes on as a
+// link's join. The rows' help says how rooms come and that the host accepts
+// each guest; a full room says FULL and can't be asked.
+//
+// PASTE LINK: an invite link typed or pasted, in either case, and JOIN opens
+// it as a link opened from outside does (handle_links: app_join_link, JOIN's
+// window). It needs no game and no EXPERIMENTAL check.
 //
 // Split like every window: guest_window_state fills what the window shows
 // from the NetAccess (no GUI), guest_window_text.cpp has the texts and rules
@@ -76,6 +97,8 @@
 #include "guest_session.h"
 #include "hud_view.h"
 #include "input_net.h"
+#include "join_asks.h"
+#include "lan_rooms.h"
 #include "localization.h"
 #include "video_texture.h"
 #include "net_access.h"
@@ -95,12 +118,20 @@ enum class GuestWindowPress
     enable_internet,   // ENABLE INTERNET DISCOVERY: the beacon on for this run (app_net.cpp)
     paste,             // JOIN A ROOM's PASTE: the clipboard's text into the link field
     join,              // JOIN A ROOM's JOIN: the link field's room opens (app_join_link)
+    ask_room,          // LOCAL NETWORK's ASK TO JOIN: the picked room's host is asked (app_join_lan)
+    refresh_rooms,     // LOCAL NETWORK's REFRESH: the LAN is asked again
 };
 
 enum class GuestWindowTab
 {
     host,   // HOST THIS GAME
     join,   // JOIN A ROOM
+};
+
+enum class GuestWindowJoinTab
+{
+    lan,     // LOCAL NETWORK
+    paste,   // PASTE LINK
 };
 
 struct GuestWindow
@@ -118,6 +149,17 @@ struct GuestWindow
     GuestWindowTab        tab = GuestWindowTab::host;
     bool                  select_tab = false;    // the tab bar takes `tab` on the next frame
     char                  join_link[NET_GUEST_MAX_LINK + 1] = {};   // JOIN A ROOM's field
+    GuestWindowJoinTab    join_tab = GuestWindowJoinTab::lan;
+    NetAddress            room_pick;             // LOCAL NETWORK's picked room, by its host's address
+    bool                  room_picked = false;
+};
+
+// A device asking to join (ASKING TO JOIN's row).
+struct GuestWindowAsk
+{
+    uint32_t peer = NET_NO_PEER;
+    uint8_t  key[NET_KEY_SIZE] = {};             // which asker (ACCEPT checks it's still the same one)
+    char     name[NET_GUEST_MAX_NAME + 1] = {};
 };
 
 // One guest in the list.
@@ -147,6 +189,13 @@ struct GuestWindowState
     bool             link_offered = false;       // MODE shows: NETPLAY is on and the core gave netpacket
     GuestWindowGuest guests[NET_MAX_PEERS];
     uint32_t         failures = 0;               // COULDN'T CONNECT
+    GuestWindowAsk   asks[NET_ACCESS_MAX_ASKING];   // ASKING TO JOIN
+    uint32_t         ask_count = 0;
+    // JOIN A ROOM's LOCAL NETWORK (the app fills them: guest_window_fill).
+    bool             lan = false;                // the tab shows: NETPLAY is on, not in a browser
+    bool             lan_scanning = false;       // its socket opened (else the network couldn't start)
+    LanRoomRow       rooms[NET_ROOM_LIST_MAX];
+    uint32_t         room_count = 0;
 };
 
 struct GuestWindowAction
@@ -163,6 +212,10 @@ struct GuestWindowAction
     bool     ban = false;                        // BAN on `kick_peer`, if it's still `kick_key`
     uint32_t kick_peer = 0;
     uint8_t  kick_key[NET_KEY_SIZE] = {};
+    bool     answer = false;                     // ACCEPT or REFUSE on `answer_peer`, if it's still `answer_key`
+    bool     answer_accept = false;
+    uint32_t answer_peer = NET_NO_PEER;
+    uint8_t  answer_key[NET_KEY_SIZE] = {};
 };
 
 // Opens the window (the caller has filled the session's `title` and `frame`
@@ -179,6 +232,10 @@ void guest_window_set_join_link(GuestWindow* window, const char* text);
 void guest_window_state(GuestWindowState* state, const NetAccess* access, const InputNet* input_net,
                         const InputSystem* input, bool game, bool network_enabled, uint16_t port, bool internet,
                         const Localization* strings);
+// LOCAL NETWORK is on screen: the app scans the LAN while it is (`lan`: the tab exists).
+bool guest_window_shows_rooms(const GuestWindow* window, bool lan);
+// LOCAL NETWORK's picked room among `state`'s rows, or nullptr.
+const LanRoomRow* guest_window_picked_room(const GuestWindow* window, const GuestWindowState* state);
 // Why CREATE LINK is greyed out, or nullptr when it isn't.
 const char* guest_window_create_blocked(const GuestSession* session, const GuestWindowState* state);
 void guest_window_draw(GuestWindow* window, const GuestSession* session, const GuestWindowState* state,
@@ -199,7 +256,7 @@ void guest_window_link_count(const GuestWindowState* state, char* out, size_t ou
 // A LINK room's guest: "CONSOLE 2 · PLAYING" (or PICKING A GAME).
 void guest_window_link_role(const GuestWindowState* state, const GuestWindowGuest* guest, char* out, size_t out_size);
 // Under the network lock (`access` nullptr: the network is off): guests,
-// role, KICK, and the link copied when its field was clicked (the card says
+// role, KICK, ACCEPT / REFUSE, and the link copied when its field was clicked (the card says
 // so from `now_ms`). Returns what app_ui.cpp does itself.
 GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowAction* action, NetAccess* access,
                                     uint64_t now_ms);
@@ -208,6 +265,10 @@ GuestWindowPress guest_window_apply(GuestSession* session, const GuestWindowActi
 // after the copy (hud_view), like the other HUD widgets' cards.
 void guest_window_add_hud(const GuestSession* session, const Localization* strings, HudStack* stack,
                           uint64_t now_ms);
+// <NAME> WANTS TO JOIN / o [START] ACCEPT over the game (`in_game`), the bar
+// the time its ask has left (`net_now`: net_seconds()); the oldest ask's.
+void guest_window_add_ask_hud(const JoinAsks* asks, const Localization* strings, bool in_game, bool touch,
+                              double net_now, HudStack* stack, uint64_t now_ms);
 
 // Uploads a new preview. Call after app_shell_acquire, outside rendering
 // (where QUICK MENU uploads its thumbnail).

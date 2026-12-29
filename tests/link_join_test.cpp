@@ -2,8 +2,9 @@
 // steps from the link opened to the game linked, the core check on this
 // device (the same build, unverified, missing, another version or build), a
 // room that never says it is one (a STREAM room), refusals before and after
-// the welcome, the host leaving while the game runs, the game stopping, and
-// CANCEL.
+// the welcome, the host leaving while the game runs, the game stopping,
+// CANCEL, the browser's join panel joining with the game that runs, and a
+// room found on the local network asked: waiting, let in, refused.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -285,6 +286,69 @@ static void test_cancel()
     check(again.seat == 2 && again.game_path == "/games/a.nds", "a second room is ignored");
 }
 
+// The browser's join panel: its Join was the yes, and its game already runs
+// with the room's core. No JOIN to press, nothing started: that game is ours.
+static void test_take_running()
+{
+    NetGuestNetplayRoom room = room_of("mGBA", "0.10.5", "a1b2");
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/mgba_libretro.so", "mGBA", "0.10.5", "a1b2")};
+    LinkJoin waiting;
+    link_join_start(&waiting, NOW);
+    check(!link_join_take_running(&waiting, "/games/emerald.gba", NOW + 10) && waiting.step == LinkJoinStep::connecting,
+          "take running: not before the room is known");
+    LinkJoin join = choosing(&room, &cores);
+    check(!link_join_take_running(&join, "", NOW + 30) && join.step == LinkJoinStep::choosing,
+          "take running: no game, nothing taken");
+    check(link_join_take_running(&join, "/games/emerald.gba", NOW + 40) && join.step == LinkJoinStep::starting &&
+              join.took_running && join.game_path == "/games/emerald.gba",
+          "take running: the game that runs is the one picked, JOIN as pressed");
+    check(link_join_game(&join, true, true, NOW + 50) == LinkJoinGameAction::send_core &&
+              join.step == LinkJoinStep::checking,
+          "take running: our game at once, its core said");
+    link_join_core_ok(&join, false, NOW + 60);
+    check(join.step == LinkJoinStep::playing, "take running: playing");
+
+    std::vector<LinkJoinInstalled> other = {installed("/cores/mgba_libretro.so", "mGBA", "0.10.4", "")};
+    LinkJoin old = choosing(&room, &other);
+    check(!link_join_take_running(&old, "/games/emerald.gba", NOW + 30) && old.step == LinkJoinStep::choosing &&
+              !old.took_running && old.game_path.empty(),
+          "take running: another version here, JOIN stays to say why");
+
+    LinkJoin plain = choosing(&room, &cores);
+    link_join_pick_game(&plain, "/games/emerald.gba");
+    link_join_press_join(&plain, NOW + 30);
+    check(!plain.took_running, "JOIN pressed: a start of its own, nothing taken");
+}
+
+// A LAN ask: JOIN says it waits for the host's user; let in, the join goes
+// on as a link's; refused (or let wait), it ends with the host's words.
+static void test_ask()
+{
+    LinkJoin asked;
+    link_join_start_ask(&asked, NOW);
+    check(asked.step == LinkJoinStep::connecting && asked.asking, "ask: connecting, waiting for the host's user");
+    link_join_ready(&asked, NOW + 5000);
+    check(asked.step == LinkJoinStep::waiting_room && !asked.asking, "ask: accepted, waiting for the room as a link's join");
+    NetGuestNetplayRoom room = room_of("mGBA", "0.10.3", "a1b2");
+    link_join_room(&asked, &room, 1, NOW + 5010);
+    check(asked.step == LinkJoinStep::choosing && asked.seat == 1, "ask: the room and our seat, then JOIN's own steps");
+
+    LinkJoin refused;
+    link_join_start_ask(&refused, NOW);
+    link_join_closed(&refused, true, NetClientRefusal::guest_refused, NetGuestBye::none, NOW + 30000);
+    check(refused.step == LinkJoinStep::ended && refused.end == LinkJoinEnd::refused &&
+              refused.refusal == NetClientRefusal::guest_refused,
+          "ask: refused, or nobody answered: ended with the host's words");
+    check(link_join_bye_refusal(NetGuestBye::ask_refused) == NetClientRefusal::guest_refused, "ask: its bye as a refusal");
+
+    LinkJoin link;
+    link_join_start(&link, NOW);
+    check(!link.asking, "a link's join doesn't ask");
+    link_join_start_ask(&link, NOW);
+    link_join_start(&link, NOW);
+    check(!link.asking, "a join started over forgets the ask");
+}
+
 int main()
 {
     test_check();
@@ -297,5 +361,7 @@ int main()
     test_refusals();
     test_host_left();
     test_cancel();
+    test_take_running();
+    test_ask();
     return test_result("link join");
 }

@@ -45,8 +45,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE const char* piccolo_web_invite_qr()
     return shell != nullptr ? shell->invite_qr : "";
 }
 
-// The page's #join= link (a netplay room): taken by app_web.cpp's next
-// frame. 0: main() hasn't attached the shell yet, the page asks again.
+// The page's #join= link (a netplay room), given after the join panel's
+// game was opened: app_web.cpp holds it until that game runs. 0: main()
+// hasn't attached the shell yet, the page asks again.
 extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_join(const char* link)
 {
     WebShell* shell = web_shell_attached();
@@ -56,6 +57,15 @@ extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_join(const char* link)
     }
     shell->join_link = link;
     return 1;
+}
+
+// Where the save of the game the page just opened (multitap_web_open) is
+// read from as it starts ("": none kept, or nothing opened): the join
+// panel writes the save it was given there before the start.
+extern "C" EMSCRIPTEN_KEEPALIVE const char* piccolo_web_opened_save()
+{
+    const WebShell* shell = web_shell_attached();
+    return shell != nullptr ? shell->opened_save.c_str() : "";
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE int32_t piccolo_web_command(int32_t command, int32_t a, int32_t b, const char* key,

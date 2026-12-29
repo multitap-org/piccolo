@@ -19,10 +19,17 @@ void link_join_start(LinkJoin* join, uint64_t now_ms)
     go(join, LinkJoinStep::connecting, now_ms);
 }
 
+void link_join_start_ask(LinkJoin* join, uint64_t now_ms)
+{
+    link_join_start(join, now_ms);
+    join->asking = true;
+}
+
 void link_join_ready(LinkJoin* join, uint64_t now_ms)
 {
     if (join->step == LinkJoinStep::connecting)
     {
+        join->asking = false;   // let in
         go(join, LinkJoinStep::waiting_room, now_ms);
     }
 }
@@ -155,6 +162,18 @@ bool link_join_press_join(LinkJoin* join, uint64_t now_ms)
     return true;
 }
 
+bool link_join_take_running(LinkJoin* join, const char* game_path, uint64_t now_ms)
+{
+    if (!link_join_may_pick(join) || game_path[0] == '\0')
+    {
+        return false;
+    }
+    join->game_path = game_path;
+    join->took_running = true;
+    go(join, LinkJoinStep::starting, now_ms);
+    return true;
+}
+
 LinkJoinGameAction link_join_game(LinkJoin* join, bool ours_running, bool netpacket, uint64_t now_ms)
 {
     bool ours = ours_running;
@@ -212,6 +231,8 @@ NetClientRefusal link_join_bye_refusal(NetGuestBye bye)
         return NetClientRefusal::guest_netplay_core;
     case NetGuestBye::netplay_build:
         return NetClientRefusal::guest_netplay_build;
+    case NetGuestBye::ask_refused:
+        return NetClientRefusal::guest_refused;
     case NetGuestBye::none:
     case NetGuestBye::ended:
         break;

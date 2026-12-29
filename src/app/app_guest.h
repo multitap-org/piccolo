@@ -8,6 +8,7 @@
 
 #include "guest_session.h"
 #include "guest_window.h"
+#include "join_asks.h"
 #include "net_access.h"
 #include "net_guest.h"
 #include "net_host.h"
@@ -27,6 +28,7 @@ struct AppGuest
     // (netplay_link_on as the server; guest_netplay_follow).
     bool       netpacket_net = false;
     bool       netpacket_failed = false;   // netplay_link_on failed for this room's game: not tried again until it ends
+    JoinAsks   asks;                   // the LAN's asks to join, copied once a frame (the card over the game)
 };
 
 // The link and its card
@@ -37,6 +39,7 @@ void guest_load_seats(App* app);
 void guest_apply(App* app, const GuestWindowAction* action);
 void guest_end(App* app, NetAccess* access);
 void guest_update_locked(App* app);
+void guest_hold_accept(App* app, bool held);
 // Netplay LINK mode (NETPLAY's MODE): every loop after net_update, and
 // the access's netplay events (app_net.cpp's loop, under the network lock).
 bool guest_link_offered(const App* app);

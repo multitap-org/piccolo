@@ -45,6 +45,10 @@ function piccolo_page_files() {
     if (event.dataTransfer.files.length === 0) {
       return;
     }
+    // While the join panel is up, every drop is for it.
+    if (piccolo_page_join_drop(event)) {
+      return;
+    }
     // On the sidebar's FILES: into the folder it shows. Elsewhere: play it.
     if (piccolo_files_shown() && document.getElementById('sidebar').contains(event.target)) {
       piccolo_files_upload(Array.from(event.dataTransfer.files));
@@ -162,9 +166,15 @@ async function piccolo_page_open_linked_game() {
 }
 
 // #join=<room>.<token>[&b=<beacon>]: the beacon's join page sends a netplay
-// LINK room's guests to this core's page with it. piccolo opens JOIN with it
-// (the token goes nowhere but to piccolo), and the hash is cleared so a
-// reload doesn't join again.
+// LINK room's guests to this core's page with it. Nothing connects yet: the
+// join panel asks for the game (and a save, if any) first. Its Join puts the
+// save where the game reads it, opens the game as a drop does and only then
+// gives piccolo the link, which piccolo holds until that game runs
+// (app_web.cpp's follow_join) and joins with it. Cancel drops the link. The
+// link stays in memory only (the token goes nowhere but to piccolo), and the
+// hash is cleared so a reload doesn't join again.
+let piccolo_page_join_state = null;   // { link, game, save, panel, join } while the panel is up
+
 function piccolo_page_join() {
   const join = /^#join=([a-z2-7]{13})\.([a-z2-7]{26})(&b=[a-z0-9.:-]{1,253})?$/i.exec(location.hash);
   if (join === null || typeof Module._piccolo_web_join !== 'function') {
@@ -173,6 +183,185 @@ function piccolo_page_join() {
   // As piccolo's own link, which its links take (piccolo://join/<room>#<token>).
   const link = 'piccolo://join/' + join[1] + '#' + join[2] + (join[3] || '');
   history.replaceState(null, '', location.pathname + location.search);
+  piccolo_page_join_panel(link);
+}
+
+// An element with its text from the strings (kept in the page's language).
+function piccolo_page_join_element(tag, class_name, key) {
+  const element = document.createElement(tag);
+  if (class_name !== '') {
+    element.className = class_name;
+  }
+  if (key !== '') {
+    element.dataset.i18n = key;
+    element.textContent = piccolo_web_text(key);
+  }
+  return element;
+}
+
+// One of the panel's boxes: a drop on it or a click (its file input) picks
+// the file. `kind` is 'game' or 'save'.
+function piccolo_page_join_box(kind) {
+  const box = piccolo_page_join_element('label', 'join-drop', '');
+  box.dataset.kind = kind;
+  const kicker = piccolo_page_join_element('span', 'join-kicker', '');
+  kicker.appendChild(piccolo_page_join_element('span', '', kind === 'game' ? 'web_join_game' : 'web_join_save'));
+  if (kind === 'save') {
+    kicker.appendChild(piccolo_page_join_element('span', 'join-optional', 'web_join_optional'));
+  }
+  box.appendChild(kicker);
+  box.appendChild(piccolo_page_join_element('span', 'join-big', kind === 'game' ? 'web_join_game_pick' : 'web_join_save_pick'));
+  if (kind === 'save') {
+    box.appendChild(piccolo_page_join_element('span', 'join-fine', 'web_join_save_none'));
+  }
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.hidden = true;
+  input.addEventListener('change', function () {
+    if (input.files.length > 0) {
+      piccolo_page_join_pick(kind, input.files[0]);
+    }
+    input.value = '';
+  });
+  box.appendChild(input);
+  return box;
+}
+
+function piccolo_page_join_panel(link) {
+  const panel = piccolo_page_join_element('div', '', '');
+  panel.id = 'join-panel';
+  const box = piccolo_page_join_element('div', 'join-box', '');
+  box.appendChild(piccolo_page_join_element('h2', '', 'web_join_title'));
+  box.appendChild(piccolo_page_join_box('game'));
+  box.appendChild(piccolo_page_join_box('save'));
+  box.appendChild(piccolo_page_join_element('p', 'join-fine', 'web_join_local'));
+  const row = piccolo_page_join_element('div', 'join-row', '');
+  const join = piccolo_page_join_element('button', 'btn primary', 'web_join_join');
+  join.type = 'button';
+  join.disabled = true;   // until a game is chosen
+  join.addEventListener('click', piccolo_page_join_go);
+  const cancel = piccolo_page_join_element('button', 'btn', 'web_join_cancel');
+  cancel.type = 'button';
+  cancel.addEventListener('click', piccolo_page_join_close);
+  row.appendChild(join);
+  row.appendChild(cancel);
+  box.appendChild(row);
+  panel.appendChild(box);
+  document.getElementById('main').appendChild(panel);
+  piccolo_page_join_state = { link: link, game: null, save: null, panel: panel, join: join };
+}
+
+// A file for one of the boxes: its name shows in the box.
+function piccolo_page_join_pick(kind, file) {
+  const state = piccolo_page_join_state;
+  if (state === null) {
+    return;
+  }
+  state[kind] = file;
+  const box = state.panel.querySelector('.join-drop[data-kind="' + kind + '"]');
+  box.classList.add('done');
+  const big = box.querySelector('.join-big');
+  delete big.dataset.i18n;
+  big.textContent = file.name;
+  let fine = box.querySelector('.join-fine');
+  if (fine === null) {
+    fine = piccolo_page_join_element('span', 'join-fine', '');
+    box.insertBefore(fine, big.nextSibling);
+  }
+  fine.dataset.i18n = 'web_join_change';
+  fine.textContent = piccolo_web_text('web_join_change');
+  state.join.disabled = state.game === null;
+}
+
+// A drop while the panel is up (piccolo_page_files' handler): on the save
+// box, the save; anywhere else, the game. False when there is no panel.
+function piccolo_page_join_drop(event) {
+  if (piccolo_page_join_state === null) {
+    return false;
+  }
+  const box = event.target instanceof Element ? event.target.closest('.join-drop') : null;
+  const kind = box !== null && box.dataset.kind === 'save' ? 'save' : 'game';
+  piccolo_page_join_pick(kind, event.dataTransfer.files[0]);
+  return true;
+}
+
+// Cancel: the panel goes, and the link with it. Nothing connected.
+function piccolo_page_join_close() {
+  const state = piccolo_page_join_state;
+  if (state === null) {
+    return;
+  }
+  state.panel.remove();
+  state.link = '';
+  piccolo_page_join_state = null;
+  document.getElementById('canvas').focus();
+}
+
+// Every folder of `path`'s folder made in piccolo's file system.
+function piccolo_page_join_make_folders(path) {
+  const parts = path.split('/').filter(function (part) { return part !== ''; });
+  let folder = '';
+  for (let i = 0; i + 1 < parts.length; i++) {
+    folder += '/' + parts[i];
+    try { Module.FS.mkdir(folder); } catch (error) { /* already there */ }
+  }
+}
+
+// Whether a file is there (FS.analyzePath isn't in the build's exports).
+function piccolo_page_file_exists(path) {
+  try {
+    Module.FS.stat(path);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+// The save where piccolo's start of the game just opened reads it (C++ says
+// where: piccolo_web_opened_save). Asked first when one is there already.
+function piccolo_page_join_write_save(data, name) {
+  const path = Module.ccall('piccolo_web_opened_save', 'string', [], []);
+  if (path === '') {
+    window.alert(piccolo_web_text('web_join_save_unused'));
+    return;
+  }
+  try {
+    if (piccolo_page_file_exists(path) &&
+        !window.confirm(piccolo_web_text('web_join_save_overwrite', { path: path }))) {
+      return;
+    }
+    piccolo_page_join_make_folders(path);
+    Module.FS.writeFile(path, data);
+  } catch (error) {
+    window.alert(piccolo_web_text('web_files_write_error', { name: name, error: error.message }));
+  }
+  multitap_storage_sync();
+}
+
+// Join: the game opened as a drop opens it (piccolo starts it at its next
+// frame), its save written where that start reads it, then the link to
+// piccolo, which holds it until the game runs. From the open on nothing
+// waits, so all of it is done before piccolo's next frame.
+async function piccolo_page_join_go() {
+  const state = piccolo_page_join_state;
+  if (state === null || state.game === null) {
+    return;
+  }
+  state.join.disabled = true;
+  const game = state.game;
+  const save_file = state.save;
+  const save = save_file !== null ? new Uint8Array(await save_file.arrayBuffer()) : null;
+  const link = state.link;
+  piccolo_page_join_close();
+  piccolo_files_out_of_the_way();
+  await multitap_page_open(game);
+  if (save !== null) {
+    piccolo_page_join_write_save(save, save_file.name);
+  }
+  if (Module.ccall('piccolo_web_join', 'number', ['string'], [link]) === 1) {
+    return;
+  }
+  // (main() hasn't attached piccolo's page yet: asked again.)
   const timer = setInterval(function () {
     if (Module.ccall('piccolo_web_join', 'number', ['string'], [link]) === 1) {
       clearInterval(timer);

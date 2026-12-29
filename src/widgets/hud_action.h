@@ -22,6 +22,7 @@ struct Localization;
 
 constexpr uint32_t HUD_PRESS_LINK = 1;    // the link cable's request card (app_link_ui)
 constexpr uint32_t HUD_PRESS_PAIR = 2;    // a pairing request's card (pair_window)
+constexpr uint32_t HUD_PRESS_JOIN = 3;    // a LAN ask to join's card (guest_window)
 constexpr uint32_t HUD_PRESS_REMAP = 16;  // + the card's index: HOLD START TO REMAP's cards (remap_widget)
 
 enum class HudAction

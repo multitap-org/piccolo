@@ -167,6 +167,7 @@ static bool app_frame(App* app)
     net_update(app);
     guest_netplay_follow(app);   // a LINK room's netpacket on the network, or taken back
     app_join_update(app);        // JOIN: a LINK room joined by its link
+    app_join_rooms(app);         // NETPLAY > JOIN A ROOM > LOCAL NETWORK's rooms, while it shows
     if (app->game.pending_close_game)
     {
         app->game.pending_close_game = false;

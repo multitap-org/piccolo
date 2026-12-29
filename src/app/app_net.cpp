@@ -419,6 +419,15 @@ static void net_update_locked(App* app)
         case NetAccessEventType::guest_full:
             SDL_Log("Network: guest \"%s\" turned away: every seat is taken", event.info.name);
             break;
+        case NetAccessEventType::guest_asking:
+            // A LAN ask: NETPLAY's ASKING TO JOIN and the card over the game
+            // read the asks from the NetAccess (join_asks_take, below).
+            SDL_Log("Network: \"%s\" found the room on the local network and asks to join (%s)", event.info.name, address);
+            break;
+        case NetAccessEventType::guest_ask_ended:
+            SDL_Log("Network: \"%s\"'s ask to join ended (%s)", event.info.name,
+                    event.guest_bye == NetGuestBye::ask_refused ? "refused, or nobody answered" : "it left");
+            break;
         case NetAccessEventType::netplay_core_ok:
         case NetAccessEventType::netplay_stopped:
         case NetAccessEventType::netplay_refused:

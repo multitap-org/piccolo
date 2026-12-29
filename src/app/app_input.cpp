@@ -44,6 +44,7 @@
 #include "app_continue.h"
 #include "app_files.h"
 #include "app_game.h"
+#include "app_guest.h"
 #include "app_menus.h"
 #include "app_pair.h"
 #include "app_picture.h"
@@ -1155,6 +1156,8 @@ void app_update_input(App* app)
     {
         SDL_Log("Network: pairing request accepted from the game: its window opens");
     }
+    // A LAN ask's card (in GAME): START held accepts it, as the pairing request's.
+    guest_hold_accept(app, pair_accept_held(app) || app->input_state.hud_finger == HUD_PRESS_JOIN);
     update_port_pings(app);
     // Escape on the DVR opened over a menu: back to that menu (Andrés,
     // 2026-12-21: PORT MANAGER's DVR); over the game, to the game as before.

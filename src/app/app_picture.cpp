@@ -643,6 +643,8 @@ void hud_fill(App* app, UiView* view)
                          app_hud_touch(app), &app->picture.hud, now_ms);
     app_link_ui_add_hud(app, &app->picture.hud, now_ms);
     guest_window_add_hud(&app->guest.session, &app->strings, &app->picture.hud, now_ms);
+    guest_window_add_ask_hud(&app->guest.asks, &app->strings, pair_request_in_game(app), app_hud_touch(app), net_seconds(),
+                             &app->picture.hud, now_ms);
     pair_window_add_hud(&app->pair.window, &app->pair.pairing, &app->strings, pair_request_in_game(app), app_hud_touch(app),
                         &app->picture.hud, now_ms);
     // VOLUME and ZOOM show when they change, whoever changed them; a game
