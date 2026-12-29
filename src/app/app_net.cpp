@@ -571,7 +571,8 @@ void net_update(App* app)
         net_service_set_beacon(&app->net_service, beacon);
     }
     // The shared folders the devices with FILE TRANSFER reach (piccolo-share): looked at
-    // again only when a setting changed, handed over only when they did.
+    // again only when a setting changed, handed over only when they did. The
+    // service asks the disk for them on another thread (a drive may hang).
     bool share_check = !app->net.share_set || app->settings.revision != app->net.share_revision;
     NetShareFolderPaths share_paths;
     std::string share_key;
