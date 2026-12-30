@@ -18,6 +18,7 @@
 #include "net_beacon.h"
 #include "net_client.h"
 #include "netplay_link.h"
+#include "netplay_room.h"
 #include "pairing.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
@@ -90,6 +91,9 @@ static void finish(App* app, const char* status)
     join->take_running = false;
     join->running_seen = 0;
     join->other_game = false;
+    join->picking_host_game = false;
+    join->other_host_game = false;
+    game_finder_stop(&join->host_game);
     if (status != nullptr)
     {
         set_status(app, status);
@@ -323,6 +327,24 @@ static bool rollback_room(const App* app)
     return app->join.join.room.mode == NetGuestNetplayMode::rollback;
 }
 
+static bool cable_room(const App* app)
+{
+    return app->join.join.room.mode == NetGuestNetplayMode::link_cable;
+}
+
+// The game ran long enough for its core to have said what it can do.
+constexpr uint64_t CABLE_KNOWN_FRAMES = 60;
+
+// The running game's core can play the room's way.
+static bool core_can(App* app)
+{
+    if (cable_room(app))
+    {
+        return app_rollback_cable_offered(app);
+    }
+    return rollback_room(app) ? app_rollback_offered(app) : app->second.leader.netpacket_given;
+}
+
 // The connection's events: connected, the room and our seat, the host's OK,
 // refusals and the close.
 static void take_events(App* app, uint64_t now_ms)
@@ -344,7 +366,7 @@ static void take_events(App* app, uint64_t now_ms)
         else if (event.type == NetClientEventType::netplay_room)
         {
             SDL_Log("Join: a %s room for %s %s (build \"%s\"), our seat %u",
-                    event.netplay_room.mode == NetGuestNetplayMode::rollback ? "ROLLBACK" : "PASSTHROUGH", event.netplay_room.core.library_name,
+                    piccolo_text(&app->strings, netplay_room_wire_mode_name(event.netplay_room.mode)), event.netplay_room.core.library_name,
                     event.netplay_room.core.version, event.netplay_room.core.build,
                     static_cast<unsigned>(event.netplay_seat));
             link_join_room(&join->join, &event.netplay_room, event.netplay_seat, now_ms);
@@ -355,7 +377,7 @@ static void take_events(App* app, uint64_t now_ms)
             link_join_core_ok(&join->join, event.netplay_unverified, now_ms);
             char status[256] = {};
             Str text = event.netplay_unverified ? Str::status_join_unverified : Str::status_join_linked;
-            if (rollback_room(app))
+            if (rollback_room(app) || cable_room(app))
             {
                 text = Str::status_rollback_linked;
             }
@@ -412,6 +434,27 @@ void app_join_check_core_now(App* app)
 {
     app->join.checked_ms = 0;
     check_core(app, SDL_GetTicks());
+}
+
+// A LINK CABLE room's host's game, looked for while JOINING shows the room:
+// the games known here first, then the game folders.
+static void follow_host_game(App* app)
+{
+    AppJoin* join = &app->join;
+    const NetGuestGame* wanted = &join->join.room.game;
+    if (!cable_room(app) || !link_join_may_pick(&join->join))
+    {
+        return;   // (what was found stays for the game's start)
+    }
+    game_finder_update(&join->host_game);
+    if (join->host_game.state == GameFinderState::idle || !net_guest_game_same(&join->host_game.wanted, wanted))
+    {
+        std::vector<std::string> files = {app->files.marker_content_path, join->join.game_path};
+        std::vector<std::string> folders;
+        app_rollback_search_folders(app, &folders);
+        game_finder_start(&join->host_game, wanted, &files, &folders, app->session.cache_directory);
+    }
+    join->join.host_game_here = join->host_game.state == GameFinderState::found;
 }
 
 // The game that runs is our game, as if JOIN ROOM had started it: no restart.
@@ -543,7 +586,12 @@ static void follow_game(App* app, uint64_t now_ms)
     {
         ours = room_game_runs(app) && app->files.game_starts == join->game_starts;
     }
-    bool can = rollback_room(app) ? app_rollback_offered(app) : app->second.leader.netpacket_given;
+    bool can = core_can(app);
+    if (join->join.step == LinkJoinStep::starting && ours && cable_room(app) && !can &&
+        app->session.host->stats.frames_run < CABLE_KNOWN_FRAMES)
+    {
+        return;
+    }
     LinkJoinGameAction action = link_join_game(&join->join, ours, can, now_ms);
     if (action == LinkJoinGameAction::send_core)
     {
@@ -607,6 +655,7 @@ void app_join_update(App* app)
     {
         close_connection(app);   // the host didn't take us: JOINING says why, and may ask again
     }
+    follow_host_game(app);
     take_running_game(app, now_ms);
     offer_running_game(app);
     if (link_join_go_on(&join->join))
@@ -619,7 +668,7 @@ void app_join_update(App* app)
     }
     // ROLLBACK over for a reason of its own (the games drifted apart, no
     // answer...): the seat is given back, and our copy runs on alone.
-    if (rollback_room(app) && link_join_in_game(&join->join) && app->rollback.play.step == RollbackPlayStep::ended)
+    if ((rollback_room(app) || cable_room(app)) && link_join_in_game(&join->join) && app->rollback.play.step == RollbackPlayStep::ended)
     {
         const char* text = app_rollback_end_text(app);
         if (text != nullptr)
@@ -667,13 +716,15 @@ void app_join_game_ending(App* app)
 void app_join_shutdown(App* app)
 {
     close_connection(app);
+    game_finder_stop(&app->join.host_game);
 }
 
 // --- JOINING's buttons and LEAVE ROOM ----------------------------------------
 
 // SELECT GAME: LOAD GAME with the room's core, which can't change; JOINING
 // comes back when it closes (app_join_picked, or app_join_update without a game).
-void app_join_pick_game(App* app)
+// `host_game`: the file of a LINK CABLE room's HOST'S GAME.
+void app_join_pick_game(App* app, bool host_game)
 {
     AppJoin* join = &app->join;
     if (!link_join_may_pick(&join->join))
@@ -699,6 +750,7 @@ void app_join_pick_game(App* app)
         return;
     }
     join->picking = true;
+    join->picking_host_game = host_game;
     app->netplay.window.open = false;   // LOAD GAME takes its place
 }
 
@@ -757,6 +809,20 @@ static bool picked_the_rooms_game(const App* app, const char* content_path)
            netplay_link_file_game(path.c_str(), "", &game) && net_guest_game_same(&game, &app->join.join.room.game);
 }
 
+// HOST'S GAME by hand: only the very same file will do.
+static void picked_host_game(App* app, const char* content_path)
+{
+    AppJoin* join = &app->join;
+    const NetGuestGame* wanted = &join->join.room.game;
+    std::string path;
+    bool same = game_finder_check(content_path, wanted, app->session.cache_directory, &path);
+    if (same)
+    {
+        game_finder_set_found(&join->host_game, wanted, path.c_str());
+    }
+    join->other_host_game = !same;
+}
+
 // LOAD GAME's pick while it was open for SELECT GAME: the game is the join's,
 // JOINING comes back. False when LOAD GAME wasn't for that.
 bool app_join_picked(App* app, const FilePickerChoice* picked)
@@ -767,8 +833,16 @@ bool app_join_picked(App* app, const FilePickerChoice* picked)
         return false;
     }
     join->picking = false;
-    if (picked->content_path[0] != '\0')
+    if (picked->content_path[0] != '\0' && join->picking_host_game)
     {
+        picked_host_game(app, picked->content_path);
+    }
+    else if (picked->content_path[0] != '\0')
+    {
+        if (join->host_game.state == GameFinderState::missing)
+        {
+            game_finder_stop(&join->host_game);   // (the one picked may be it: looked for again)
+        }
         join->other_game = !picked_the_rooms_game(app, picked->content_path);
         link_join_pick_game(&join->join, join->other_game ? "" : picked->content_path);
     }

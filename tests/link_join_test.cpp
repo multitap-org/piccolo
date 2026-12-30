@@ -380,6 +380,35 @@ static void test_prepared()
     check(link_join_bye_refusal(NetGuestBye::ask_refused) == NetClientRefusal::guest_refused, "ask: its bye as a refusal");
 }
 
+// Both devices run both consoles: the host's game has to be here too.
+static void test_link_cable()
+{
+    NetGuestNetplayRoom room = room_of("mGBA", "0.10.3", "a1b2");
+    room.mode = NetGuestNetplayMode::link_cable;
+    std::vector<LinkJoinInstalled> cores = {installed("/cores/mgba_libretro.so", "mGBA", "0.10.3", "a1b2")};
+    LinkJoin join;
+    link_join_prepare(&join, &room, NOW);
+    link_join_check_cores(&join, &cores);
+    link_join_pick_game(&join, "/games/sapphire.gba");
+    check(!link_join_may_ask(&join, NOW), "link cable: not asked without the host's game");
+    join.host_game_here = true;
+    check(link_join_ask(&join, NOW), "link cable: asked with both");
+    link_join_ready(&join, NOW + 10);
+    link_join_room(&join, &room, 1, NOW + 20);
+    link_join_check_cores(&join, &cores);
+    check(link_join_go_on(&join), "link cable: let in, it goes on by itself");
+
+    LinkJoin invited;
+    link_join_start(&invited, NOW);
+    link_join_ready(&invited, NOW + 10);
+    link_join_room(&invited, &room, 1, NOW + 20);
+    link_join_check_cores(&invited, &cores);
+    link_join_pick_game(&invited, "/games/sapphire.gba");
+    check(!link_join_press_join(&invited, NOW + 30), "link cable: nor joined by a link without it");
+    invited.host_game_here = true;
+    check(link_join_press_join(&invited, NOW + 40), "link cable: joined with both");
+}
+
 int main()
 {
     test_check();
@@ -394,5 +423,6 @@ int main()
     test_cancel();
     test_take_running();
     test_prepared();
+    test_link_cable();
     return test_result("link join");
 }

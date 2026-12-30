@@ -43,7 +43,7 @@ static void write_action(WebDocument* document, const char* key, const char* lab
 
 // MODE: the modes that work now. Its help says what the one chosen does and,
 // with a room live, that changing it makes a new one. By GuestSessionMode:
-static const char* const MODE_IDS[NETPLAY_ROOM_MODES] = {"stream", "link", "rollback"};
+static const char* const MODE_IDS[NETPLAY_ROOM_MODES] = {"stream", "link", "rollback", "cable"};
 
 static void write_mode(WebDocument* document, const Localization* strings, const WebQuickRemote* remote)
 {

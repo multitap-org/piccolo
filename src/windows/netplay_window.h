@@ -33,7 +33,8 @@
 //   the ones the running core can't do are greyed, and their help says why.
 // - JOINING: this device gets the core and the game ready, and only then asks
 //   the host (link_join.h). The core never changes by itself: a button
-//   installs or updates it. An invite link opens this section directly.
+//   installs or updates it. A LINK CABLE room needs the host's game here too
+//   (HOST'S GAME). An invite link opens this section directly.
 // - ROOM: who is in, the host's and the guests' alike. COPY LINK, SHOW QR (a
 //   window of its own, INVITE) and CLOSE ROOM for the host; LEAVE ROOM for a guest.
 //
@@ -101,6 +102,15 @@ enum class NetplayCoreStep
     failed,          // the download didn't work: it can be tried again
 };
 
+// The host's game of a LINK CABLE room, on this device.
+enum class NetplayHostGame
+{
+    not_needed,      // another mode: its guests need the one they play
+    looking,
+    here,
+    missing,         // SELECT GAME
+};
+
 // JOINING.
 struct NetplayJoinState
 {
@@ -114,6 +124,8 @@ struct NetplayJoinState
     float            progress = 0.0f;         // downloading: 0..1
     char             game[256] = {};          // the game picked, its file's name ("": none yet)
     bool             other_game = false;      // the one just picked isn't the ROLLBACK room's
+    NetplayHostGame  host_game = NetplayHostGame::not_needed;
+    bool             other_host_game = false; // the file just picked for it isn't it
     bool             may_pick = false;
     bool             may_join = false;        // JOIN ROOM
     bool             asking = false;          // the host was asked: `seconds_left` to answer
@@ -160,6 +172,7 @@ enum class NetplayWindowPress
     pick_room,    // JOIN ROOM on `room`: JOINING opens
     get_core,     // INSTALL or UPDATE
     pick_game,    // SELECT GAME
+    pick_host_game,   // ...of a LINK CABLE room's HOST'S GAME
     join,         // JOINING's JOIN ROOM
     cancel,       // JOINING's CANCEL
     leave,        // LEAVE ROOM

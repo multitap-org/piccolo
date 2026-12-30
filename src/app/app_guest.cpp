@@ -107,7 +107,7 @@ void netplay_room_fill(App* app, const NetAccess* access, NetplayRoomState* stat
 
 // What MODE offers: with NETPLAY on, LINK when the running core gave
 // netpacket (the link session holds the game, console 0), ROLLBACK when its
-// states can be sent. Neither while the game is in someone else's room.
+// states can be sent, LINK CABLE when two of it can. None while the game is in someone else's room.
 GuestSessionOffer guest_offered(App* app)
 {
     if (app->join.netpacket_net || app->join.join.step == LinkJoinStep::starting)
@@ -116,13 +116,14 @@ GuestSessionOffer guest_offered(App* app)
     }
     bool netpacket = app->second.session_made && game_running(app) && app->second.leader.netpacket_given;
     bool netplay = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_NETPLAY);
-    return guest_session_offered(netplay, netpacket, netplay && app_rollback_offered(app));
+    return guest_session_offered(netplay, netpacket, netplay && app_rollback_offered(app),
+                                 netplay && app_rollback_cable_offered(app));
 }
 
 // A netplay room for the running game: its core, with the build the core
 // downloader installed ("" for a core put there by hand: guests are warned),
-// and what game it is, which a ROLLBACK room can't do without (guests need the
-// same one). It may read the whole game: not under the network lock.
+// and what game it is, which a ROLLBACK or a LINK CABLE room can't do without
+// (guests need the same one). It may read the whole game: not under the network lock.
 static bool guest_netplay_room(const App* app, GuestSessionMode mode, NetGuestNetplayRoom* room)
 {
     if (app->session.host == nullptr)
@@ -139,9 +140,9 @@ static bool guest_netplay_room(const App* app, GuestSessionMode mode, NetGuestNe
     }
     bool known = netplay_link_game(app->session.host, &room->game);
     net_guest_game_set(&room->game, room->game.crc, room->game.size, app->guest.session.title);
-    if (mode == GuestSessionMode::rollback)
+    room->mode = guest_session_wire_mode(mode);
+    if (mode == GuestSessionMode::rollback || mode == GuestSessionMode::link_cable)
     {
-        room->mode = NetGuestNetplayMode::rollback;
         room->seats = GUEST_SESSION_ROLLBACK_SEATS;
         return known;
     }
@@ -363,7 +364,7 @@ void guest_apply(App* app, const NetplayRoomAction* action)
     }
 }
 
-// --- A netplay room (PASSTHROUGH, ROLLBACK), the host's side ----------------
+// --- A netplay room (PASSTHROUGH, ROLLBACK, LINK CABLE), the host's side ----
 
 // The game off the network (it was on).
 static void guest_netplay_off(App* app)
@@ -404,7 +405,7 @@ void guest_netplay_game_ending(App* app)
 // Every loop, after net_update: while a netplay room is live with its game
 // running, the game is on the network as its host, through the service's link
 // pipe (PASSTHROUGH: its netpacket as client 0, each seat's guest the client of its
-// seat; ROLLBACK: its frames, app_rollback.h); when the room ends (CLOSE ROOM, the game closed or changed, NETPLAY off,
+// seat; ROLLBACK and LINK CABLE: its frames, app_rollback.h); when the room ends (CLOSE ROOM, the game closed or changed, NETPLAY off,
 // networking off) it is taken back. Not under the network lock (netplay_link.h).
 // If it can't go on, it isn't tried again until the room or its game ends.
 void guest_netplay_follow(App* app)
@@ -445,7 +446,8 @@ void guest_netplay_event(App* app, const NetAccessEvent* event, const char* name
     char status[256] = {};
     if (event->type == NetAccessEventType::netplay_core_ok)
     {
-        bool rollback = app->guest.session.live_mode == GuestSessionMode::rollback;
+        GuestSessionMode mode = app->guest.session.live_mode;
+        bool rollback = mode == GuestSessionMode::rollback || mode == GuestSessionMode::link_cable;
         SDL_Log("Network: guest \"%s\" linked as %s %u (%s %s%s)", who,
                 rollback ? "player" : "console", static_cast<unsigned>(event->netplay_seat + 1u),
                 event->netplay_core.library_name, event->netplay_core.version,

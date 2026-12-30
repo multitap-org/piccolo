@@ -8,6 +8,7 @@
 const GuestSessionMode NETPLAY_ROOM_MODE_ORDER[NETPLAY_ROOM_MODES] = {
     GuestSessionMode::stream,
     GuestSessionMode::rollback,
+    GuestSessionMode::link_cable,
     GuestSessionMode::link,
 };
 
@@ -138,6 +139,8 @@ Str netplay_room_mode_name(GuestSessionMode mode)
         return Str::guests_mode_passthrough;
     case GuestSessionMode::rollback:
         return Str::guests_mode_rollback;
+    case GuestSessionMode::link_cable:
+        return Str::guests_mode_link_cable;
     case GuestSessionMode::stream:
         break;
     }
@@ -152,6 +155,8 @@ Str netplay_room_mode_text(GuestSessionMode mode)
         return Str::guests_mode_passthrough_help;
     case GuestSessionMode::rollback:
         return Str::guests_mode_rollback_help;
+    case GuestSessionMode::link_cable:
+        return Str::guests_mode_link_cable_help;
     case GuestSessionMode::stream:
         break;
     }
@@ -182,6 +187,7 @@ void netplay_room_mode_help(const GuestSession* session, const NetplayRoomState*
 bool netplay_room_has_modes(const GuestSession* session, const NetplayRoomState* state)
 {
     return netplay_room_mode_offered(session, state, GuestSessionMode::rollback) ||
+           netplay_room_mode_offered(session, state, GuestSessionMode::link_cable) ||
            netplay_room_mode_offered(session, state, GuestSessionMode::link);
 }
 
@@ -206,16 +212,18 @@ const char* netplay_room_create_help(const GuestSession* session, const NetplayR
 
 Str netplay_room_wire_mode_name(NetGuestNetplayMode mode)
 {
-    return netplay_room_mode_name(mode == NetGuestNetplayMode::rollback ? GuestSessionMode::rollback : GuestSessionMode::link);
+    return netplay_room_mode_name(guest_session_mode_of(mode));
 }
 
 Str netplay_room_wire_mode_text(NetGuestNetplayMode mode)
 {
-    return netplay_room_mode_text(mode == NetGuestNetplayMode::rollback ? GuestSessionMode::rollback : GuestSessionMode::link);
+    return netplay_room_mode_text(guest_session_mode_of(mode));
 }
 
 void netplay_room_set_seats(const GuestSession* session, NetplayRoomState* state)
 {
-    state->players = netplay_room_mode(session, state) == GuestSessionMode::rollback;
-    state->room_seats = state->players ? GUEST_SESSION_ROLLBACK_SEATS : NET_GUEST_NETPLAY_SEATS;
+    GuestSessionMode mode = netplay_room_mode(session, state);
+    state->players = mode == GuestSessionMode::rollback;
+    bool two = state->players || mode == GuestSessionMode::link_cable;
+    state->room_seats = two ? GUEST_SESSION_ROLLBACK_SEATS : NET_GUEST_NETPLAY_SEATS;
 }

@@ -7,13 +7,14 @@
 // NetClientService (frontends-common), its process net/link_join.h; NETPLAY
 // shows it (app_netplay.h). Once our game runs with the room's core, it goes
 // over the connection as the client of our seat (net/netplay_link.h, or
-// app_rollback.h for a ROLLBACK room). (app_join.cpp; each function's comment
+// app_rollback.h for a ROLLBACK or a LINK CABLE one). (app_join.cpp; each function's comment
 // is at its definition.)
 
 #include <string>
 #include <vector>
 
 #include "file_picker.h"
+#include "game_finder.h"
 #include "game_rooms.h"
 #include "link_join.h"
 #include "net_client_service.h"
@@ -30,6 +31,9 @@ struct AppJoin
     bool             service_running = false;
     bool             netpacket_net = false;  // our game is on the network (app_netplay_on as the seat's guest)
     bool             picking = false;        // LOAD GAME is open for SELECT GAME
+    bool             picking_host_game = false;   // ...of HOST'S GAME
+    GameFinder       host_game;              // LINK CABLE: the host's game on this device, until the join is over
+    bool             other_host_game = false;     // what was picked for it isn't it: JOINING says so
     bool             other_game = false;     // ...and what was picked isn't the ROLLBACK room's game: JOINING says so
     uint64_t         checked_ms = 0;         // when the room's core was last looked for (again while it's missing)
     uint32_t         running_seen = 0;       // AppFiles::game_starts of the running game already offered (0: none)
@@ -44,7 +48,7 @@ void app_join_prepare(App* app, const GameRoom* room);
 void app_join_installed_cores(App* app, const char* name, std::vector<LinkJoinInstalled>* installed);
 void app_join_check_core_now(App* app);
 void app_join_update(App* app);
-void app_join_pick_game(App* app);
+void app_join_pick_game(App* app, bool host_game);
 void app_join_press(App* app);
 void app_join_cancel(App* app);
 void app_join_leave(App* app);

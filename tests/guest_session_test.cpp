@@ -172,12 +172,13 @@ static void test_preparing_and_refresh()
 // changed with a link live asks for a new link.
 static void test_mode()
 {
-    const GuestSessionOffer offer = guest_session_offered(true, true, true);
-    const GuestSessionOffer nothing = guest_session_offered(false, true, true);
-    check(offer.link && offer.rollback, "LINK and ROLLBACK offered: NETPLAY on, the core gives netpacket and states");
-    check(!nothing.link && !nothing.rollback, "NETPLAY off: STREAM only");
-    check(!guest_session_offered(true, false, true).link, "a core without netpacket: no LINK");
-    check(!guest_session_offered(true, true, false).rollback, "a core without states to send: no ROLLBACK");
+    const GuestSessionOffer offer = guest_session_offered(true, true, true, true);
+    const GuestSessionOffer nothing = guest_session_offered(false, true, true, true);
+    check(offer.link && offer.rollback && offer.link_cable, "LINK, ROLLBACK and LINK CABLE offered: NETPLAY on, the core can");
+    check(!nothing.link && !nothing.rollback && !nothing.link_cable, "NETPLAY off: STREAM only");
+    check(!guest_session_offered(true, true, true, false).link_cable, "a core without our link cable: no LINK CABLE");
+    check(!guest_session_offered(true, false, true, true).link, "a core without netpacket: no LINK");
+    check(!guest_session_offered(true, true, false, true).rollback, "a core without states to send: no ROLLBACK");
 
     GuestSession session;
     check(guest_session_mode_now(&session, &offer) == GuestSessionMode::stream, "STREAM by default");
@@ -239,6 +240,20 @@ static void test_mode()
     guest_session_end(&session, &g_access);
     guest_card_finish(&session.card);
     check(session.live_mode == GuestSessionMode::stream, "end: no mode is live");
+
+    room.mode = guest_session_wire_mode(GuestSessionMode::link_cable);
+    check(guest_session_make_link(&session, &g_access, "beacon.example.org", "/cores/m.so", "/games/d.nds", &room, true, NOW + 3),
+          "a LINK CABLE room is made");
+    check(session.netplay && session.live_mode == GuestSessionMode::link_cable && g_access.guest_players == 1 &&
+              g_access.netplay_room.mode == NetGuestNetplayMode::link_cable &&
+              std::strstr(session.link_text, "&m=cable&c=m") != nullptr,
+          "...with its mode, its seat and its link");
+    BeaconRoomInfo info;
+    guest_session_public_info(&session, &room, "", "", &info);
+    check(info.mode == BeaconRoomMode::LINK_CABLE && std::strcmp(info.game_id, "crc32:12345678-4096") == 0,
+          "the beacon's list gets its mode and the host's game");
+    guest_session_end(&session, &g_access);
+    guest_card_finish(&session.card);
 }
 
 static void test_end()

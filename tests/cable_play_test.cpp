@@ -287,6 +287,12 @@ static bool load(World* world, uint32_t index, const char* core, const std::stri
     own->cable.folder = own->folder + "/link-guest";
     net_guest_game_set(&own->game, 7 + index, 4096, index == 0 ? "Red" : "Blue");
     host_fs_make_directories(own->folder.c_str());
+    // What a crash left: the app cleans it as it starts.
+    std::string left = own->cable.folder + "/left/save.srm";
+    check(host_fs_write_file(left.c_str(), "x", 1) && host_fs_exists(left.c_str()),
+          "a copy left by a crash");
+    cable_console_clean(own->cable.folder.c_str());
+    check(!host_fs_exists(left.c_str()), "...is deleted at the next start");
     if (!libretro_link_session_create(&own->session) || !net_link_pipe_create(&device->pipe))
     {
         return false;

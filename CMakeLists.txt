@@ -301,6 +301,7 @@ set(PICCOLO_SOURCES
     src/net/pairing.cpp
     src/net/public_rooms.cpp
     src/net/cable_console.cpp
+    src/net/game_finder.cpp
     src/net/rollback_play.cpp
     src/net/session_switch.cpp
     src/net/share_browser.cpp
@@ -826,6 +827,18 @@ if(MULTITAP_BUILD_TESTS)
                              PASS "cable play: all checks passed")
         endif()
     endforeach()
+    # ...and over the real services, as rollback_net.
+    if(TARGET test_link_core_bus)
+        piccolo_add_test(cable_net SOURCES tests/rollback_net_test.cpp src/net/rollback_play.cpp src/net/cable_console.cpp
+                         LIBS frontend_common frontend_net frontend_libretro host_libretro
+                         ARGS "$<TARGET_FILE:test_link_core_bus>" "${CMAKE_CURRENT_BINARY_DIR}/cable_net_test" cable
+                         PASS "rollback net: all checks passed")
+    endif()
+    # The other player's game among this device's files: folders, zips, the same size, a search stopped.
+    piccolo_add_test(game_finder SOURCES tests/game_finder_test.cpp src/net/game_finder.cpp src/net/netplay_link.cpp
+                     LIBS frontend_common frontend_net frontend_libretro host_libretro multitap_dep_miniz
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/game_finder_test"
+                     PASS "game finder: all checks passed")
 
     # The shaders' own parameters: the values by shader and SCOPE, and their order.
     piccolo_add_test(shader_params SOURCES tests/shader_params_test.cpp src/settings/shader_params.cpp

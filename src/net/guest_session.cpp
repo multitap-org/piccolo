@@ -76,6 +76,51 @@ std::string guest_session_core_id(const char* core_path)
     return name;
 }
 
+GuestSessionMode guest_session_mode_of(NetGuestNetplayMode mode)
+{
+    switch (mode)
+    {
+    case NetGuestNetplayMode::rollback:
+        return GuestSessionMode::rollback;
+    case NetGuestNetplayMode::link_cable:
+        return GuestSessionMode::link_cable;
+    case NetGuestNetplayMode::link:
+        break;
+    }
+    return GuestSessionMode::link;
+}
+
+NetGuestNetplayMode guest_session_wire_mode(GuestSessionMode mode)
+{
+    switch (mode)
+    {
+    case GuestSessionMode::rollback:
+        return NetGuestNetplayMode::rollback;
+    case GuestSessionMode::link_cable:
+        return NetGuestNetplayMode::link_cable;
+    case GuestSessionMode::link:
+    case GuestSessionMode::stream:
+        break;
+    }
+    return NetGuestNetplayMode::link;
+}
+
+static const char* mode_log_name(GuestSessionMode mode)
+{
+    switch (mode)
+    {
+    case GuestSessionMode::rollback:
+        return "ROLLBACK";
+    case GuestSessionMode::link_cable:
+        return "LINK CABLE";
+    case GuestSessionMode::link:
+        return "PASSTHROUGH";
+    case GuestSessionMode::stream:
+        break;
+    }
+    return "STREAM";
+}
+
 bool guest_session_make_link(GuestSession* session, NetAccess* access, const char* beacon_host,
                              const char* core_path, const char* content_path, const NetGuestNetplayRoom* netplay,
                              bool internet, uint64_t now_ms)
@@ -103,7 +148,7 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
     session->live_mode = GuestSessionMode::stream;
     if (session->netplay)
     {
-        session->live_mode = netplay->mode == NetGuestNetplayMode::rollback ? GuestSessionMode::rollback : GuestSessionMode::link;
+        session->live_mode = guest_session_mode_of(netplay->mode);
     }
     session->link = link;
     // Every room's link is the beacon's page (https://), so it opens in any
@@ -133,7 +178,7 @@ bool guest_session_make_link(GuestSession* session, NetAccess* access, const cha
     if (session->netplay)
     {
         SDL_Log("Guest link: a %s room for \"%s\" (%s %s), %u seats",
-                session->live_mode == GuestSessionMode::rollback ? "ROLLBACK" : "PASSTHROUGH", session->title, netplay->core.library_name,
+                mode_log_name(session->live_mode), session->title, netplay->core.library_name,
                 netplay->core.version, static_cast<unsigned>(netplay->seats));
     }
     else
@@ -178,7 +223,18 @@ void guest_session_public_info(const GuestSession* session, const NetGuestNetpla
     {
         return;   // STREAM
     }
-    info->mode = netplay->mode == NetGuestNetplayMode::rollback ? BeaconRoomMode::ROLLBACK : BeaconRoomMode::LINK;
+    switch (netplay->mode)
+    {
+    case NetGuestNetplayMode::rollback:
+        info->mode = BeaconRoomMode::ROLLBACK;
+        break;
+    case NetGuestNetplayMode::link_cable:
+        info->mode = BeaconRoomMode::LINK_CABLE;
+        break;
+    case NetGuestNetplayMode::link:
+        info->mode = BeaconRoomMode::LINK;
+        break;
+    }
     std::snprintf(info->core_name, sizeof(info->core_name), "%s", netplay->core.library_name);
     std::snprintf(info->core_version, sizeof(info->core_version), "%s", netplay->core.version);
     std::snprintf(info->core_build, sizeof(info->core_build), "%s", netplay->core.build);
@@ -211,11 +267,12 @@ bool guest_session_list_public(GuestSession* session, NetAccess* access, const B
     return session->is_public;
 }
 
-GuestSessionOffer guest_session_offered(bool netplay_feature, bool core_netpacket, bool core_states)
+GuestSessionOffer guest_session_offered(bool netplay_feature, bool core_netpacket, bool core_states, bool core_cable)
 {
     GuestSessionOffer offer;
     offer.link = netplay_feature && core_netpacket;
     offer.rollback = netplay_feature && core_states;
+    offer.link_cable = netplay_feature && core_cable;
     return offer;
 }
 
@@ -227,6 +284,8 @@ bool guest_session_mode_offered(const GuestSessionOffer* offer, GuestSessionMode
         return offer->link;
     case GuestSessionMode::rollback:
         return offer->rollback;
+    case GuestSessionMode::link_cable:
+        return offer->link_cable;
     case GuestSessionMode::stream:
         break;
     }

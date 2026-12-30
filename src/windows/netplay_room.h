@@ -18,7 +18,7 @@
 //
 // MODE's four names (Andrés, 2026-12-29): STREAM, ROLLBACK, LINK CABLE and
 // PASSTHROUGH. PASSTHROUGH is netpacket (GuestSessionMode::link, `m=link` in
-// the invite links). LINK CABLE is planned and has no GuestSessionMode yet.
+// the invite links); LINK CABLE is GuestSessionMode::link_cable (`m=cable`).
 
 #include <cstddef>
 #include <cstdint>
@@ -168,9 +168,8 @@ void netplay_room_role(const NetplayRoomState* state, const NetplayRoomGuest* gu
 bool netplay_room_has_seats(const GuestSession* session, const NetplayRoomState* state);
 // MODE's value: the live room's, else the one CREATE ROOM makes.
 GuestSessionMode netplay_room_mode(const GuestSession* session, const NetplayRoomState* state);
-// The modes in the order every place lists them (LINK CABLE, between
-// ROLLBACK and PASSTHROUGH in the window, isn't one of the session's yet).
-constexpr uint32_t NETPLAY_ROOM_MODES = 3;
+// The modes in the order every place lists them.
+constexpr uint32_t NETPLAY_ROOM_MODES = 4;
 extern const GuestSessionMode NETPLAY_ROOM_MODE_ORDER[NETPLAY_ROOM_MODES];
 Str netplay_room_mode_name(GuestSessionMode mode);
 Str netplay_room_mode_text(GuestSessionMode mode);

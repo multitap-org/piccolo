@@ -1,6 +1,6 @@
 #pragma once
 
-// Joining a netplay room (PASSTHROUGH or ROLLBACK), with no GUI (Andrés, 2026-12-28
+// Joining a netplay room (PASSTHROUGH, ROLLBACK or LINK CABLE), with no GUI (Andrés, 2026-12-28
 // and 29; the mockup docs/mockups/netplay-flow, 3 and 4). Each device runs its
 // own core, game and save (net_guest.h, "Netplay rooms"). NETPLAY's JOINING
 // (netplay_window.h) shows it and passes the presses on; the app (app_join.cpp)
@@ -111,6 +111,7 @@ struct LinkJoin
     LinkJoinCore        core = LinkJoinCore::unknown;
     std::string         core_path;              // the installed core that matches (same_build or unverified)
     std::string         game_path;              // the game picked ("" = none yet)
+    bool                host_game_here = false; // LINK CABLE: this device has the host's game too (the app looks: game_finder.h)
     bool                took_running = false;   // the game already ran: joined with it, not started (link_join_take_running)
     LinkJoinEnd         end = LinkJoinEnd::none;
     NetClientRefusal    refusal = NetClientRefusal::none;   // end == refused
@@ -123,7 +124,8 @@ struct LinkJoin
 void link_join_start(LinkJoin* join, uint64_t now_ms);
 // A room of GAME ROOMS was picked: preparing for `room`, as the list says it.
 void link_join_prepare(LinkJoin* join, const NetGuestNetplayRoom* room, uint64_t now_ms);
-// JOIN ROOM while preparing: the core and the game are here, and the host
+// JOIN ROOM while preparing: the core and the game are here (a LINK CABLE
+// room's host's too), and the host
 // didn't just refuse. link_join_ask: connecting, asking (the app connects).
 bool link_join_may_ask(const LinkJoin* join, uint64_t now_ms);
 bool link_join_ask(LinkJoin* join, uint64_t now_ms);
@@ -156,7 +158,7 @@ bool link_join_core_usable(LinkJoinCore core);
 // SELECT GAME is offered (preparing or choosing, the core usable); the game picked.
 bool link_join_may_pick(const LinkJoin* join);
 void link_join_pick_game(LinkJoin* join, const char* game_path);
-// JOIN ROOM is offered (choosing, the core usable, a game picked); pressed: starting.
+// JOIN ROOM is offered (choosing, the core usable, a game picked, LINK CABLE: the host's here too); pressed: starting.
 bool link_join_may_join(const LinkJoin* join);
 bool link_join_press_join(LinkJoin* join, uint64_t now_ms);
 // The browser's join panel: its Join was the player's yes, given with the

@@ -856,6 +856,7 @@ static void app_shutdown(App* app)
         stop_file_manager(app);   // FILE MANAGER's changes: the one running ends first
         app_netplay_shutdown(app);
         app_join_shutdown(app);   // its connection (app_game_ending told its host)
+        app_rollback_shutdown(app);
         net_shutdown_all(app);
     }
     core_session_destroy(&app->session, &app->shell);   // (gone already after a full start: nothing happens)

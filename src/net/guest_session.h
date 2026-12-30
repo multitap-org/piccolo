@@ -43,7 +43,9 @@
 // takes NET_GUEST_NETPLAY_SEATS guests, piccolo only. ROLLBACK (Andrés,
 // 2026-12-29) is a netplay room too, for one more player: the host's game
 // runs on both devices and only the pads cross (rollback_play.h). It is
-// offered for a core whose states can be sent. The mode is chosen
+// offered for a core whose states can be sent. LINK CABLE (Andrés, 2026-12-29)
+// is ROLLBACK with two consoles joined by a cable, each player with their own
+// game, offered for a core with our link cable. The mode is chosen
 // before CREATE ROOM; changed with a link live, that link ends (its guests
 // are told) and a new one opens in the new mode.
 //
@@ -66,9 +68,11 @@ enum class GuestSessionMode
     stream,   // guests stream the game in piccoletto (the guest links as they were before LINK)
     link,     // PASSTHROUGH, a netplay LINK room on the wire: each guest runs its own console
     rollback, // a netplay ROLLBACK room: the same game on both devices, only the pads cross
+    link_cable, // ...the same with two linked consoles, each player's own game: both run on both devices
 };
 
 // ROLLBACK's guests: 2 players, the host is the first.
+// (LINK CABLE's too: two consoles, and the host has the first.)
 constexpr uint8_t GUEST_SESSION_ROLLBACK_SEATS = 1;
 
 // What MODE offers besides STREAM.
@@ -76,14 +80,15 @@ struct GuestSessionOffer
 {
     bool link = false;
     bool rollback = false;
+    bool link_cable = false;
 };
 
 struct GuestSession
 {
     bool     live = false;                       // a link is open on the NetAccess
-    GuestSessionMode mode = GuestSessionMode::stream;   // MODE, kept for CREATE ROOM (LINK and ROLLBACK only when offered)
+    GuestSessionMode mode = GuestSessionMode::stream;   // MODE, kept for CREATE ROOM (only when offered)
     GuestSessionMode live_mode = GuestSessionMode::stream;   // the live link's
-    bool     netplay = false;                    // the live link is a netplay room (LINK or ROLLBACK)
+    bool     netplay = false;                    // the live link is a netplay room (any mode but STREAM)
     bool     want_public = false;                // ROOM: PUBLIC, kept for CREATE ROOM
     bool     is_public = false;                  // the live room is on the beacon's list
     bool     public_told = false;                // the beacon didn't list it, and the user was told so
@@ -162,8 +167,12 @@ void guest_session_public_info(const GuestSession* session, const NetGuestNetpla
 bool guest_session_list_public(GuestSession* session, NetAccess* access, const BeaconRoomInfo* info);
 
 // What MODE can offer: nothing but STREAM unless NETPLAY is on; PASSTHROUGH when the
-// running core gave the netpacket interface, ROLLBACK when its states can be sent.
-GuestSessionOffer guest_session_offered(bool netplay_feature, bool core_netpacket, bool core_states);
+// running core gave the netpacket interface, ROLLBACK when its states can be sent,
+// LINK CABLE when two of it can be played so (rollback_play_cable_offered).
+GuestSessionOffer guest_session_offered(bool netplay_feature, bool core_netpacket, bool core_states, bool core_cable);
+// A netplay room's mode, as the wire says it, and back (STREAM is none: link).
+GuestSessionMode guest_session_mode_of(NetGuestNetplayMode mode);
+NetGuestNetplayMode guest_session_wire_mode(GuestSessionMode mode);
 bool guest_session_mode_offered(const GuestSessionOffer* offer, GuestSessionMode mode);
 
 // A core's name in links and in Play's folders: its file name without the

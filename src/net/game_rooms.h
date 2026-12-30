@@ -61,7 +61,7 @@ struct GameRoom
 struct GameRoomFilter
 {
     std::string game;               // a game's title, as the rooms say it
-    // With `game`: PASSTHROUGH rooms on this core pass whatever their game is,
+    // With `game`: PASSTHROUGH and LINK CABLE rooms on this core pass whatever their game is,
     // theirs may link with it (their host sees the game and decides). ""
     // when `game` isn't the one that runs here.
     std::string links_core;

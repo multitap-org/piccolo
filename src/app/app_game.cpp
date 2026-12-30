@@ -423,12 +423,12 @@ bool soft_reset(App* app)
     {
         return false;
     }
-    if (app_rollback_host_decides(app, true))
-    {
-        return false;
-    }
     if (!app_rollback_reset(app))
     {
+        if (app_rollback_host_decides(app, true))
+        {
+            return false;
+        }
         libretro_host_reset(app->session.host);
     }
     set_status(app, piccolo_text(&app->strings, Str::status_reset));

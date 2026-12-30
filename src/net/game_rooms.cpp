@@ -9,21 +9,6 @@
 
 // --- The two lists as rows --------------------------------------------------
 
-static bool known_mode(uint8_t mode, NetGuestNetplayMode* out)
-{
-    if (mode == static_cast<uint8_t>(NetGuestNetplayMode::link))
-    {
-        *out = NetGuestNetplayMode::link;
-        return true;
-    }
-    if (mode == static_cast<uint8_t>(NetGuestNetplayMode::rollback))
-    {
-        *out = NetGuestNetplayMode::rollback;
-        return true;
-    }
-    return false;
-}
-
 void game_rooms_add_local(const NetRoomList* list, std::vector<GameRoom>* rooms)
 {
     for (uint32_t i = 0; i < list->count; i++)
@@ -31,7 +16,7 @@ void game_rooms_add_local(const NetRoomList* list, std::vector<GameRoom>* rooms)
         const NetFoundRoom* found = &list->found[i];
         GameRoom room;
         room.place = GameRoomPlace::local;
-        if (!known_mode(found->room.mode, &room.mode) ||
+        if (!net_guest_netplay_mode(found->room.mode, &room.mode) ||
             !net_guest_core_set(&room.core, found->room.core_name, found->room.core_version, found->room.core_build))
         {
             continue;
@@ -58,6 +43,9 @@ static bool public_mode(BeaconRoomMode mode, NetGuestNetplayMode* out)
         return true;
     case BeaconRoomMode::ROLLBACK:
         *out = NetGuestNetplayMode::rollback;
+        return true;
+    case BeaconRoomMode::LINK_CABLE:
+        *out = NetGuestNetplayMode::link_cable;
         return true;
     case BeaconRoomMode::STREAM:
         break;
@@ -212,7 +200,8 @@ bool game_rooms_same_game(const NetGuestGame* a, const NetGuestGame* b)
 
 bool game_rooms_pass(const GameRoomFilter* filter, const GameRoom* room)
 {
-    bool may_link = !filter->links_core.empty() && room->mode == NetGuestNetplayMode::link && filter->links_core == room->core.library_name;
+    bool own_games = room->mode == NetGuestNetplayMode::link || room->mode == NetGuestNetplayMode::link_cable;
+    bool may_link = !filter->links_core.empty() && own_games && filter->links_core == room->core.library_name;
     if (!filter->game.empty() && !may_link && !game_rooms_same_title(filter->game.c_str(), room->game.name))
     {
         return false;

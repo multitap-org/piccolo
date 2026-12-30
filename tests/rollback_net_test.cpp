@@ -8,7 +8,10 @@
 // The rules of play themselves (loss, desyncs, options, pause...) are in
 // rollback_play_test.cpp, on a made-up network.
 //
-// Usage: piccolo_rollback_net_test <test core> <scratch folder>
+// With "cable" it is a LINK CABLE room: each its own game of the test link core,
+// both consoles on both devices.
+//
+// Usage: piccolo_rollback_net_test <test core> <scratch folder> [cable]
 // Exit code 0 = all checks passed. Each failure is printed.
 
 #include <chrono>
@@ -20,6 +23,7 @@
 
 #include "host_fs.h"
 #include "host_log.h"
+#include "libretro_link_session.h"
 #include "net_client_service.h"
 #include "net_service.h"
 #include "rollback_play.h"
@@ -27,6 +31,7 @@
 
 constexpr uint32_t TICK_MS = 16;
 constexpr uint32_t PLAYED_FRAMES = 240;
+constexpr uint32_t GUEST_CRC = 8;   // LINK CABLE: its own game
 
 struct Player
 {
@@ -34,6 +39,8 @@ struct Player
     RollbackPlay play;
     NetLinkPipe* pipe = nullptr;   // its service's
     std::string  folder;
+    LibretroLinkSession session;   // LINK CABLE's
+    RollbackPlayCable   cable;
 };
 
 struct Room
@@ -49,6 +56,7 @@ struct Room
     NetGuestNetplayRoom info;            // what the guest was told
     uint32_t          tick = 0;
     bool              hold = false;      // no frame runs
+    bool              cable = false;     // a LINK CABLE room
 };
 
 static uint64_t now_ms()
@@ -135,6 +143,12 @@ static void tick(Room* room)
             libretro_host_run_frame(&player->host);
         }
     }
+    RollbackPlay* host = &room->players[0]->play;
+    if (rollback_play_wanted_game(host) != nullptr)
+    {
+        check(rollback_play_wanted_game(host)->crc == GUEST_CRC, "the host is told the guest's game");
+        rollback_play_game_found(host, "", now_ms());
+    }
     room->tick++;
     std::this_thread::sleep_for(std::chrono::milliseconds(TICK_MS));
 }
@@ -163,7 +177,7 @@ static bool open_room(Room* room, const std::string* scratch)
     }
     NetGuestLink link;
     NetGuestNetplayRoom opened;
-    opened.mode = NetGuestNetplayMode::rollback;
+    opened.mode = room->cable ? NetGuestNetplayMode::link_cable : NetGuestNetplayMode::rollback;
     opened.seats = 1;
     opened.core = room->core;
     net_guest_game_set(&opened.game, 7, 4096, "Test");
@@ -191,6 +205,12 @@ static bool open_room(Room* room, const std::string* scratch)
     return asks;
 }
 
+static bool state_of(Player* player, std::vector<uint8_t>* state)
+{
+    return player->play.cable ? libretro_link_pair_snapshot(&player->play.console.pair, state)
+                              : libretro_host_serialize(&player->host, state);
+}
+
 static void test_play(Room* room)
 {
     Player* host = room->players[0];
@@ -199,19 +219,23 @@ static void test_play(Room* room)
     guest->pipe = &room->guest->link;
     NetGuestGame game;
     net_guest_game_set(&game, 7, 4096, "Test");
-    check(rollback_play_host_on(&host->play, &host->host, host->pipe, &game, nullptr, now_ms()), "the host's side on");
+    check(rollback_play_host_on(&host->play, &host->host, host->pipe, &game, room->cable ? &host->cable : nullptr, now_ms()), "the host's side on");
     for (uint32_t i = 0; i < 600 && !room->core_ok && !room->closed; i++)
     {
         tick(room);
     }
     check(room->asked && room->seated && room->core_ok, "the guest asked, was accepted, and its core taken");
-    check(room->info.mode == NetGuestNetplayMode::rollback && net_guest_game_same(&room->info.game, &game),
+    NetGuestNetplayMode mode = room->cable ? NetGuestNetplayMode::link_cable : NetGuestNetplayMode::rollback;
+    check(room->info.mode == mode && net_guest_game_same(&room->info.game, &game),
           "the room told it the mode and the game");
     if (!room->core_ok)
     {
         return;
     }
-    check(rollback_play_guest_on(&guest->play, &guest->host, guest->pipe, &room->info.game, nullptr, now_ms()), "the guest's side on");
+    NetGuestGame theirs = room->info.game;
+    theirs.crc = room->cable ? GUEST_CRC : theirs.crc;
+    check(rollback_play_guest_on(&guest->play, &guest->host, guest->pipe, &theirs, room->cable ? &guest->cable : nullptr, now_ms()),
+          "the guest's side on");
     for (uint32_t i = 0; i < 1500 && !both_past(room, PLAYED_FRAMES) && !room->closed; i++)
     {
         tick(room);
@@ -240,7 +264,7 @@ static void test_play(Room* room)
     }
     std::vector<uint8_t> states[2];
     check(runs && libretro_rollback_correct(a) && libretro_rollback_correct(b) &&
-              libretro_host_serialize(&host->host, &states[0]) && libretro_host_serialize(&guest->host, &states[1]) &&
+              state_of(host, &states[0]) && state_of(guest, &states[1]) &&
               states[0] == states[1],
           "at the same frame, both games are the same");
     room->hold = false;
@@ -289,11 +313,20 @@ int main(int argc, char** argv)
     check(host_fs_write_file(content.c_str(), reinterpret_cast<const uint8_t*>("MULTITAP game"), 13), "the game's file");
 
     Room* room = new Room();
+    room->cable = argc > 3 && std::strcmp(argv[3], "cable") == 0;
     check(net_guest_core_set(&room->core, "Test core", "1.0", "a1b2c3"), "the core's name");
     for (uint32_t i = 0; i < 2; i++)
     {
         room->players[i] = new Player();
         room->players[i]->folder = scratch + (i == 0 ? "/host" : "/guest");
+        if (room->cable)
+        {
+            Player* player = room->players[i];
+            check(libretro_link_session_create(&player->session), "a link session");
+            player->host.link = &player->session;
+            player->cable.session = &player->session;
+            player->cable.folder = player->folder + "/link-guest";
+        }
         check(load(room->players[i], i == 0 ? argv[1] : copy.c_str(), &content), "a core and its game");
     }
     check(open_room(room, &scratch), "the room opens and the guest asks to join");
@@ -316,6 +349,10 @@ int main(int argc, char** argv)
     {
         libretro_host_unload_game(&room->players[i]->host);
         libretro_host_unload_core(&room->players[i]->host);
+        if (room->cable)
+        {
+            libretro_link_session_destroy(&room->players[i]->session);
+        }
         delete room->players[i];
     }
     delete room;

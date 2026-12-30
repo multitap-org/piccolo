@@ -67,7 +67,7 @@ static void gather(std::vector<GameRoom>* rooms)
 {
     NetRoomList local;
     add_local(&local, "LIVING ROOM", "mGBA", "Pokemon Emerald", LINK, 2, 7001);
-    add_local(&local, "KITCHEN", "mGBA", "Pokemon Emerald", static_cast<uint8_t>(ROLLBACK + 1), 2, 7002);
+    add_local(&local, "KITCHEN", "mGBA", "Pokemon Emerald", static_cast<uint8_t>(99), 2, 7002);
     add_local(&local, "OFFICE", "Gambatte", "Tetris", ROLLBACK, 0, 7004);
     g_public = NetPublicList{};
     add_public(&g_public, "LIVELY LYNX", BeaconRoomMode::ROLLBACK, 0, 1);
@@ -99,6 +99,23 @@ static void test_rows()
     GameRoom gone = rooms[2];
     std::memset(gone.meeting.bytes, 9, sizeof(gone.meeting.bytes));
     check(game_rooms_find(&rooms, &gone) == -1, "rows: a room that was closed isn't");
+}
+
+static void test_link_cable()
+{
+    NetRoomList local;
+    add_local(&local, "LIVING ROOM", "mGBA", "Pokemon Ruby", static_cast<uint8_t>(NetGuestNetplayMode::link_cable), 1, 7001);
+    g_public = NetPublicList{};
+    add_public(&g_public, "LIVELY LYNX", BeaconRoomMode::LINK_CABLE, 0, 1);
+    std::vector<GameRoom> rooms;
+    game_rooms_add_local(&local, &rooms);
+    game_rooms_add_public(&g_public, nullptr, &rooms);
+    check(rooms.size() == 2 && rooms[0].mode == NetGuestNetplayMode::link_cable && rooms[1].mode == NetGuestNetplayMode::link_cable,
+          "link cable: listed from both lists");
+    GameRoomFilter filter;
+    filter.game = "Pokemon Emerald";
+    filter.links_core = "mGBA";
+    check(game_rooms_pass(&filter, &rooms[0]), "link cable: a room on the running game's core shows, whatever its host plays");
 }
 
 static void test_status()
@@ -191,6 +208,7 @@ int main()
         return 1;
     }
     test_rows();
+    test_link_cable();
     test_status();
     test_filter();
     test_game_id();

@@ -361,6 +361,19 @@ void app_netplay_shutdown(App* app)
 
 // --- The window -------------------------------------------------------------
 
+static NetplayHostGame host_game(const App* app)
+{
+    if (app->join.join.room.mode != NetGuestNetplayMode::link_cable)
+    {
+        return NetplayHostGame::not_needed;
+    }
+    if (app->join.join.host_game_here)
+    {
+        return NetplayHostGame::here;
+    }
+    return app->join.host_game.state == GameFinderState::missing ? NetplayHostGame::missing : NetplayHostGame::looking;
+}
+
 static void fill_join(App* app, NetplayJoinState* state)
 {
     const LinkJoin* join = &app->join.join;
@@ -377,6 +390,8 @@ static void fill_join(App* app, NetplayJoinState* state)
         std::snprintf(state->game, sizeof(state->game), "%s", host_fs_file_name(join->game_path.c_str()));
     }
     state->other_game = app->join.other_game && join->game_path.empty();
+    state->host_game = host_game(app);
+    state->other_host_game = app->join.other_host_game;
     state->may_pick = link_join_may_pick(join);
     state->may_join = link_join_may_ask(join, now_ms) || link_join_may_join(join);
     state->asking = join->asking;
@@ -460,7 +475,10 @@ void app_netplay_apply(App* app, const NetplayWindowAction* action)
         get_core(app);
         break;
     case NetplayWindowPress::pick_game:
-        app_join_pick_game(app);
+        app_join_pick_game(app, false);
+        break;
+    case NetplayWindowPress::pick_host_game:
+        app_join_pick_game(app, true);
         break;
     case NetplayWindowPress::join:
         app_join_press(app);
