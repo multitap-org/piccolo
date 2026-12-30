@@ -22,6 +22,7 @@ void netplay_room_state(NetplayRoomState* state, const NetAccess* access, const 
     state->network_enabled = network_enabled;
     net_window_off_text(strings, true, port, state->listen_failed, sizeof(state->listen_failed));
     state->clipboard = clipboard_available();
+    state->can_share = android_activity_can_share();
     state->game = game;
     state->internet = internet;
     if (access == nullptr)

@@ -1,5 +1,5 @@
 // The hosted netplay room's texts and rules (netplay_room.h), with no GUI:
-// NETPLAY's window, the QUICK MENU and the browser's page all say the same.
+// NETPLAY's window and the browser's page say the same.
 
 #include "netplay_room.h"
 
@@ -60,6 +60,10 @@ const char* netplay_room_link_help(const GuestSession* session, const NetplayRoo
     if (session->preparing)
     {
         return piccolo_text(strings, Str::guests_preparing);
+    }
+    if (state->can_share)
+    {
+        return piccolo_text(strings, Str::guests_share_tip);
     }
     return piccolo_text(strings, state->clipboard ? Str::guests_link_tip : Str::guests_no_clipboard);
 }
@@ -199,11 +203,15 @@ void netplay_room_mode_help(const GuestSession* session, const NetplayRoomState*
     std::snprintf(out, out_size, "%s%s%s", piccolo_text(strings, netplay_room_mode_text(mode)), more[0] != '\0' ? " " : "", more);
 }
 
-bool netplay_room_has_modes(const GuestSession* session, const NetplayRoomState* state)
+const char* netplay_room_other_modes(const GuestSession* session, const NetplayRoomState* state)
 {
-    return netplay_room_mode_offered(session, state, GuestSessionMode::rollback) ||
-           netplay_room_mode_offered(session, state, GuestSessionMode::link_cable) ||
-           netplay_room_mode_offered(session, state, GuestSessionMode::link);
+    if (netplay_room_mode_offered(session, state, GuestSessionMode::rollback) ||
+        netplay_room_mode_offered(session, state, GuestSessionMode::link_cable) ||
+        netplay_room_mode_offered(session, state, GuestSessionMode::link))
+    {
+        return "";
+    }
+    return piccolo_text(state->strings, state->netplay ? Str::guests_modes_not_core : Str::guests_modes_need_setting);
 }
 
 void netplay_room_listed(const GuestSession* session, const NetplayRoomState* state, char* out, size_t out_size)

@@ -2,9 +2,8 @@
 
 // The netplay room this device hosts, as the user sees it, with no window of
 // its own (Andrés, 2026-12-29; the mockup docs/mockups/netplay-flow, 2A to
-// 2D). NETPLAY's window (netplay_window.h), the QUICK MENU
-// (quick_menu_remote.cpp) and the browser's page (web_quick_remote.cpp) draw
-// the same room from this:
+// 2D). NETPLAY's window (netplay_window.h; the QUICK MENU opens it too) and
+// the browser's page (web_quick_remote.cpp) draw the same room from this:
 //
 // - netplay_room_state fills what they show from the NetAccess: who is in,
 //   who asks to join, why no room can be created;
@@ -80,6 +79,7 @@ struct NetplayRoomState
     bool             game = false;               // a game runs (a room needs one)
     bool             internet = false;           // the beacon is on
     bool             clipboard = true;           // there's one to copy the link to
+    bool     can_share = false;                  // the system can send a text to another app: SHARE LINK, not COPY LINK
     bool             netplay = false;            // EXPERIMENTAL FEATURES > NETPLAY: the modes besides STREAM
     GuestSessionOffer offered;                   // the modes the running game can do
     char             our_name[NET_GUEST_MAX_NAME + 1] = {};   // this device, as its guests see it: the app's
@@ -104,7 +104,7 @@ struct NetplayRoomAction
     bool     public_changed = false;             // ROOM was picked: PRIVATE or PUBLIC (`is_public`)
     bool     is_public = false;
     bool     copy_link = false;                  // COPY LINK
-    bool     share_link = false;                 // QUICK MENU's QR: Android's share sheet, else the clipboard
+    bool     share_link = false;                 // SHARE LINK: Android's share sheet, else the clipboard
     bool     kick = false;                       // KICK on `kick_peer`, if it's still `kick_key`
     bool     ban = false;                        // BAN on `kick_peer`, if it's still `kick_key`
     uint32_t kick_peer = 0;
@@ -180,9 +180,9 @@ Str netplay_room_place_help(const GuestSession* session, const NetplayRoomState*
 bool netplay_room_mode_offered(const GuestSession* session, const NetplayRoomState* state, GuestSessionMode mode);
 void netplay_room_mode_help(const GuestSession* session, const NetplayRoomState* state, GuestSessionMode mode, char* out,
                             size_t out_size);
-// There is a mode to choose (the QUICK MENU and the browser's page list only
-// what works now, and hide MODE while that is STREAM alone).
-bool netplay_room_has_modes(const GuestSession* session, const NetplayRoomState* state);
+// Why there is only STREAM to choose ("": there is more): the browser's page
+// says it once, its greyed modes have no help of their own.
+const char* netplay_room_other_modes(const GuestSession* session, const NetplayRoomState* state);
 // The live room's ROOM: "PRIVATE", or "PUBLIC · LIVELY LYNX" with its name on the beacon's list.
 void netplay_room_listed(const GuestSession* session, const NetplayRoomState* state, char* out, size_t out_size);
 // What CREATE ROOM does, or why it can't.

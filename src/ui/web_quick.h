@@ -5,7 +5,8 @@
 // game pauses, BACK closes it and a widget opens over it as always; only the
 // drawing is the page's. No GUI here.
 //
-// Its tabs are the native menu's. PICTURE's rows are settings (web_shell.cpp
+// Its tabs are the native menu's; NETPLAY's room is drawn by the page too,
+// where the native menu opens the window. PICTURE's rows are settings (web_shell.cpp
 // writes them). The hotkey and a pad open the menu bar's GAME, as on the
 // desktop: the page's can't be used with a pad yet.
 
@@ -13,7 +14,9 @@
 
 #include "fps_meter.h"
 #include "core_options_ui.h"
+#include "guest_session.h"
 #include "libretro_host.h"
+#include "netplay_room.h"
 #include "quick_menu.h"
 #include "web_commands.h"
 #include "web_document.h"

@@ -122,6 +122,7 @@ function piccolo_settings_list_control(row, options) {
   for (const option of options) {
     const item = piccolo_settings_element('option', '', option.label);
     item.value = option.value;
+    item.disabled = option.enabled === false;
     select.appendChild(item);
   }
   select.addEventListener('change', function () {

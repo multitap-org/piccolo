@@ -1,6 +1,6 @@
-// QUICK MENU > NETPLAY: PAIRING (one's own devices) and INVITE (a guest
-// link). The panel's drawing of what TOOLS > PAIR, SETTINGS > NETWORK >
-// DEVICES and TOOLS > NETPLAY do: their states, actions and applies
+// QUICK MENU > NETPLAY: the way to TOOLS > NETPLAY's window (the rooms), and
+// PAIRING (one's own devices), the panel's drawing of what TOOLS > PAIR and
+// SETTINGS > NETWORK > DEVICES do: their states, actions and applies
 // (mockup: piccolo-agents docs/mockups/x1-quick-menu, 1).
 
 #include <cmath>
@@ -179,23 +179,28 @@ static void ask_unsigned(QuickMenu* menu, NetCaps cap, const char* name, const u
 }
 
 // ---------------------------------------------------------------------------
-// PAIRING
+// The tab
 
+// The rooms have no pages of their own here (Andrés, 2026-12-30: the panel's
+// lagged behind the window's, without its modes): the window opens over the panel.
 static float draw_hub(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                       float width, float y, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
+    SidePanelItem room;
+    room.label = piccolo_text(strings, Str::quick_menu_room);
+    room.help = piccolo_text(strings, Str::quick_menu_room_help);
+    room.detail = state->room_mode;
+    room.focus_now = menu->sub_from == QuickMenuSub::none;
+    if (quick_item(ui, menu, frame, "##room", x, y, width, &room))
+    {
+        action->press = QuickMenuPress::netplay;
+    }
+    y += STEP;
     SidePanelItem pairing;
     pairing.label = piccolo_text(strings, Str::quick_menu_pairing);
     pairing.help = piccolo_text(strings, Str::quick_menu_pairing_help);
-    quick_sub_row(ui, menu, frame, QuickMenuSub::pairing, 0, &pairing, true, x, width, &y);
-    SidePanelItem invite;
-    invite.label = piccolo_text(strings, Str::quick_menu_invite);
-    invite.help = piccolo_text(strings, Str::quick_menu_invite_help);
-    if (quick_sub_row(ui, menu, frame, QuickMenuSub::invite, 0, &invite, false, x, width, &y))
-    {
-        action->press = QuickMenuPress::invite;   // (the game's title and picture for the link)
-    }
+    quick_sub_row(ui, menu, frame, QuickMenuSub::pairing, 0, &pairing, false, x, width, &y);
     return y;
 }
 
@@ -208,6 +213,9 @@ static const char* device_status(const Localization* strings, const NetWindowDev
     }
     return device->online == 0 ? piccolo_text(strings, Str::net_offline) : "";
 }
+
+// ---------------------------------------------------------------------------
+// PAIRING
 
 // GENERATE PAIRING CODE, PAIR A DEVICE, the devices.
 static float draw_pairing(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
@@ -637,404 +645,6 @@ static float draw_unsigned(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
 }
 
 // ---------------------------------------------------------------------------
-// INVITE
-
-// "PLAYER, PORT 2" or "SPECTATOR"; in a netplay room "GBA 2 · PLAYING", as in the window.
-static const char* guest_role(QuickMenu* menu, const QuickMenuState* state, const NetplayRoomGuest* guest)
-{
-    const Localization* strings = state->strings;
-    if (netplay_room_has_seats(state->session, &state->guest))
-    {
-        char* text = quick_frame_text(menu);
-        netplay_room_role(&state->guest, guest, text, QUICK_MENU_TEXT_MAX);
-        return text;
-    }
-    if (guest->port == INPUT_NO_PORT)
-    {
-        return piccolo_text(strings, Str::guests_watch);
-    }
-    char* text = quick_frame_text(menu);
-    std::snprintf(text, QUICK_MENU_TEXT_MAX, "%s %d", piccolo_text(strings, Str::guests_player_port), guest->port + 1);
-    return text;
-}
-
-// PLAYERS' and SPECTATORS' lists: 0 to NET_GUEST_MAX_SEATS (the session
-// keeps them to eight together and at least one seat).
-static float draw_invite_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
-                              float width, float y, QuickMenuAction* action)
-{
-    const Localization* strings = state->strings;
-    const GuestSession* session = state->session;
-    bool players = menu->picker == QuickMenuPicker::players;
-    y = quick_picker_title(ui, piccolo_text(strings, players ? Str::guests_players : Str::guests_spectators), x, width, y);
-    const char* help = piccolo_text(strings, players ? Str::quick_menu_players_help : Str::quick_menu_spectators_help);
-    int32_t now = players ? session->players : session->spectators;
-    for (int32_t count = 0; count <= static_cast<int32_t>(NET_GUEST_MAX_SEATS); count++)
-    {
-        char* label = quick_frame_text(menu);
-        std::snprintf(label, QUICK_MENU_TEXT_MAX, "%d", count);
-        if (quick_choice_item(ui, menu, frame, static_cast<uint32_t>(count), label, help, count == now, x, width, &y))
-        {
-            action->guest.seats_changed = true;
-            action->guest.players = players ? count : session->players;
-            action->guest.spectators = players ? session->spectators : count;
-            quick_menu_close_picker(menu);
-        }
-    }
-    return y;
-}
-
-// MODE's list: the modes that work now. Picking another one with a room live
-// closes it (guest_apply).
-static float draw_mode_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
-                            float width, float y, QuickMenuAction* action)
-{
-    const Localization* strings = state->strings;
-    y = quick_picker_title(ui, piccolo_text(strings, Str::guests_mode), x, width, y);
-    GuestSessionMode now = netplay_room_mode(state->session, &state->guest);
-    for (uint32_t i = 0; i < NETPLAY_ROOM_MODES; i++)
-    {
-        GuestSessionMode mode = NETPLAY_ROOM_MODE_ORDER[i];
-        if (!netplay_room_mode_offered(state->session, &state->guest, mode))
-        {
-            continue;
-        }
-        if (quick_choice_item(ui, menu, frame, i, piccolo_text(strings, netplay_room_mode_name(mode)),
-                              piccolo_text(strings, netplay_room_mode_text(mode)), mode == now, x, width, &y))
-        {
-            if (mode != now)
-            {
-                action->guest.mode_changed = true;
-                action->guest.mode = mode;
-            }
-            quick_menu_close_picker(menu);
-        }
-    }
-    return y;
-}
-
-// ROOM's list, before the room is made.
-static float draw_room_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
-                            float width, float y, QuickMenuAction* action)
-{
-    const Localization* strings = state->strings;
-    y = quick_picker_title(ui, piccolo_text(strings, Str::guests_room), x, width, y);
-    for (uint32_t i = 0; i < 2; i++)
-    {
-        bool is_public = i == 1;
-        if (quick_choice_item(ui, menu, frame, i, piccolo_text(strings, netplay_room_place_name(is_public)),
-                              piccolo_text(strings, netplay_room_place_help(state->session, &state->guest, is_public)),
-                              is_public == state->session->want_public, x, width, &y))
-        {
-            action->guest.public_changed = true;
-            action->guest.is_public = is_public;
-            quick_menu_close_picker(menu);
-        }
-    }
-    return y;
-}
-
-// The link as a QR, its end under it (the beginning is always the same).
-// Pressed, or the west button tapped on it: Android's share sheet, elsewhere
-// the clipboard (Andrés, 2026-12-04). Android TV usually has nothing that takes
-// a shared text: the clipboard there too, and the help doesn't offer SHARE.
-static float draw_link(const TouchUi* ui, QuickMenu* menu, const Localization* strings, SidePanelFrame* frame,
-                       const char* link_text, bool clipboard, bool fresh, float x, float width, float y, QuickMenuAction* action)
-{
-    qr_view_set_text(&menu->link_qr, link_text);
-    int32_t modules = qr_view_size(&menu->link_qr);
-    const int32_t quiet = 4;   // the quiet zone scanners want
-    float inner = width - 2.0f * SIDE_PANEL_MARGIN;
-    float module = modules > 0 ? std::floor(inner / static_cast<float>(modules + 2 * quiet)) : 0.0f;
-    module = module > 4.0f ? 4.0f : module;   // a phone reads it from across a table
-    float side = module * static_cast<float>(modules + 2 * quiet);
-    const float name_height = 13.0f;
-    const float text_height = 13.0f;
-    float row = name_height + side + text_height + 6.0f;
-
-    SidePanelItem link;
-    link.name = piccolo_text(strings, Str::guests_link);
-    link.help = piccolo_text(strings, !clipboard                    ? Str::guests_no_clipboard
-                                      : android_activity_can_share() ? Str::quick_menu_link_help_share
-                                                                   : Str::quick_menu_link_help);
-    link.focus_now = fresh;
-    bool pressed = side_panel_item(ui, &menu->panel, frame, "##link", x, y, width, row, &link);
-    if (pressed || (frame->item_focused && menu->pad_alternate))
-    {
-        action->guest.share_link = true;
-    }
-    touch_ui_text(ui, x + SIDE_PANEL_MARGIN, y + 4.0f, link.name, ui->palette.text, TouchText::normal);
-    if (module > 0.0f)
-    {
-        float left = std::floor(x + (width - side) * 0.5f);
-        float top = y + name_height + 2.0f;
-        touch_ui_rect(ui, left, top, side, side, 0xFFFFFFFFu);
-        for (int32_t my = 0; my < modules; my++)
-        {
-            for (int32_t mx = 0; mx < modules; mx++)
-            {
-                int32_t start = mx;
-                while (mx < modules && qr_view_dark(&menu->link_qr, mx, my))
-                {
-                    mx++;
-                }
-                if (mx > start)   // a run of dark modules as one rectangle
-                {
-                    touch_ui_rect(ui, left + static_cast<float>(start + quiet) * module, top + static_cast<float>(my + quiet) * module,
-                                  static_cast<float>(mx - start) * module, module, 0xFF000000u);
-                }
-            }
-        }
-    }
-    // No link text under it (Andrés, 2026-12-17): the QR, or a press to copy.
-    return y + row + SIDE_PANEL_GAP;
-}
-
-// MODE (while there is one to choose), the link, PLAYERS and SPECTATORS (a
-// netplay room has its seats instead), who is in.
-static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
-                         float width, float y, QuickMenuAction* action)
-{
-    const Localization* strings = state->strings;
-    const GuestSession* session = state->session;
-    const NetplayRoomState* guest = &state->guest;
-    if (menu->picker == QuickMenuPicker::players || menu->picker == QuickMenuPicker::spectators)
-    {
-        return draw_invite_list(ui, menu, state, frame, x, width, y, action);
-    }
-    if (menu->picker == QuickMenuPicker::mode)
-    {
-        return draw_mode_list(ui, menu, state, frame, x, width, y, action);
-    }
-    if (menu->picker == QuickMenuPicker::room)
-    {
-        return draw_room_list(ui, menu, state, frame, x, width, y, action);
-    }
-    bool link_room = netplay_room_has_seats(session, guest);
-    bool one_line = !upright(ui);
-    if (netplay_room_has_modes(session, guest))
-    {
-        GuestSessionMode mode = netplay_room_mode(session, guest);
-        char* help = quick_frame_text(menu);
-        netplay_room_mode_help(session, guest, mode, help, QUICK_MENU_TEXT_MAX);
-        y = quick_choice_row(ui, menu, frame, QuickMenuPicker::mode, 0, piccolo_text(strings, Str::guests_mode),
-                             piccolo_text(strings, netplay_room_mode_name(mode)),
-                             help, false, one_line, x, width, y);
-    }
-    if (session->live)
-    {
-        char* listed = quick_frame_text(menu);
-        netplay_room_listed(session, guest, listed, QUICK_MENU_TEXT_MAX);
-        y = prefixed(ui, menu, piccolo_text(strings, Str::guests_room), listed, x, width, y);
-    }
-    else
-    {
-        Str room = netplay_room_place_name(session->want_public);
-        Str room_help = netplay_room_place_help(session, guest, session->want_public);
-        y = quick_choice_row(ui, menu, frame, QuickMenuPicker::room, 0, piccolo_text(strings, Str::guests_room),
-                             piccolo_text(strings, room), piccolo_text(strings, room_help), false, one_line, x, width, y);
-    }
-    bool ready = netplay_room_has_link(session);
-    bool fresh = menu->back_to == QuickMenuPicker::none && menu->sub_from == QuickMenuSub::none;
-    if (ready)
-    {
-        y = draw_link(ui, menu, strings, frame, session->link_text, guest->clipboard, fresh, x, width, y, action);
-    }
-    else
-    {
-        const char* none = session->live ? netplay_room_link_help(session, guest) : piccolo_text(strings, Str::guests_no_link);
-        y = dim(ui, none, x, width, y);
-    }
-    if (!link_room)
-    {
-        char* players = quick_frame_text(menu);
-        std::snprintf(players, QUICK_MENU_TEXT_MAX, "%d", session->players);
-        char* spectators = quick_frame_text(menu);
-        std::snprintf(spectators, QUICK_MENU_TEXT_MAX, "%d", session->spectators);
-        y = quick_choice_row(ui, menu, frame, QuickMenuPicker::players, 0, piccolo_text(strings, Str::guests_players), players,
-                             piccolo_text(strings, Str::quick_menu_players_help), false, one_line, x, width, y);
-        y = quick_choice_row(ui, menu, frame, QuickMenuPicker::spectators, 0, piccolo_text(strings, Str::guests_spectators),
-                             spectators, piccolo_text(strings, Str::quick_menu_spectators_help), false, one_line, x, width, y);
-    }
-    if (session->live)
-    {
-        char* count = quick_frame_text(menu);
-        if (link_room)
-        {
-            netplay_room_seat_count(guest, count, QUICK_MENU_TEXT_MAX);
-        }
-        else
-        {
-            netplay_room_count(guest, session->players, session->spectators, count, QUICK_MENU_TEXT_MAX);
-        }
-        y = dim(ui, count, x, width, y);
-    }
-    // Who asks to join comes first: it waits for an answer.
-    for (uint32_t i = 0; session->live && i < guest->ask_count; i++)
-    {
-        const NetplayRoomAsk* ask = &guest->asks[i];
-        SidePanelItem row;
-        char* name = quick_frame_text(menu);
-        std::snprintf(name, QUICK_MENU_TEXT_MAX, "%s", ask->name[0] != '\0' ? ask->name : "?");
-        row.label = name;
-        row.detail = piccolo_text(strings, Str::guests_ask_wants);
-        row.help = piccolo_text(strings, Str::quick_menu_ask_help);
-        if (quick_sub_row(ui, menu, frame, QuickMenuSub::ask, ask->peer, &row, false, x, width, &y))
-        {
-            menu->guest_peer = ask->peer;
-            std::memcpy(menu->guest_key, ask->key, NET_KEY_SIZE);
-            std::snprintf(menu->title, sizeof(menu->title), "%s", row.label);
-        }
-    }
-    uint32_t present = 0;
-    for (uint32_t i = 0; session->live && i < NET_MAX_PEERS; i++)
-    {
-        const NetplayRoomGuest* entry = &guest->guests[i];
-        if (!entry->present)
-        {
-            continue;
-        }
-        present++;
-        SidePanelItem row;
-        char* name = quick_frame_text(menu);
-        std::snprintf(name, QUICK_MENU_TEXT_MAX, "%s", entry->name[0] != '\0' ? entry->name : "?");
-        row.label = name;
-        row.detail = guest_role(menu, state, entry);
-        row.help = piccolo_text(strings, Str::quick_menu_guest_help);
-        if (quick_sub_row(ui, menu, frame, QuickMenuSub::guest, i, &row, false, x, width, &y))
-        {
-            menu->guest_peer = i;
-            std::memcpy(menu->guest_key, entry->key, NET_KEY_SIZE);
-            std::snprintf(menu->title, sizeof(menu->title), "%s", row.label);
-        }
-    }
-    if (session->live && present == 0 && guest->ask_count == 0)
-    {
-        y = dim(ui, piccolo_text(strings, Str::guests_none), x, width, y);
-    }
-    if (guest->failures > 0)
-    {
-        char* line = quick_frame_text(menu);
-        std::snprintf(line, QUICK_MENU_TEXT_MAX, "%s %u", piccolo_text(strings, Str::guests_failures), guest->failures);
-        y = dim(ui, line, x, width, y);
-    }
-    NetplayRoomPress enable = netplay_room_enable(session, guest);
-    if (enable == NetplayRoomPress::enable_network &&
-        button(ui, menu, frame, "##enable_network", piccolo_text(strings, Str::net_enable_network), nullptr, true, false,
-               TouchButton::normal, x, width, &y))
-    {
-        action->guest.press = enable;
-    }
-    if (enable == NetplayRoomPress::enable_internet &&
-        button(ui, menu, frame, "##enable_internet", piccolo_text(strings, Str::net_enable_internet), nullptr, true, false,
-               TouchButton::normal, x, width, &y))
-    {
-        action->guest.press = enable;
-    }
-    // CREATE ROOM, or REFRESH LINK while the room has one.
-    const char* make_help = netplay_room_create_help(session, guest);
-    bool may_make = netplay_room_create_blocked(session, guest) == nullptr;
-    if (session->live)
-    {
-        make_help = ready ? piccolo_text(strings, Str::guests_new_tip) : netplay_room_link_help(session, guest);
-        may_make = ready;
-    }
-    if (button(ui, menu, frame, "##make_link", piccolo_text(strings, session->live ? Str::guests_new : Str::guests_make), make_help,
-               may_make, fresh && !ready, TouchButton::normal, x, width, &y))
-    {
-        action->guest.press = session->live ? NetplayRoomPress::new_link : NetplayRoomPress::create;
-    }
-    if (session->live && button(ui, menu, frame, "##stop", piccolo_text(strings, Str::guests_end),
-                                piccolo_text(strings, Str::guests_end_help), true, false, TouchButton::ghost, x, width, &y))
-    {
-        action->guest.press = NetplayRoomPress::close;
-    }
-    return y;
-}
-
-// A guest: KICK and BAN.
-static float draw_guest(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
-                        float width, float y, QuickMenuAction* action)
-{
-    const Localization* strings = state->strings;
-    const NetplayRoomGuest* guest = menu->guest_peer < NET_MAX_PEERS ? &state->guest.guests[menu->guest_peer] : nullptr;
-    if (guest == nullptr || !guest->present || std::memcmp(guest->key, menu->guest_key, NET_KEY_SIZE) != 0)
-    {
-        quick_menu_back(menu);   // gone
-        return y;
-    }
-    y = plain(ui, guest_role(menu, state, guest), x, width, y);
-    SidePanelItem kick;
-    kick.label = piccolo_text(strings, Str::guests_kick);
-    kick.help = piccolo_text(strings, Str::guests_kick_tip);
-    kick.centered = true;
-    kick.focus_now = true;
-    SidePanelItem ban;
-    ban.label = piccolo_text(strings, Str::guests_ban);
-    ban.help = piccolo_text(strings, Str::guests_ban_tip);
-    ban.centered = true;
-    int32_t pressed = two_buttons(ui, menu, frame, &kick, &ban, x, width, &y);
-    if (pressed != 0)
-    {
-        action->guest.kick = pressed == 1;
-        action->guest.ban = pressed == 2;
-        action->guest.kick_peer = menu->guest_peer;
-        std::memcpy(action->guest.kick_key, menu->guest_key, NET_KEY_SIZE);
-    }
-    return y;
-}
-
-// A device asking to join: ACCEPT and REFUSE.
-static float draw_ask(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
-                      float width, float y, QuickMenuAction* action)
-{
-    const Localization* strings = state->strings;
-    const NetplayRoomAsk* ask = nullptr;
-    for (uint32_t i = 0; i < state->guest.ask_count && ask == nullptr; i++)
-    {
-        const NetplayRoomAsk* one = &state->guest.asks[i];
-        ask = one->peer == menu->guest_peer && std::memcmp(one->key, menu->guest_key, NET_KEY_SIZE) == 0 ? one : nullptr;
-    }
-    if (ask == nullptr)
-    {
-        quick_menu_back(menu);   // answered, or gone
-        return y;
-    }
-    if (ask->game[0] != '\0')
-    {
-        char* with = quick_frame_text(menu);
-        std::snprintf(with, QUICK_MENU_TEXT_MAX, piccolo_text(strings, Str::guests_ask_joins_with), ask->game);
-        y = plain(ui, with, x, width, y);
-    }
-    else
-    {
-        y = plain(ui, piccolo_text(strings, Str::guests_ask_wants), x, width, y);
-    }
-    char* accept_help = quick_frame_text(menu);
-    std::snprintf(accept_help, QUICK_MENU_TEXT_MAX, piccolo_text(strings, Str::guests_ask_accept_tip),
-                  ask->name[0] != '\0' ? ask->name : "?");
-    SidePanelItem accept;
-    accept.label = piccolo_text(strings, Str::guests_ask_accept);
-    accept.help = accept_help;
-    accept.centered = true;
-    accept.focus_now = true;
-    SidePanelItem refuse;
-    refuse.label = piccolo_text(strings, Str::guests_ask_refuse);
-    refuse.help = piccolo_text(strings, Str::guests_ask_refuse_tip);
-    refuse.centered = true;
-    int32_t pressed = two_buttons(ui, menu, frame, &accept, &refuse, x, width, &y);
-    if (pressed != 0)
-    {
-        action->guest.answer = true;
-        action->guest.answer_accept = pressed == 1;
-        action->guest.answer_peer = ask->peer;
-        std::memcpy(action->guest.answer_key, ask->key, NET_KEY_SIZE);
-        quick_menu_back(menu);
-    }
-    return y;
-}
-
-// ---------------------------------------------------------------------------
 
 float quick_menu_draw_remote(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                              float width, float y, QuickMenuAction* action)
@@ -1056,12 +666,6 @@ float quick_menu_draw_remote(const TouchUi* ui, QuickMenu* menu, const QuickMenu
         return pairing ? draw_paired(ui, menu, state, frame, x, width, y, action) : y;
     case QuickMenuSub::unsigned_build:
         return pairing ? draw_unsigned(ui, menu, state, frame, x, width, y, action) : y;
-    case QuickMenuSub::invite:
-        return state->session != nullptr ? draw_invite(ui, menu, state, frame, x, width, y, action) : y;
-    case QuickMenuSub::guest:
-        return draw_guest(ui, menu, state, frame, x, width, y, action);
-    case QuickMenuSub::ask:
-        return state->session != nullptr ? draw_ask(ui, menu, state, frame, x, width, y, action) : y;
     case QuickMenuSub::none:
     case QuickMenuSub::settings:
     case QuickMenuSub::shaders:

@@ -847,8 +847,8 @@ static void draw_our_room(NetplayWindow* window, const NetplayWindowState* state
     const char* link_help = netplay_room_link_help(session, &state->room);
     RetroUiRowButton buttons[3];
     buttons[0].id = "room_copy";
-    buttons[0].label = tr(state, Str::guests_copy_link);
-    buttons[0].enabled = has_link && state->room.clipboard;
+    buttons[0].label = tr(state, state->room.can_share ? Str::guests_share_link : Str::guests_copy_link);
+    buttons[0].enabled = has_link && (state->room.can_share || state->room.clipboard);
     buttons[0].help = link_help;
     buttons[1].id = "room_qr";
     buttons[1].label = tr(state, Str::guests_show_qr);
@@ -861,7 +861,8 @@ static void draw_our_room(NetplayWindow* window, const NetplayWindowState* state
     int32_t pressed = retro_ui_fitting_buttons(buttons, 3);
     if (pressed == 0)
     {
-        action->hosted.copy_link = true;
+        action->hosted.share_link = state->room.can_share;
+        action->hosted.copy_link = !state->room.can_share;
     }
     else if (pressed == 1)
     {

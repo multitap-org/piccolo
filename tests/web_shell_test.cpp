@@ -623,7 +623,10 @@ static void test_quick_remote()
     }
     frame(&page);
     check(has(value_of(&page, "remote:link"), "NO LINK YET") && !says(&page, SCHEMA, "remote:copy"), "no link yet");
-    check(!says(&page, SCHEMA, "remote:mode") && says(&page, SCHEMA, "remote:players"), "no MODE without NETPLAY");
+    check(says(&page, SCHEMA, "\"value\":\"stream\",\"label\":\"STREAM\",\"enabled\":true") &&
+              says(&page, SCHEMA, "\"value\":\"link\",\"label\":\"PASSTHROUGH\",\"enabled\":false") &&
+              says(&page, SCHEMA, "TURN ON NETPLAY IN EXPERIMENTAL FEATURES") && says(&page, SCHEMA, "remote:players"),
+          "without NETPLAY: only STREAM can be chosen, and MODE says why");
     send(&page, WebShellCommand::run, 0, "remote:create", nullptr);
     check(frame(&page).quick.guest.press == NetplayRoomPress::create, "CREATE ROOM");
     page.quick.remote.blocked = "NETWORKING IS OFF";
@@ -715,8 +718,9 @@ static void test_quick_remote()
     check(action.quick.guest.mode_changed && action.quick.guest.mode == GuestSessionMode::stream, "MODE to STREAM");
     send(&page, WebShellCommand::set, 0, "remote:mode", "link");
     check(!frame(&page).quick.guest.mode_changed, "... and the mode it is changes nothing");
+    check(says(&page, SCHEMA, "\"value\":\"rollback\",\"label\":\"ROLLBACK\",\"enabled\":false"), "ROLLBACK isn't offered: greyed");
     send(&page, WebShellCommand::set, 0, "remote:mode", "rollback");
-    check(!frame(&page).quick.guest.mode_changed, "ROLLBACK isn't offered: nothing");
+    check(!frame(&page).quick.guest.mode_changed, "... and nothing changes to it");
 
     // A ROLLBACK room: one console, its players.
     guests.offered.rollback = true;

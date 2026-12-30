@@ -70,7 +70,7 @@ static void guest_capture(App* app)
     }
 }
 
-// NETPLAY (or the QUICK MENU's INVITE) opens: the game's name cleaned for the
+// NETPLAY (or the browser's page of it) opens: the game's name cleaned for the
 // room, and the frame shown now for its card (a room already open keeps its own).
 void guest_prepare(App* app)
 {

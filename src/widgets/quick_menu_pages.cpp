@@ -31,16 +31,12 @@ QuickMenuSub quick_menu_sub_parent(const QuickMenu* menu)
     case QuickMenuSub::typing:
     case QuickMenuSub::paired:
         return QuickMenuSub::discover;
-    case QuickMenuSub::guest:
-    case QuickMenuSub::ask:
-        return QuickMenuSub::invite;
     case QuickMenuSub::unsigned_build:
         return menu->ask_from;
     case QuickMenuSub::none:
     case QuickMenuSub::settings:
     case QuickMenuSub::shaders:
     case QuickMenuSub::pairing:
-    case QuickMenuSub::invite:
     case QuickMenuSub::count:
         break;
     }

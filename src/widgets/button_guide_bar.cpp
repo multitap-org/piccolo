@@ -31,8 +31,6 @@ static const char* word_text(const Localization* strings, ButtonGuideWord word)
     case ButtonGuideWord::no_shader:  return piccolo_text(strings, Str::guide_no_shader);
     case ButtonGuideWord::reset:      return piccolo_text(strings, Str::guide_reset);
     case ButtonGuideWord::defaults:   return piccolo_text(strings, Str::guide_defaults);
-    case ButtonGuideWord::share:      return piccolo_text(strings, Str::guide_share);
-    case ButtonGuideWord::copy:       return piccolo_text(strings, Str::guide_copy);
     case ButtonGuideWord::mark:       return piccolo_text(strings, Str::guide_mark);
     case ButtonGuideWord::menu:       return piccolo_text(strings, Str::guide_menu);
     case ButtonGuideWord::actions:    return piccolo_text(strings, Str::guide_actions);

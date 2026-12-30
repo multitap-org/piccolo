@@ -5824,6 +5824,14 @@ msgctxt "guests_copy_link"
 msgid "COPY LINK"
 msgstr "COPIAR ENLACE"
 
+msgctxt "guests_share_link"
+msgid "SHARE LINK"
+msgstr "COMPARTIR ENLACE"
+
+msgctxt "guests_share_tip"
+msgid "SENDS THE INVITE LINK WITH ANOTHER APP, SO OTHER PLAYERS CAN JOIN."
+msgstr "ENVÍA EL ENLACE DE INVITACIÓN CON OTRA APP, PARA QUE OTROS JUGADORES PUEDAN ENTRAR."
+
 msgctxt "guests_no_link"
 msgid "NO LINK YET"
 msgstr "AÚN NO HAY ENLACE"
@@ -6291,6 +6299,14 @@ msgstr "EL CORE QUE ESTÁ EN USO NO LO SOPORTA."
 msgctxt "guests_mode_needs_setting"
 msgid "TURN ON NETPLAY IN EXPERIMENTAL FEATURES TO USE IT."
 msgstr "ACTIVA NETPLAY EN FUNCIONES EXPERIMENTALES PARA USARLO."
+
+msgctxt "guests_modes_not_core"
+msgid "THE CORE THAT RUNS NOW DOESN'T SUPPORT THE OTHER MODES."
+msgstr "EL CORE QUE ESTÁ EN USO NO SOPORTA LOS OTROS MODOS."
+
+msgctxt "guests_modes_need_setting"
+msgid "TURN ON NETPLAY IN EXPERIMENTAL FEATURES TO USE THE OTHER MODES."
+msgstr "ACTIVA NETPLAY EN FUNCIONES EXPERIMENTALES PARA USAR LOS OTROS MODOS."
 
 msgctxt "guests_host"
 msgid "HOST"
@@ -7437,14 +7453,6 @@ msgctxt "guide_defaults"
 msgid "DEFAULTS"
 msgstr "PREDETERMINADOS"
 
-msgctxt "guide_share"
-msgid "SHARE"
-msgstr "COMPARTIR"
-
-msgctxt "guide_copy"
-msgid "COPY"
-msgstr "COPIAR"
-
 msgctxt "guide_mark"
 msgid "MARK"
 msgstr "MARCAR"
@@ -7626,8 +7634,8 @@ msgid "NETPLAY"
 msgstr "NETPLAY"
 
 msgctxt "quick_menu_remote_help"
-msgid "Your own devices, and links for guests."
-msgstr "Tus propios dispositivos, y enlaces para invitados."
+msgid "Game rooms, and your own devices."
+msgstr "Salas de juego y tus propios dispositivos."
 
 msgctxt "quick_menu_pairing"
 msgid "Pairing"
@@ -7637,11 +7645,15 @@ msgctxt "quick_menu_pairing_help"
 msgid "Your own devices. They stay linked."
 msgstr "Tus propios dispositivos. Quedan enlazados."
 
-msgctxt "quick_menu_invite"
-msgid "Invite"
-msgstr "Invitar"
+msgctxt "quick_menu_room"
+msgid "Host or join a room"
+msgstr "Crear una sala o entrar"
 
-msgctxt "quick_menu_invite_help"
+msgctxt "quick_menu_room_help"
+msgid "Hosts a room for this game with the mode you choose, or joins another one."
+msgstr "Crea una sala para este juego con el modo que elijas, o entra en otra."
+
+msgctxt "quick_menu_host_help"
 msgid "Creates a room for this game and shows who is in it."
 msgstr "Crea una sala para este juego y muestra quién está en ella."
 
@@ -7680,30 +7692,6 @@ msgstr "Borrar"
 msgctxt "quick_menu_delete_digit_help"
 msgid "Removes the last number."
 msgstr "Quita el último número."
-
-msgctxt "quick_menu_players_help"
-msgid "How many guests can join as players. Each one gets a free port."
-msgstr "Cuántos invitados pueden entrar como jugadores. Cada uno recibe un puerto libre."
-
-msgctxt "quick_menu_spectators_help"
-msgid "How many guests can join to watch only."
-msgstr "Cuántos invitados pueden entrar solo a mirar."
-
-msgctxt "quick_menu_link_help"
-msgid "Scan it with a phone, or press to copy the link."
-msgstr "Escanéalo con un teléfono, o pulsa para copiar el enlace."
-
-msgctxt "quick_menu_link_help_share"
-msgid "Scan it with another phone, or press to share the link."
-msgstr "Escanéalo con otro teléfono, o pulsa para compartir el enlace."
-
-msgctxt "quick_menu_guest_help"
-msgid "Kick or ban this guest."
-msgstr "Expulsa o bloquea a este invitado."
-
-msgctxt "quick_menu_ask_help"
-msgid "Accept or refuse this device."
-msgstr "Acepta o rechaza a este dispositivo."
 
 msgctxt "loading_preparing_files"
 msgid "PREPARING FILES…"

@@ -445,12 +445,11 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     {
         remapper_restart(remapper, &app->input, now);
     }
-    // QUICK MENU: RESET on its rows (PRESET: NONE), ALTERNATE on INVITE's link.
+    // QUICK MENU: RESET on its rows (PRESET: NONE).
     QuickMenu* quick = &app->modes.quick_menu;
     bool quick_up = ui_up && quick_menu_drawn_here(app);
     quick->reset_row = quick_up && reset_tap;
     quick->reset_held = quick_up && reset_held;
-    quick->pad_alternate = quick_up && alternate_pressed;
     // ...RESET named in PRESET's help as the pad that drives names it (none: the help names no button).
     const ButtonGuide* guide = &app->input_state.button_guide;
     quick->reset_button[0] = '\0';

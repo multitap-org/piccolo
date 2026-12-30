@@ -76,10 +76,9 @@
 #include "core_config_window.h"   // its state and action: CORE OPTIONS, CONTROLS, SHADER
 #include "core_session.h"
 #include "input_hold.h"
-#include "netplay_room.h"   // NETPLAY > INVITE
 #include "net_window.h"     // NETPLAY > PAIRING: the devices
 #include "pair_window.h"    // ... the process
-#include "qr_view.h"        // ... INVITE's link
+#include "qr_view.h"
 #include "localization.h"
 #include "panel_levels.h"
 #include "shader_param.h"
@@ -128,7 +127,8 @@ enum class QuickMenuPress
     shader_params,    // PICTURE: the PARAMETERS window, at PICTURE's scope
     pair_code,    // NETPLAY > PAIRING: GENERATE PAIRING CODE
     pair_device,  // ... PAIR A DEVICE
-    invite,       // NETPLAY > INVITE opened
+    netplay,      // NETPLAY: its window (over the menu)
+    invite,       // the browser's page shows NETPLAY's room: the link's title and picture
     screen_manager,   // PICTURE > SCREEN LAYOUT: SCREEN MANAGER (over the menu), writing at SCOPE
     port_manager,     // GAME's widgets: PORT MANAGER, as its hotkey (over the menu)
     screen_manager_widget,   // ... SCREEN MANAGER, as its hotkey (over the menu)
@@ -170,10 +170,6 @@ enum class QuickMenuPicker
     geometry,  // PICTURE > SHADERS: GEOMETRY SETTINGS, ENABLED or DISABLED
     color,     // ... COLOR SETTINGS
     screen_gap,   // PICTURE: SCREEN GAP
-    players,      // INVITE: PLAYERS
-    spectators,   // INVITE: SPECTATORS
-    mode,         // INVITE: MODE (STREAM or LINK)
-    room,         // INVITE: ROOM (PRIVATE or PUBLIC)
 };
 
 // A tab's sublist (BACK goes up).
@@ -189,9 +185,6 @@ enum class QuickMenuSub
     paired,    // ... PAIRED WITH
     device,    // ... a paired device
     unsigned_build,   // ... the question before granting (net_caps_ui.h)
-    invite,    // NETPLAY: INVITE
-    guest,     // ... a guest
-    ask,       // ... a device asking to join
     count,
 };
 
@@ -230,8 +223,6 @@ struct QuickMenu
     // NETPLAY: whose page it is, and the UNSIGNED BUILD question.
     char            title[QUICK_MENU_TEXT_MAX] = {};
     uint8_t         device_key[NET_KEY_SIZE] = {};
-    uint32_t        guest_peer = 0;          // the guest, or the device asking
-    uint8_t         guest_key[NET_KEY_SIZE] = {};
     NetCaps         ask_cap = 0;
     QuickMenuSub    ask_from = QuickMenuSub::none;
     char            ask_name[QUICK_MENU_TEXT_MAX] = {};
@@ -246,8 +237,7 @@ struct QuickMenu
     // The UI actions this frame (app_input.cpp, before the drawing; Andrés, 2026-12-04):
     bool          reset_row = false;     // RESET tapped: the focused row off SCOPE (PRESET: NONE)
     bool          reset_held = false;    // RESET held: the focused row off every scope (a core option: off SAVE TO)
-    bool          pad_alternate = false; // ALTERNATE pressed: the row's secondary action (INVITE's link: share)
-    QrView        link_qr;               // INVITE's link as a QR
+    QrView        link_qr;               // the browser's page: the room's link as a QR
     InputHold     save_key_hold;         // S held over a used slot (SAVE STATES)
     char          reset_button[32] = {};   // RESET's name on the pad that drives ("": none drives; PRESET's help names no button)
     bool          preset_focused = false;   // the focus was on PRESET at the last draw
@@ -295,8 +285,7 @@ struct QuickMenuState
     const PairWindowState* pair = nullptr;         // ... and the process
     const PairWindow*      pair_window = nullptr;
     const Pairing*         pairing = nullptr;
-    NetplayRoomState       guest;                  // INVITE
-    const GuestSession*    session = nullptr;
+    const char*            room_mode = nullptr;    // the MODE of the room open now (nullptr: none)
 };
 
 struct QuickMenuAction
@@ -307,7 +296,6 @@ struct QuickMenuAction
     bool              open_page = false;     // go to `page` (◀ back to the list too)
     PanelLevel        foot = PanelLevel::none;   // a tab of the strip's foot: that level of the panel (panel_levels.h)
     QuickMenuPage     page = QuickMenuPage::list;
-    NetplayRoomAction guest;                 // INVITE (guest_apply)
     PairWindowAction  pair;                  // PAIRING's process (pair_apply)
     bool              pair_with_code = false;   // ... ENTER A CODE, not a device
     int32_t           type_digit = -1;          // ... typed in the code

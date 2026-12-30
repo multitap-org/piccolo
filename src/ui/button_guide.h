@@ -131,8 +131,6 @@ enum class ButtonGuideWord
     no_shader,
     reset,
     defaults,   // PARAMETERS compared
-    share,      // INVITE's link (Android)
-    copy,       // ...elsewhere
     mark,       // SHARE: the entry with the focus
     actions,    // FILE MANAGER's ACTIONS
     filter,     // LOAD GAME, CHOOSE FOLDER, a preset's picker: FILTER takes the focus

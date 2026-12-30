@@ -353,7 +353,7 @@ static void params_window_changes(App* app, const ParamsWindowState* state, cons
     }
 }
 
-// QUICK MENU > NETPLAY: PAIRING's devices and process, INVITE's guests.
+// QUICK MENU > NETPLAY: the room open now, PAIRING's devices and process.
 static void quick_remote_view(App* app, UiView* view)
 {
     const QuickMenu* menu = &app->modes.quick_menu;
@@ -365,22 +365,25 @@ static void quick_remote_view(App* app, UiView* view)
     quick->pair = &view->pair;   // (filled with PAIR's own, below)
     quick->pair_window = &app->pair.window;
     quick->pairing = &app->pair.pairing;
-    quick->session = &app->guest.session;
+    if (app->guest.session.live)
+    {
+        quick->room_mode = piccolo_text(&app->strings, netplay_room_mode_name(app->guest.session.live_mode));
+    }
+    if (!quick_menu_pairing_up(menu))
+    {
+        return;
+    }
     const NetShareLinkStatus* link = share_link_status(app);
     NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
     if (access != nullptr)
     {
         net_service_lock(&app->net_service);
     }
-    netplay_room_fill(app, access, &quick->guest);
-    if (quick_menu_pairing_up(menu))
-    {
-        net_window_state(&view->quick_net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
-                         net_discovery_failed_port(app),
-                         app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
-                         net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
-        quick->net = &view->quick_net;
-    }
+    net_window_state(&view->quick_net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
+                     net_discovery_failed_port(app),
+                     app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
+                     net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
+    quick->net = &view->quick_net;
     if (access != nullptr)
     {
         net_service_unlock(&app->net_service);
@@ -392,7 +395,6 @@ static void quick_remote_apply(App* app, const UiView* view, QuickMenuAction* ac
 {
     QuickMenu* menu = &app->modes.quick_menu;
     PairWindow* window = &app->pair.window;
-    guest_apply(app, &action->guest);
     if (view->quick.net != nullptr)
     {
         bool running = app->net.running;
@@ -1004,8 +1006,11 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         pair_window_open_panel(&app->pair.window, &app->pair.pairing, mode);
         break;
     }
+    case QuickMenuPress::netplay:
+        handle_menu_action(app, MenuAction::guests);
+        break;
     case QuickMenuPress::invite:
-        guest_prepare(app);   // INVITE opened (the panel's page)
+        guest_prepare(app);
         break;
     case QuickMenuPress::main_menu:
         app_close(app, UiLayer::quick_menu);
