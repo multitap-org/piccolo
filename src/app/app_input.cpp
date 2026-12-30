@@ -1004,6 +1004,8 @@ void app_update_input(App* app)
     InputFrame frame = {};
     place_new_mice(app);
     keep_cursors_on_consoles(app);
+    SessionWidgetPeople people = app->remote.people;
+    app_netplay_follow_players(app, &people);
     input_update(&app->input, SDL_GetTicks(), &frame);
     app_overlay_merge(app, &frame);   // the touch gamepad's loose buttons and menus
     if (rewind_measuring(app))
@@ -1082,10 +1084,16 @@ void app_update_input(App* app)
     uint32_t cable_ports = app_second_max_consoles(app);
     second_ports = second_ports < cable_ports ? cable_ports : second_ports;
     shown_ports = shown_ports < second_ports ? second_ports : shown_ports;
+    // NETPLAY's other players and ours too.
+    for (uint32_t port = shown_ports; port < PORTS_VIEW_MAX_PORTS; port++)
+    {
+        bool taken = !app->input_state.ports_widget.players[port].name.empty() || app->input.only_port == static_cast<int32_t>(port);
+        shown_ports = taken ? port + 1 : shown_ports;
+    }
     // (While the remapper is open, other controllers' joins and leaves show no card.)
     bool quiet = remapper_open_now(&app->input_state.remapper);
     ports_widget_update(&app->input_state.ports_widget, &app->input, &app->net.input_net, &frame, shown_ports, quiet, SDL_GetTicks());
-    session_widget_update(&app->input_state.session_widget, &app->input_state.ports_widget.view, &app->remote.people,
+    session_widget_update(&app->input_state.session_widget, &app->input_state.ports_widget.view, &people,
                           app_user_name(app), SDL_GetTicks());
     if (app->input_state.ports_widget.held_closed)
     {

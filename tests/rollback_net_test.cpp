@@ -136,7 +136,8 @@ static void tick(Room* room)
             continue;
         }
         LibretroInputState pads;
-        pads.joypad_buttons[0] = buttons_at(i, room->tick);
+        int32_t port = rollback_play_port(&player->play);   // the player's, from then on (-1: alone, on port 1)
+        pads.joypad_buttons[port < 0 ? 0 : port] = buttons_at(i, room->tick);
         if (rollback_play_frame(&player->play, &pads) == RollbackPlayFrame::own)
         {
             libretro_host_set_input(&player->host, &pads);

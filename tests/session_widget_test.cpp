@@ -30,6 +30,29 @@ static bool named(const SessionWidget* widget, uint32_t port, const char* name)
     return widget->players[port].plays && std::strcmp(widget->players[port].name, name) == 0;
 }
 
+// NETPLAY: a guest's room stays small for as long as somebody else plays, here pressed START or not.
+static void test_netplay_stays()
+{
+    SessionWidget widget;
+    PortsView ports;
+    SessionWidgetPeople people;
+    ports.port_count = 2;
+    add(&ports, 0, 0xFFFFFF00u, "PC-2", true);
+    session_widget_add_player(&people, 0, "PC-2");
+    people.guests = true;
+    session_widget_update(&widget, &ports, &people, HERE, 1000);
+    check(widget.shown && widget.names && named(&widget, 0, "PC-2"), "netplay: the host shows on port 1, names first");
+    add(&ports, 1, 1, "Gamepad", false);
+    session_widget_update(&widget, &ports, &people, HERE, 2000);
+    check(named(&widget, 1, HERE), "netplay: we are on port 2");
+    session_widget_update(&widget, &ports, &people, HERE, 3600000);
+    check(widget.shown && !widget.names, "netplay: small an hour later");
+    people = SessionWidgetPeople{};
+    ports.ports[0].chips.clear();
+    session_widget_update(&widget, &ports, &people, HERE, 3600050);
+    check(!widget.shown, "netplay: gone with the other player");
+}
+
 static void test_who()
 {
     SessionWidget widget;
@@ -146,6 +169,7 @@ static void test_watchers()
 int main()
 {
     test_who();
+    test_netplay_stays();
     test_name();
     test_times();
     test_watchers();

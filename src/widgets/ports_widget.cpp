@@ -109,9 +109,14 @@ static void order_copies(PortsViewColumn* column)
     }
 }
 
-static uint64_t port_summary(const InputSystem* input, uint32_t port)
+static uint64_t port_summary(const PortsWidget* widget, const InputSystem* input, uint32_t port)
 {
+    const std::string* player = &widget->players[port].name;
     uint64_t summary = HOST_HASH_START;
+    for (size_t i = 0; i < player->size(); i++)
+    {
+        summary = host_hash_mix(summary, static_cast<uint8_t>((*player)[i]));
+    }
     const std::vector<uint32_t>* members = &input->ports[port];
     for (size_t m = 0; m < members->size(); m++)
     {
@@ -189,6 +194,50 @@ static void add_chip(PortsViewColumn* column, const std::vector<PortsViewChip>* 
     column->chips.push_back(chip);
 }
 
+// NETPLAY's players on other devices: chips with no controller behind them.
+constexpr uint32_t PLAYER_KEY = 0xFFFFFF00u;   // + the port
+
+static void add_player_chip(const PortsWidget* widget, PortsViewColumn* column, int32_t port)
+{
+    if (port < 0 || widget->players[port].name.empty())
+    {
+        return;
+    }
+    const PortsWidgetPlayer* player = &widget->players[port];
+    PortsViewChip chip;
+    chip.key = PLAYER_KEY + static_cast<uint32_t>(port);
+    chip.label = player->name;
+    chip.no_remap = true;
+    chip.has_ping = true;
+    chip.ping_known = player->ping_known;
+    chip.ping_ms = player->ping_ms;
+    column->chips.push_back(chip);
+}
+
+void ports_widget_set_player(PortsWidget* widget, uint32_t port, const char* name, bool ping_known, uint32_t ping_ms)
+{
+    if (port >= INPUT_PORT_COUNT || port >= PORTS_VIEW_MAX_PORTS)
+    {
+        return;
+    }
+    PortsWidgetPlayer* player = &widget->players[port];
+    if (player->name != name)
+    {
+        player->name = name;   // (the same name every frame: no allocation)
+    }
+    player->ping_known = ping_known;
+    player->ping_ms = ping_ms;
+    std::vector<PortsViewChip>* chips = &widget->view.ports[port].chips;
+    for (size_t i = 0; i < chips->size(); i++)
+    {
+        if ((*chips)[i].key == PLAYER_KEY + port)
+        {
+            (*chips)[i].ping_known = ping_known;
+            (*chips)[i].ping_ms = ping_ms;
+        }
+    }
+}
+
 static bool has_chip(const PortsViewColumn* column, uint32_t key, bool gone)
 {
     for (size_t i = 0; i < column->chips.size(); i++)
@@ -203,7 +252,7 @@ static bool has_chip(const PortsViewColumn* column, uint32_t key, bool gone)
 
 // A port's chips again (`port` INPUT_NO_PORT: OUT). Greyed ones stay (until
 // the tabs go down) unless that controller is back.
-static void rebuild(PortsViewColumn* column, const InputSystem* input, const InputNet* net, int32_t port)
+static void rebuild(const PortsWidget* widget, PortsViewColumn* column, const InputSystem* input, const InputNet* net, int32_t port)
 {
     std::vector<PortsViewChip> before;
     before.swap(column->chips);
@@ -231,6 +280,7 @@ static void rebuild(PortsViewColumn* column, const InputSystem* input, const Inp
             }
         }
     }
+    add_player_chip(widget, column, port);
     for (size_t i = 0; i < before.size(); i++)
     {
         if (before[i].gone && !has_chip(column, before[i].key, false))
@@ -298,10 +348,10 @@ void ports_widget_update(PortsWidget* widget, const InputSystem* input, const In
         view->port_count = port_count;
         for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
         {
-            rebuild(&view->ports[p], input, net, static_cast<int32_t>(p));
-            widget->summary[p] = port_summary(input, p);
+            rebuild(widget, &view->ports[p], input, net, static_cast<int32_t>(p));
+            widget->summary[p] = port_summary(widget, input, p);
         }
-        rebuild(&view->out, input, net, INPUT_NO_PORT);
+        rebuild(widget, &view->out, input, net, INPUT_NO_PORT);
         widget->out_summary = out_summary(input);
         widget->gui_summary = gui_summary(input);
         return;
@@ -319,7 +369,7 @@ void ports_widget_update(PortsWidget* widget, const InputSystem* input, const In
         widget->board_out_summary = board_out;
         for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
         {
-            uint64_t summary = port_summary(input, p);
+            uint64_t summary = port_summary(widget, input, p);
             router_changed = router_changed || summary != widget->board_summary[p];
             widget->board_summary[p] = summary;
         }
@@ -335,12 +385,12 @@ void ports_widget_update(PortsWidget* widget, const InputSystem* input, const In
     bool any = false;
     for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
     {
-        uint64_t summary = port_summary(input, p);
+        uint64_t summary = port_summary(widget, input, p);
         if (summary != widget->summary[p] || gui_changed)
         {
             changed[p] = summary != widget->summary[p] && p < port_count;   // (ports not shown change unseen; GUI's flags only redrawn)
             widget->summary[p] = summary;
-            rebuild(&view->ports[p], input, net, static_cast<int32_t>(p));
+            rebuild(widget, &view->ports[p], input, net, static_cast<int32_t>(p));
             any = any || changed[p];
         }
     }
@@ -348,7 +398,7 @@ void ports_widget_update(PortsWidget* widget, const InputSystem* input, const In
     if (out != widget->out_summary || gui_changed)
     {
         widget->out_summary = out;
-        rebuild(&view->out, input, net, INPUT_NO_PORT);
+        rebuild(widget, &view->out, input, net, INPUT_NO_PORT);
     }
     // A controller whose device went away: greyed on the port it left.
     if (frame->left_port >= 0 && frame->left_port < static_cast<int32_t>(port_count) && frame->left_controller >= 0 &&
@@ -583,11 +633,17 @@ static bool port_empty(const InputSystem* input, int32_t port)
     return true;
 }
 
+// Another device's player has this port (input_ports_only).
+static bool port_elsewhere(const InputSystem* input, int32_t port)
+{
+    return port >= 0 && input->only_port != INPUT_NO_PORT && port != input->only_port;
+}
+
 // A mouse's move: the copy on `from` to `to`, unless `to` has it already.
 static int32_t move_to(InputSystem* input, uint32_t controller, int32_t from, int32_t to)
 {
     uint32_t ports = router_ports(input, controller);
-    if (to == from || (to >= 0 && (ports & port_bit(to)) != 0))
+    if (shown_device(input, controller) == nullptr || to == from || port_elsewhere(input, to) || (to >= 0 && (ports & port_bit(to)) != 0))
     {
         return from;
     }
@@ -606,7 +662,7 @@ static int32_t move_by(const PortsWidget* widget, InputSystem* input, uint32_t c
     uint32_t ports = router_ports(input, controller);
     int32_t last = static_cast<int32_t>(widget->port_count) - 1;
     int32_t to = from + direction;
-    while (to >= 0 && to <= last && (ports & port_bit(to)) != 0)
+    while (to >= 0 && to <= last && ((ports & port_bit(to)) != 0 || port_elsewhere(input, to)))
     {
         to += direction;
     }
@@ -630,7 +686,7 @@ static int32_t link_copy(const PortsWidget* widget, InputSystem* input, uint32_t
         for (int32_t step = 1; step <= count; step++)
         {
             int32_t port = (start + step + count) % count;
-            if ((ports & port_bit(port)) == 0 && (pass == 1 || port_empty(input, port)))
+            if ((ports & port_bit(port)) == 0 && !port_elsewhere(input, port) && (pass == 1 || port_empty(input, port)))
             {
                 set_ports(input, controller, ports | port_bit(port));
                 return port;
@@ -748,7 +804,8 @@ void ports_widget_guide_facts(const PortsWidget* widget, const InputSystem* inpu
     }
     // The grid's cursor: A grabs the chip under it; carrying, A drops it.
     facts->carrying = ports_view->grabbed;
-    facts->grab = ports_view->has_pick && !ports_view->done_focus && !ports_view->grabbed;
+    facts->grab = ports_view->has_pick && !ports_view->done_focus && !ports_view->grabbed &&
+                  shown_device(input, ports_view->picked) != nullptr;
     // The cursor on a console card: its chip's word (a dimmed START says nothing).
     bool on_card = ports_view->cursor_free && ports_view->console_focus && !ports_view->done_focus &&
                    ports_view->cursor_port >= 0 && ports_view->cursor_port < static_cast<int32_t>(PORTS_VIEW_MAX_PORTS);
@@ -792,6 +849,7 @@ static void rebuild_board(PortsWidget* widget, const InputSystem* input, const I
                 add_chip(list, &before, input, net, controller, device, ports);
             }
         }
+        add_player_chip(widget, list, column);
         order_copies(list);
     }
 }
@@ -874,7 +932,7 @@ void ports_widget_open(PortsWidget* widget, const InputSystem* input, int32_t op
     widget->console_hint_port = -1;
     for (uint32_t p = 0; p < INPUT_PORT_COUNT; p++)
     {
-        widget->board_summary[p] = port_summary(input, p);
+        widget->board_summary[p] = port_summary(widget, input, p);
     }
     widget->board_out_summary = 0;   // (unlike any: the next update rebuilds the columns with the pings)
     rebuild_board(widget, input, nullptr);
@@ -1167,7 +1225,7 @@ void ports_widget_board_update(PortsWidget* widget, InputSystem* input, uint64_t
                 {
                     ports_view_cursor_across(view, direction);
                 }
-                if ((pressed & HELD_ACCEPT) != 0 && view->has_pick && !view->console_focus)
+                if ((pressed & HELD_ACCEPT) != 0 && view->has_pick && !view->console_focus && shown_device(input, view->picked) != nullptr)
                 {
                     view->grabbed = true;
                 }

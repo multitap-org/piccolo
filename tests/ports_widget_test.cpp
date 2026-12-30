@@ -176,6 +176,41 @@ static void test_names_and_link()
     rig_destroy(&rig);
 }
 
+// NETPLAY: this device is player 2, player 1 plays on another one.
+static void test_netplay_player()
+{
+    Rig rig;
+    rig_create(&rig);
+    step(&rig);
+    input_ports_only(rig.input, 1);
+    ports_widget_set_player(&rig.widget, 0, "PC-2", true, 20);
+    step(&rig);
+    const std::vector<PortsViewChip>* first = &rig.widget.view.ports[0].chips;
+    check(first->size() == 1 && (*first)[0].label == "PC-2" && (*first)[0].has_ping && (*first)[0].ping_ms == 20,
+          "netplay: the other device's player on port 1");
+    check(ports_of(&rig, rig.pad_a) == (1u << 1) && ports_of(&rig, rig.pad_b) == 0, "netplay: ours on port 2");
+    ports_widget_open(&rig.widget, rig.input, -1);
+    step(&rig);
+    PortsWidgetAction action;
+    action.move = true;
+    action.key = rig.pad_a;
+    action.from = 1;
+    action.port = 0;
+    ports_widget_apply(&rig.widget, &action, rig.input);
+    check(ports_of(&rig, rig.pad_a) == (1u << 1), "netplay: not onto the other player's port");
+    action.key = (*first)[0].key;
+    action.from = 0;
+    action.port = 1;
+    ports_widget_apply(&rig.widget, &action, rig.input);
+    step(&rig);
+    check(first->size() == 1, "netplay: the other player can't be moved");
+    ports_widget_set_player(&rig.widget, 0, "", false, 0);
+    input_ports_only(rig.input, INPUT_NO_PORT);
+    step(&rig);
+    check(ports_of(&rig, rig.pad_a) == 1u && ports_of(&rig, rig.pad_b) == (1u << 1), "netplay: over, everybody back");
+    rig_destroy(&rig);
+}
+
 // The keyboard holding its Y with pad A picked: SPLIT for the keyboard, never
 // LINK for the pad (Andrés, 2026-12-16). The new player (made by the app)
 // goes to the next empty port and is picked; no window.
@@ -487,6 +522,7 @@ int main()
 {
     test_names_and_link();
     test_keyboard_split();
+    test_netplay_player();
     test_pad();
     test_gui();
     test_cursor();

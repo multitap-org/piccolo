@@ -41,6 +41,11 @@
 //
 // Mice aren't shown (one would always sit on port 1).
 //
+//   - NETPLAY (Andrés, 2026-12-30): whoever plays the same game on another
+//     device is a chip too, by name, on the port they play; it can't be
+//     picked up. While each device is one player (input_ports_only), its
+//     controllers go between that port and DISABLED only.
+//
 // Split like every window: the updates and ports_widget_state (no GUI) say
 // what it shows, ports_widget_draw_tabs / ports_widget_draw_board draw it and
 // record what a mouse did on the board, and ports_widget_apply makes that
@@ -59,6 +64,14 @@
 #include "ports_view.h"
 
 #include "retro_ui_font.h"
+
+// Who plays on another device in NETPLAY, on a port.
+struct PortsWidgetPlayer
+{
+    std::string name;           // "": nobody
+    bool        ping_known = false;
+    uint32_t    ping_ms = 0;
+};
 
 struct PortsWidget
 {
@@ -108,6 +121,7 @@ struct PortsWidget
     InputTapHold     console_touch;              // STOP held by a finger / the mouse
     int32_t          console_touch_port = -1;
     uint64_t         now_ms = 0;                 // the last board update's (apply has no clock)
+    PortsWidgetPlayer players[INPUT_PORT_COUNT];   // NETPLAY's, on other devices
     // What the app does next; it puts each back to -1.
     int32_t   console_start_port = -1;        // START pressed: ask which game
     int32_t   console_start_controller = -1;  // ...by this controller (-1: touch / the mouse)
@@ -119,6 +133,10 @@ struct PortsWidget
 // dimmed START or STOP: the console that port plays) and the console's short
 // name (GBA 2). Every frame, before ports_widget_board_update.
 void ports_widget_set_console(PortsWidget* widget, uint32_t port, PortsViewConsole button, const char* name);
+
+// Who plays on `port` from another device in NETPLAY ("": nobody), and their
+// ping. Every frame, before ports_widget_update.
+void ports_widget_set_player(PortsWidget* widget, uint32_t port, const char* name, bool ping_known, uint32_t ping_ms);
 
 // Every frame, after input_update. `port_count` 0 = none shown (piccolo gives
 // its PORTS setting without a game, so a join at the menu shows). `net` may be

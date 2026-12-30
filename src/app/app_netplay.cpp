@@ -466,6 +466,77 @@ void app_netplay_fill(App* app, NetplayWindowState* state)
     }
 }
 
+// Where the player of `seat` (0: the host) is shown on the device of `own`:
+// ROLLBACK's seats are the game's ports; in the other modes each plays their
+// own console, so the others come after ours.
+static uint32_t port_of_seat(NetGuestNetplayMode mode, uint32_t own, uint32_t seat)
+{
+    return mode == NetGuestNetplayMode::rollback || seat > own ? seat : seat + 1;
+}
+
+static void show_player(App* app, uint32_t port, const char* name, const NetLinkStats* stats, SessionWidgetPeople* people)
+{
+    const char* shown = name[0] != '\0' ? name : "?";
+    ports_widget_set_player(&app->input_state.ports_widget, port, shown, stats != nullptr, stats != nullptr ? stats->round_trip_ms : 0);
+    session_widget_add_player(people, port, shown);
+    people->guests = true;
+}
+
+// Who else plays in the netplay room, hosted or joined, on their ports: PORT
+// MANAGER's and, with the names, SHOW PLAYERS's (added to `people`). And ours:
+// with ROLLBACK the guest is player 2 of the game, so it plays on port 2
+// (Andrés, 2026-12-30). Every frame, before the router's.
+void app_netplay_follow_players(App* app, SessionWidgetPeople* people)
+{
+    input_ports_only(&app->input, rollback_play_port(&app->rollback.play));
+    for (uint32_t port = 0; port < INPUT_PORT_COUNT; port++)
+    {
+        ports_widget_set_player(&app->input_state.ports_widget, port, "", false, 0);
+    }
+    const GuestSession* session = &app->guest.session;
+    AppJoin* join = &app->join;
+    if (app->net.running && session->live && session->netplay)
+    {
+        NetGuestNetplayMode mode =
+            session->live_mode == GuestSessionMode::rollback ? NetGuestNetplayMode::rollback : NetGuestNetplayMode::link;
+        const NetAccess* access = &app->net_service.access;
+        net_service_lock(&app->net_service);
+        for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
+        {
+            const NetAccessPeer* guest = net_access_guest(access, peer);
+            if (guest == nullptr || !net_access_guest_netplay_ready(access, peer))
+            {
+                continue;
+            }
+            NetLinkStats stats;
+            bool known = net_access_peer_stats(access, peer, &stats);
+            show_player(app, port_of_seat(mode, 0, net_access_guest_netplay_seat(access, peer)), guest->guest_name,
+                        known ? &stats : nullptr, people);
+        }
+        net_service_unlock(&app->net_service);
+    }
+    else if (join->service_running && join->join.step == LinkJoinStep::playing)
+    {
+        net_client_service_lock(&join->service);
+        const NetGuestPlayers* players = &join->service.client.netplay_players;
+        NetLinkStats stats;
+        bool known = net_client_stats(&join->service.client, &stats);
+        for (uint32_t i = 0; i < players->count; i++)
+        {
+            const NetGuestPlayer* player = &players->players[i];
+            if (!player->ready || player->seat == join->join.seat)
+            {
+                continue;
+            }
+            bool host = player->seat == NET_GUEST_NETPLAY_HOST;
+            const char* name = host && join->host[0] != '\0' ? join->host : player->name;
+            show_player(app, port_of_seat(join->join.room.mode, join->join.seat, player->seat), name,
+                        host && known ? &stats : nullptr, people);
+        }
+        net_client_service_unlock(&join->service);
+    }
+}
+
 void app_netplay_apply(App* app, const NetplayWindowAction* action)
 {
     guest_apply(app, &action->hosted);

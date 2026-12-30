@@ -64,6 +64,7 @@ static void test_play(World* world)
     check(rollback_play_host_on(&host->play, &host->host, &host->pipe, &game, nullptr, world->tick * TICK_MS), "the host's side on");
     run(world, 50);
     check(host->play.step == RollbackPlayStep::alone && !rollback_play_tied(&host->play), "the host plays alone meanwhile");
+    check(rollback_play_port(&host->play) == -1, "...with its ports as always");
     check(!rollback_play_reset(&host->play), "RESET is the app's while alone");
 
     // An option of the host's, for the guest to take.
@@ -85,6 +86,7 @@ static void test_play(World* world)
     join(world, 7);
     check(rollback_play_tied(&guest->play) && guest->host.saves_off, "the guest's game is the host's now");
     check(run_until_playing(world), "the state goes over and both play");
+    check(rollback_play_port(&host->play) == 0 && rollback_play_port(&guest->play) == 1, "the guest plays on port 2");
     check(option_value(guest, key.c_str()) == host_value, "the guest runs with the host's options");
     run(world, 600);
     check(both_play(world) && host->play.engine.frame > 500 && guest->play.engine.frame > 500, "ten seconds played");

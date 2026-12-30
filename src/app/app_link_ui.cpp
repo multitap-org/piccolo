@@ -83,7 +83,8 @@ void app_link_ui_ports(App* app)
     // start: the console before it runs). None over a port nobody is on
     // (DISABLED), nor past the cable's consoles; no cable, no cards.
     PortsWidget* widget = &app->input_state.ports_widget;
-    uint32_t max = app_second_max_consoles(app);   // 0: not supported (its EXPERIMENTAL check off, no cable)
+    // 0: not supported (its EXPERIMENTAL check off, no cable), or the other ports are NETPLAY's players.
+    uint32_t max = app->input.only_port != INPUT_NO_PORT ? 0 : app_second_max_consoles(app);
     for (uint32_t port = 0; port < INPUT_PORT_COUNT; port++)
     {
         PortsViewConsole card = PortsViewConsole::none;
@@ -240,7 +241,7 @@ static void open_link_cable(App* app, uint32_t count, bool asked, int32_t port, 
 void app_link_ui_start(App* app, InputFrame* frame, bool ui_up)
 {
     AppLinkUi* ui = &app->link_ui;
-    uint32_t max = app_second_supported(app) ? app_second_max_consoles(app) : 0;
+    uint32_t max = app_second_supported(app) && app->input.only_port == INPUT_NO_PORT ? app_second_max_consoles(app) : 0;
     bool offers[INPUT_PORT_COUNT] = {};
     uint32_t consoles[INPUT_PORT_COUNT] = {};
     for (uint32_t port = 1; max >= 2 && port < INPUT_PORT_COUNT; port++)

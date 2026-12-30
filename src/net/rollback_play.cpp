@@ -1173,6 +1173,25 @@ static uint64_t clock_ns()
         std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
+int32_t rollback_play_port(const RollbackPlay* play)
+{
+    switch (play->step)
+    {
+    case RollbackPlayStep::off:
+    case RollbackPlayStep::alone:
+    case RollbackPlayStep::ended:
+        return -1;
+    case RollbackPlayStep::finding:
+    case RollbackPlayStep::taking:
+    case RollbackPlayStep::waiting:
+    case RollbackPlayStep::sending:
+    case RollbackPlayStep::receiving:
+    case RollbackPlayStep::playing:
+        break;
+    }
+    return play->cable ? 0 : static_cast<int32_t>(own_player(play));
+}
+
 RollbackPlayFrame rollback_play_frame(RollbackPlay* play, const LibretroInputState* pads)
 {
     switch (play->step)
@@ -1196,8 +1215,9 @@ RollbackPlayFrame rollback_play_frame(RollbackPlay* play, const LibretroInputSta
         return RollbackPlayFrame::waited;   // ahead of the other side: it catches up
     }
     RollbackInput input;
-    input.buttons = pads->joypad_buttons[0];
-    std::memcpy(input.analog, pads->analog[0], sizeof(input.analog));
+    uint32_t port = static_cast<uint32_t>(rollback_play_port(play));
+    input.buttons = pads->joypad_buttons[port];
+    std::memcpy(input.analog, pads->analog[port], sizeof(input.analog));
     input.events = play->reset_asked ? ROLLBACK_EVENT_RESET : 0;
     if (libretro_rollback_add_local_input(&play->engine, own_player(play), &input, play->info.delay))
     {

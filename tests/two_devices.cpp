@@ -72,7 +72,8 @@ void device_tick(World* world, uint32_t index)
     if (!world->hold)
     {
         LibretroInputState pads;
-        pads.joypad_buttons[0] = buttons_at(device->player, world->tick);
+        int32_t port = rollback_play_port(&device->play);   // the player's, from then on (-1: alone, on port 1)
+        pads.joypad_buttons[port < 0 ? 0 : port] = buttons_at(device->player, world->tick);
         RollbackPlayFrame frame = rollback_play_frame(&device->play, &pads);
         if (frame == RollbackPlayFrame::own)
         {

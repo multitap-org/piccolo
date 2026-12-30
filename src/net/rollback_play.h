@@ -5,7 +5,7 @@
 // from the packets of the room's link pipe (net_link_pipe.h; the messages are
 // multitap-net's net_rollback.h) to the frames of the game's core
 // (host-libretro's libretro_rollback.h). 2 players: the host is player 1, the
-// guest player 2; each plays with its device's port 1.
+// guest player 2; each plays with that port of its device (rollback_play_port).
 //
 // The app turns it on once the room is live and the game runs
 // (rollback_play_host_on), or once the host took our core
@@ -203,7 +203,11 @@ void rollback_play_game_missing(RollbackPlay* play, uint64_t now_ms);
 
 // Every loop, whether a frame is due or not: what arrived, what goes out.
 void rollback_play_update(RollbackPlay* play, uint64_t now_ms);
-// A frame is due, with `pads` (port 1 is ours): run, and our pad sent at once.
+// The port (0-based) this device's player is on while a guest and a host play
+// together, or are about to; -1: nobody else plays. LINK CABLE: each one's own
+// console, so its port 1.
+int32_t rollback_play_port(const RollbackPlay* play);
+// A frame is due, with `pads` (rollback_play_port's is ours): run, and our pad sent at once.
 // `own`: run the core as always.
 RollbackPlayFrame rollback_play_frame(RollbackPlay* play, const LibretroInputState* pads);
 

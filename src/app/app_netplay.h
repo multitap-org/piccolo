@@ -14,6 +14,7 @@
 #include "link_join.h"
 #include "netplay_window.h"
 #include "public_rooms.h"
+#include "session_widget.h"
 
 struct App;
 
@@ -44,4 +45,5 @@ void app_netplay_update(App* app);
 void app_netplay_fill(App* app, NetplayWindowState* state);
 void app_netplay_apply(App* app, const NetplayWindowAction* action);
 void app_netplay_closed(App* app);
+void app_netplay_follow_players(App* app, SessionWidgetPeople* people);
 void app_netplay_shutdown(App* app);
