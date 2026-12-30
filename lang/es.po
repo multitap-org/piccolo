@@ -5984,13 +5984,9 @@ msgctxt "status_rollback_joined"
 msgid "%s JOINED AS PLAYER %d"
 msgstr "%s SE UNIÓ COMO JUGADOR %d"
 
-msgctxt "status_rollback_sending"
-msgid "SENDING THE GAME TO THE OTHER PLAYER..."
-msgstr "ENVIANDO LA PARTIDA AL OTRO JUGADOR..."
-
-msgctxt "status_rollback_receiving"
-msgid "GETTING THE GAME FROM THE HOST..."
-msgstr "RECIBIENDO LA PARTIDA DEL ANFITRIÓN..."
+msgctxt "status_rollback_syncing"
+msgid "SYNCHRONIZING GAME STATE..."
+msgstr "SINCRONIZANDO EL ESTADO DEL JUEGO..."
 
 msgctxt "status_rollback_host_paused"
 msgid "THE HOST PAUSED THE GAME"
@@ -6035,14 +6031,6 @@ msgstr "BUSCANDO EL JUEGO DEL OTRO JUGADOR EN ESTE DISPOSITIVO..."
 msgctxt "status_cable_waiting"
 msgid "THE HOST IS LOOKING FOR YOUR GAME ON ITS DEVICE..."
 msgstr "EL ANFITRIÓN ESTÁ BUSCANDO TU JUEGO EN SU DISPOSITIVO..."
-
-msgctxt "status_cable_sending"
-msgid "SENDING YOUR PROGRESS TO THE HOST..."
-msgstr "ENVIANDO TU PROGRESO AL ANFITRIÓN..."
-
-msgctxt "status_cable_taking"
-msgid "GETTING THE OTHER PLAYER'S PROGRESS..."
-msgstr "RECIBIENDO EL PROGRESO DEL OTRO JUGADOR..."
 
 msgctxt "status_cable_on"
 msgid "THE LINK CABLE IS CONNECTED"

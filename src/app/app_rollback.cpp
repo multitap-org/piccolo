@@ -207,17 +207,13 @@ static bool step_text(const RollbackPlay* play, Str* text)
     case RollbackPlayStep::finding:
         *text = Str::status_cable_finding;
         return true;
-    case RollbackPlayStep::taking:
-        *text = Str::status_cable_taking;
-        return true;
     case RollbackPlayStep::waiting:
         *text = Str::status_cable_waiting;
         return play->cable && play->connected;
+    case RollbackPlayStep::taking:
     case RollbackPlayStep::sending:
-        *text = play->cable && !play->is_host ? Str::status_cable_sending : Str::status_rollback_sending;
-        return true;
     case RollbackPlayStep::receiving:
-        *text = Str::status_rollback_receiving;
+        *text = Str::status_rollback_syncing;
         return true;
     case RollbackPlayStep::off:
     case RollbackPlayStep::alone:
