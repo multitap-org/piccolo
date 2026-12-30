@@ -18,8 +18,9 @@
 
 #include "app_game.h"
 
-// A state that takes longer than this is told (one on a LAN is over before).
-constexpr uint64_t TELL_STATE_MS = 600;
+// A step is told only when it takes longer than this: a state is usually
+// copied before anyone would read it (Andrés, 2026-12-30).
+constexpr uint64_t TELL_STATE_MS = 2000;
 constexpr uint64_t OFFERED_AGAIN_MS = 1000;
 
 static CoreSessionDrive drive_frame(void* user, LibretroHost* host, const LibretroInputState* input)
