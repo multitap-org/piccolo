@@ -428,6 +428,13 @@ static bool join_with_running_game(App* app, uint64_t now_ms)
     return true;
 }
 
+// The game that runs is the one a ROLLBACK room's host plays: by its file, which is read.
+static bool running_is_the_rooms_game(const App* app)
+{
+    NetGuestGame game;
+    return netplay_link_game(app->session.host, &game) && net_guest_game_same(&game, &app->join.join.room.game);
+}
+
 // JOINING starts with the game that already runs on the room's core as the one
 // picked (Andrés, 2026-12-29); SELECT GAME changes it. A ROLLBACK room takes
 // only its own game, so that one is read once per start to tell.
@@ -440,9 +447,7 @@ static void offer_running_game(App* app)
         return;
     }
     join->running_seen = app->files.game_starts;
-    NetGuestGame game;
-    if (rollback_room(app) &&
-        (!netplay_link_game(app->session.host, &game) || !net_guest_game_same(&game, &join->join.room.game)))
+    if (rollback_room(app) && !running_is_the_rooms_game(app))
     {
         return;
     }
@@ -473,8 +478,9 @@ static void start_our_game(App* app, uint64_t now_ms)
 }
 
 // The join panel's game (app_join_link_running), once the room is known and
-// its core checked: joined with it when it runs on the room's core. Asked
-// once; otherwise JOINING shows the room as usual.
+// its core checked: joined with it when it runs on the room's core and, in a
+// ROLLBACK room, is its host's game. Asked once; otherwise JOINING shows the
+// room as usual and says what is wrong.
 static void take_running_game(App* app, uint64_t now_ms)
 {
     AppJoin* join = &app->join;
@@ -483,6 +489,12 @@ static void take_running_game(App* app, uint64_t now_ms)
         return;
     }
     join->take_running = false;
+    if (rollback_room(app) && room_core_runs(app) && !running_is_the_rooms_game(app))
+    {
+        SDL_Log("Join: the game that runs isn't the host's (\"%s\"): JOINING says so", join->join.room.game.name);
+        join->other_game = true;
+        return;
+    }
     if (!join_with_running_game(app, now_ms))
     {
         SDL_Log("Join: the game that runs isn't on the room's core here: JOINING shows the room");
@@ -545,9 +557,7 @@ static void follow_game(App* app, uint64_t now_ms)
             return;
         }
         // ROLLBACK plays the host's game: it has to be the same one here.
-        NetGuestGame game;
-        if (rollback_room(app) &&
-            (!netplay_link_game(app->session.host, &game) || !net_guest_game_same(&game, &join->join.room.game)))
+        if (rollback_room(app) && !running_is_the_rooms_game(app))
         {
             SDL_Log("Join: our game isn't the host's (\"%s\"): leaving the room", join->join.room.game.name);
             tell_stopped(app);

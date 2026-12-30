@@ -6977,6 +6977,10 @@ msgctxt "web_join_local"
 msgid "Your game and your save stay on this device. Nothing is uploaded."
 msgstr "Tu juego y tu partida se quedan en este dispositivo. No se sube nada."
 
+msgctxt "web_join_rollback"
+msgid "Your game must be the same file the host is playing. You start where the host is. Your game stays on this device and nothing is uploaded."
+msgstr "Tu juego debe ser el mismo archivo que usa el anfitrión. Empiezas donde va el anfitrión. Tu juego se queda en este dispositivo y no se sube nada."
+
 msgctxt "web_join_join"
 msgid "Join"
 msgstr "Unirse"

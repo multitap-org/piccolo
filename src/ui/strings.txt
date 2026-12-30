@@ -1965,6 +1965,7 @@ web_join_optional = Optional
 web_join_save_pick = Drop your save here, or click to choose it.
 web_join_save_none = Without a save, the game starts from the beginning.
 web_join_local = Your game and your save stay on this device. Nothing is uploaded.
+web_join_rollback = Your game must be the same file the host is playing. You start where the host is. Your game stays on this device and nothing is uploaded.
 web_join_join = Join
 web_join_cancel = Cancel
 web_join_save_overwrite = This game already has a save on this device.\n\n{path}\n\nReplace it with the save you chose?

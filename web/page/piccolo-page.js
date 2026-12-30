@@ -165,9 +165,11 @@ async function piccolo_page_open_linked_game() {
   }
 }
 
-// #join=<room>.<token>[&b=<beacon>]: the beacon's join page sends a netplay
-// LINK room's guests to this core's page with it. Nothing connects yet: the
-// join panel asks for the game (and a save, if any) first. Its Join puts the
+// #join=<room>.<token>[&m=rollback][&b=<beacon>]: the beacon's pages send a
+// netplay room's guests to this core's page with it. Nothing connects yet: the
+// join panel asks for the game (and a save, if any) first. A ROLLBACK room
+// plays the host's game from where it is, so its panel asks for no save and
+// says the file must be the host's (piccolo checks it). Its Join puts the
 // save where the game reads it, opens the game as a drop does and only then
 // gives piccolo the link, which piccolo holds until that game runs
 // (app_web.cpp's follow_join) and joins with it. Cancel drops the link. The
@@ -176,14 +178,14 @@ async function piccolo_page_open_linked_game() {
 let piccolo_page_join_state = null;   // { link, game, save, panel, join } while the panel is up
 
 function piccolo_page_join() {
-  const join = /^#join=([a-z2-7]{13})\.([a-z2-7]{26})(&b=[a-z0-9.:-]{1,253})?$/i.exec(location.hash);
+  const join = /^#join=([a-z2-7]{13})\.([a-z2-7]{26})(&m=rollback)?(&b=[a-z0-9.:-]{1,253})?$/i.exec(location.hash);
   if (join === null || typeof Module._piccolo_web_join !== 'function') {
     return;
   }
   // As piccolo's own link, which its links take (piccolo://join/<room>#<token>).
-  const link = 'piccolo://join/' + join[1] + '#' + join[2] + (join[3] || '');
+  const link = 'piccolo://join/' + join[1] + '#' + join[2] + (join[4] || '');
   history.replaceState(null, '', location.pathname + location.search);
-  piccolo_page_join_panel(link);
+  piccolo_page_join_panel(link, join[3] !== undefined);
 }
 
 // An element with its text from the strings (kept in the page's language).
@@ -227,14 +229,16 @@ function piccolo_page_join_box(kind) {
   return box;
 }
 
-function piccolo_page_join_panel(link) {
+function piccolo_page_join_panel(link, rollback) {
   const panel = piccolo_page_join_element('div', '', '');
   panel.id = 'join-panel';
   const box = piccolo_page_join_element('div', 'join-box', '');
   box.appendChild(piccolo_page_join_element('h2', '', 'web_join_title'));
   box.appendChild(piccolo_page_join_box('game'));
-  box.appendChild(piccolo_page_join_box('save'));
-  box.appendChild(piccolo_page_join_element('p', 'join-fine', 'web_join_local'));
+  if (!rollback) {
+    box.appendChild(piccolo_page_join_box('save'));
+  }
+  box.appendChild(piccolo_page_join_element('p', 'join-fine', rollback ? 'web_join_rollback' : 'web_join_local'));
   const row = piccolo_page_join_element('div', 'join-row', '');
   const join = piccolo_page_join_element('button', 'btn primary', 'web_join_join');
   join.type = 'button';
