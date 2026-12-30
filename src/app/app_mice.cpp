@@ -200,19 +200,22 @@ static void follow_menu_mice(App* app, const InputFrame* frame, bool shown, bool
 }
 
 // GRAB THE MOUSE IN FULLSCREEN (Andrés, 2026-12-27: "asi no hace falta presionar
-// F1"). Not while the touch controls are on the screen, for the mouse to press.
-// A phone is touched, and a browser never tells two mice apart.
+// F1"), only with a game that reads one (Andrés, 2026-12-30: "solo sea por
+// defecto si el juego pide retro_device_mouse"). Not while the touch controls
+// are on the screen, for the mouse to press. A phone is touched, and a browser
+// never tells two mice apart.
 static bool fullscreen_grab(const App* app)
 {
     bool fullscreen = (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_FULLSCREEN) != 0 || piccolo_window_kms_drm();
-    return !PICCOLO_MOBILE && !PICCOLO_BROWSER && fullscreen && settings_get_bool(&app->settings, PICCOLO_INPUT_FULLSCREEN_GRAB) &&
+    return !PICCOLO_MOBILE && !PICCOLO_BROWSER && fullscreen && game_running(app) &&
+           libretro_host_reads_mouse(app->session.host) && settings_get_bool(&app->settings, PICCOLO_INPUT_FULLSCREEN_GRAB) &&
            !touch_device_visible(&app->input_state.touch_device);
 }
 
 // The system only tells two mice apart while the window has them grabbed. So
-// they are, over the menus and with no game too, for any click to join a second
-// one at any time (Andrés, 2026-12-27): in full screen, after MOUSE GRAB's key
-// (which also lets go), and with two on ports. And in the game alone while a
+// they are, over the menus too, for any click to join a second one at any time
+// (Andrés, 2026-12-27): in full screen with a game that reads a mouse, after
+// MOUSE GRAB's key (which also lets go, and needs no game), and with two on ports. And in the game alone while a
 // port's core device is a mouse with a mouse on it. Else, in a window, the
 // only mouse stays free. Always with the window in front.
 void update_mouse_grab(App* app, const InputFrame* frame, bool ui_up)
