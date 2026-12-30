@@ -28,6 +28,8 @@ int main()
     check_name("gb-sio", "/games/Tetris.gb", "Gambatte Link", 2, false, "GB 2");
     check_name("gb-sio", "/games/Pokemon Crystal.GBC", "Gambatte Link", 2, false, "GBC 2");
     check_name("gb-sio", "C:\\games\\set.zip#Zelda DX.gbc", "SameBoy Link", 3, true, "GAME BOY COLOR 3");
+    check_name("ngp-sio", "/games/game.ngp", "Beetle NeoPop Link", 2, false, "NGP 2");
+    check_name("ngp-sio", "/games/game.ngc", "Beetle NeoPop Link", 2, true, "NEO GEO POCKET COLOR 2");
     // Before the core said its protocol: by the extension.
     check_name("", "/games/Piccobots.gba", "mGBA Link", 2, false, "GBA 2");
     check_name(nullptr, "/games/Tetris.gb", "Gambatte Link", 2, true, "GAME BOY 2");

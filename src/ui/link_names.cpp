@@ -17,10 +17,14 @@ static const LinkSystem SYSTEMS[] = {
     {"gb-sio", ".gbc", {"GBC", "GAME BOY COLOR"}},
     {"gb-sio", ".cgb", {"GBC", "GAME BOY COLOR"}},
     {"gb-sio", "", {"GB", "GAME BOY"}},
+    {"ngp-sio", ".ngp", {"NGP", "NEO GEO POCKET"}},
+    {"ngp-sio", "", {"NGPC", "NEO GEO POCKET COLOR"}},
     {"", ".gba", {"GBA", "GAME BOY ADVANCE"}},
     {"", ".gbc", {"GBC", "GAME BOY COLOR"}},
     {"", ".cgb", {"GBC", "GAME BOY COLOR"}},
     {"", ".gb", {"GB", "GAME BOY"}},
+    {"", ".ngp", {"NGP", "NEO GEO POCKET"}},
+    {"", ".ngc", {"NGPC", "NEO GEO POCKET COLOR"}},
 };
 
 static bool same_ignoring_case(const char* a, const char* b)
