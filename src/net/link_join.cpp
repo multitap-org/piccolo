@@ -28,9 +28,14 @@ void link_join_prepare(LinkJoin* join, const NetGuestNetplayRoom* room, uint64_t
 }
 
 // Both devices run both consoles of a LINK CABLE room.
+static bool host_game_ready(const LinkJoin* join)
+{
+    return join->room.mode != NetGuestNetplayMode::link_cable || join->host_game_here;
+}
+
 static bool games_ready(const LinkJoin* join)
 {
-    return !join->game_path.empty() && (join->room.mode != NetGuestNetplayMode::link_cable || join->host_game_here);
+    return !join->game_path.empty() && host_game_ready(join);
 }
 
 bool link_join_may_ask(const LinkJoin* join, uint64_t now_ms)
@@ -217,7 +222,8 @@ bool link_join_press_join(LinkJoin* join, uint64_t now_ms)
 
 bool link_join_take_running(LinkJoin* join, const char* game_path, uint64_t now_ms)
 {
-    if (join->step != LinkJoinStep::choosing || !link_join_core_usable(join->core) || game_path[0] == '\0')
+    if (join->step != LinkJoinStep::choosing || !link_join_core_usable(join->core) || !host_game_ready(join) ||
+        game_path[0] == '\0')
     {
         return false;
     }

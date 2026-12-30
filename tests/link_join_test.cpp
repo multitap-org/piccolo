@@ -405,6 +405,8 @@ static void test_link_cable()
     link_join_check_cores(&invited, &cores);
     link_join_pick_game(&invited, "/games/sapphire.gba");
     check(!link_join_press_join(&invited, NOW + 30), "link cable: nor joined by a link without it");
+    check(!link_join_take_running(&invited, "/games/sapphire.gba", NOW + 35) && invited.step == LinkJoinStep::choosing,
+          "link cable: nor with the game that runs");
     invited.host_game_here = true;
     check(link_join_press_join(&invited, NOW + 40), "link cable: joined with both");
 }

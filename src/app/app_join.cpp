@@ -531,6 +531,10 @@ static void take_running_game(App* app, uint64_t now_ms)
     {
         return;
     }
+    if (cable_room(app) && join->host_game.state == GameFinderState::searching)
+    {
+        return;   // the host's game may be here
+    }
     join->take_running = false;
     if (rollback_room(app) && room_core_runs(app) && !running_is_the_rooms_game(app))
     {
@@ -540,7 +544,7 @@ static void take_running_game(App* app, uint64_t now_ms)
     }
     if (!join_with_running_game(app, now_ms))
     {
-        SDL_Log("Join: the game that runs isn't on the room's core here: JOINING shows the room");
+        SDL_Log("Join: not joined with the game that runs (the room's core or the host's game isn't here): JOINING shows the room");
     }
 }
 
