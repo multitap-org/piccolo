@@ -173,6 +173,9 @@ constexpr uint32_t NETPLAY_ROOM_MODES = 4;
 extern const GuestSessionMode NETPLAY_ROOM_MODE_ORDER[NETPLAY_ROOM_MODES];
 Str netplay_room_mode_name(GuestSessionMode mode);
 Str netplay_room_mode_text(GuestSessionMode mode);
+// ROOM's two values, PRIVATE and PUBLIC, and who finds the room with each.
+Str netplay_room_place_name(bool is_public);
+Str netplay_room_place_help(const GuestSession* session, const NetplayRoomState* state, bool is_public);
 // A room can be made in `mode` now; netplay_room_mode_help says why not after what the mode does.
 bool netplay_room_mode_offered(const GuestSession* session, const NetplayRoomState* state, GuestSessionMode mode);
 void netplay_room_mode_help(const GuestSession* session, const NetplayRoomState* state, GuestSessionMode mode, char* out,

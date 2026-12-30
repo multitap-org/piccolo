@@ -701,6 +701,7 @@ static void on_start(RollbackPlay* play, const uint8_t* data, size_t size, uint6
     play->epoch = start.epoch;
     play->delay_mode = start.delay_mode;
     play->state_size = start.state_size;
+    play->host_paused = false;   // (a paused host says it again once this round plays)
     net_rollback_receive_begin(&play->receive, &start);
     go(play, RollbackPlayStep::receiving, now_ms);
 }
@@ -1025,6 +1026,7 @@ static bool turn_on(RollbackPlay* play, LibretroHost* core, NetLinkPipe* pipe, c
     play->resynced_ms = 0;
     play->paused = false;
     play->host_paused = false;
+    play->reset_asked = false;
     play->clock_heard = 0;
     play->ping_ms = 0.0;
     play->frame_cost_ns = 0.0;

@@ -381,6 +381,10 @@ static NetplayHostGame host_game(const App* app)
     {
         return NetplayHostGame::here;
     }
+    if (!link_join_core_usable(app->join.join.core))
+    {
+        return NetplayHostGame::core_first;
+    }
     return app->join.host_game.state == GameFinderState::missing ? NetplayHostGame::missing : NetplayHostGame::looking;
 }
 

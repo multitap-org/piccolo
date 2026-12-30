@@ -422,6 +422,18 @@ static int32_t holding_game_folder(const FilePicker* picker)
     return best;
 }
 
+Str file_picker_empty_text(const FilePicker* picker)
+{
+    if (!picker->folders.empty() || !picker->files.empty())
+    {
+        return Str::picker_no_match;   // FILTER hides them
+    }
+    // With a core chosen, the files are the ones it takes (on a page the core is asked after the file).
+    bool by_core = picker->mode == FilePickerMode::game && !picker->show_all && picker->core_index >= 0 &&
+                   (!picker->on_page || picker->core_locked);
+    return by_core ? Str::picker_no_compatible : Str::picker_no_files;
+}
+
 bool file_picker_shows_filter(const FilePicker* picker)
 {
     return picker->open && picker->mode != FilePickerMode::start_core && (!picker->on_page || picker->page == FilePickerPage::files);
@@ -777,7 +789,7 @@ static void draw_list(FilePicker* picker, const Localization* strings, float hei
     }
     if (folders + files == 0 && picker->mode != FilePickerMode::folder)
     {
-        retro_ui_dim_text(piccolo_text(strings, Str::picker_nothing_here), nullptr);
+        retro_ui_dim_text(piccolo_text(strings, file_picker_empty_text(picker)), nullptr);
     }
     retro_ui_end_list();
 }

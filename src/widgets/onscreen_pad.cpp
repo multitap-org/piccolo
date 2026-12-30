@@ -178,13 +178,18 @@ void onscreen_pad_keep_changes(OnscreenPad* pad)
     pad->unsaved = true;
 }
 
-void onscreen_pad_set_scopes(OnscreenPad* pad, const TouchScopes* scopes)
+void onscreen_pad_save(OnscreenPad* pad)
 {
     if (pad->editor.active)
     {
-        onscreen_pad_keep_changes(pad);   // (the game closed under the editor)
+        onscreen_pad_keep_changes(pad);
         save_store(pad);
     }
+}
+
+void onscreen_pad_set_scopes(OnscreenPad* pad, const TouchScopes* scopes)
+{
+    onscreen_pad_save(pad);   // (the game closed under the editor)
     pad->scopes = *scopes;
     pad->scope = touch_scope_in_force(&pad->store, &pad->scopes, SettingLayer::game);
     load_layout(pad, SettingLayer::game);
@@ -323,6 +328,7 @@ void onscreen_pad_init(OnscreenPad* pad, const char* settings_dir)
 
 void onscreen_pad_shutdown(OnscreenPad* pad)
 {
+    onscreen_pad_save(pad);
     haptics_close(&pad->haptics);
 }
 
@@ -857,8 +863,7 @@ void onscreen_pad_edit_end(OnscreenPad* pad)
     {
         return;
     }
-    onscreen_pad_keep_changes(pad);
-    save_store(pad);
+    onscreen_pad_save(pad);
     pad->editor.active = false;
     // The one in force from now on, whatever scope was edited last.
     pad->scope = touch_scope_in_force(&pad->store, &pad->scopes, SettingLayer::game);

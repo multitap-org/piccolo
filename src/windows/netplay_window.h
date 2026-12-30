@@ -107,6 +107,7 @@ enum class NetplayCoreStep
 enum class NetplayHostGame
 {
     not_needed,      // another mode: its guests need the one they play
+    core_first,      // not looked for until this device has the room's core
     looking,
     here,
     missing,         // SELECT GAME

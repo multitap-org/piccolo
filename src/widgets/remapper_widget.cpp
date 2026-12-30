@@ -1040,7 +1040,7 @@ static void mapping_rows(const Screen* s, List* list, CoreConfigWindow* config, 
                      bind_capture_action(capture) == input_action;
         RowButtons buttons;
         buttons.labels[0] = "+";
-        buttons.enabled[0] = !capture->active && count > 0 && count < INPUT_SOURCES_PER_ACTION;
+        buttons.enabled[0] = !capture->active && count > 0 && total < INPUT_SOURCES_PER_ACTION;   // (the turbo ones take places too)
         buttons.helps[0] = piccolo_text(strings, Str::remapper_add_help);
         buttons.labels[1] = piccolo_text(strings, Str::input_set);
         buttons.enabled[1] = !capture->active;

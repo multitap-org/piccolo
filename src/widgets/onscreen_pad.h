@@ -124,6 +124,10 @@ void onscreen_pad_set_style(OnscreenPad* pad, const InputLayout* layout, const c
 void onscreen_pad_init(OnscreenPad* pad, const char* settings_dir);
 void onscreen_pad_shutdown(OnscreenPad* pad);
 
+// Writes the layouts now, with what EDIT LAYOUT has changed so far (it stays
+// open): piccolo may end without its DONE.
+void onscreen_pad_save(OnscreenPad* pad);
+
 // Another core, folder or game runs: its layout, the most specific there is.
 // (One being edited is kept first.) What was held is let go.
 void onscreen_pad_set_scopes(OnscreenPad* pad, const TouchScopes* scopes);

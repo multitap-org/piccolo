@@ -722,8 +722,8 @@ static float draw_room_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuS
     for (uint32_t i = 0; i < 2; i++)
     {
         bool is_public = i == 1;
-        if (quick_choice_item(ui, menu, frame, i, piccolo_text(strings, is_public ? Str::guests_public : Str::guests_private),
-                              piccolo_text(strings, is_public ? Str::guests_public_help : Str::guests_private_help),
+        if (quick_choice_item(ui, menu, frame, i, piccolo_text(strings, netplay_room_place_name(is_public)),
+                              piccolo_text(strings, netplay_room_place_help(state->session, &state->guest, is_public)),
                               is_public == state->session->want_public, x, width, &y))
         {
             action->guest.public_changed = true;
@@ -829,8 +829,8 @@ static float draw_invite(const TouchUi* ui, QuickMenu* menu, const QuickMenuStat
     }
     else
     {
-        Str room = session->want_public ? Str::guests_public : Str::guests_private;
-        Str room_help = session->want_public ? Str::guests_public_help : Str::guests_private_help;
+        Str room = netplay_room_place_name(session->want_public);
+        Str room_help = netplay_room_place_help(session, guest, session->want_public);
         y = quick_choice_row(ui, menu, frame, QuickMenuPicker::room, 0, piccolo_text(strings, Str::guests_room),
                              piccolo_text(strings, room), piccolo_text(strings, room_help), false, one_line, x, width, y);
     }

@@ -366,9 +366,17 @@ msgctxt "picker_no_cores"
 msgid "NO CORES FOUND"
 msgstr "NO HAY CORES"
 
-msgctxt "picker_nothing_here"
-msgid "NOTHING THIS CORE LOADS HERE"
-msgstr "NADA QUE ESTE CORE CARGUE AQUÍ"
+msgctxt "picker_no_compatible"
+msgid "NO FILES COMPATIBLE WITH THE CORE FOUND"
+msgstr "NO SE ENCONTRARON ARCHIVOS COMPATIBLES CON EL CORE"
+
+msgctxt "picker_no_files"
+msgid "NO FILES TO LOAD HERE"
+msgstr "NO HAY ARCHIVOS PARA CARGAR AQUÍ"
+
+msgctxt "picker_no_match"
+msgid "NO NAMES MATCH THE FILTER"
+msgstr "NINGÚN NOMBRE COINCIDE CON EL FILTRO"
 
 msgctxt "picker_show_all"
 msgid "SHOW ALL FILES"
@@ -4465,8 +4473,8 @@ msgid "Makes a folder in the folder open in the pane in focus."
 msgstr "Crea una carpeta en la carpeta abierta del panel con el foco."
 
 msgctxt "fm_pick_help"
-msgid "Ctrl + click adds a file or picks a folder, Shift + click picks a range. On a gamepad, Y marks the file or folder with the focus."
-msgstr "Ctrl + clic añade un archivo o marca una carpeta, Mayús + clic marca un rango. Con un mando, Y marca el archivo o la carpeta con el foco."
+msgid "Ctrl + click adds a file or picks a folder, Shift + click picks a range. On a gamepad, ACCEPT marks a file, and ALTERNATE opens ACTIONS for the marked files, or for the one with the focus when none is marked."
+msgstr "Ctrl + clic añade un archivo o marca una carpeta, Mayús + clic marca un rango. Con un mando, ACEPTAR marca un archivo, y ALTERNATIVA abre ACCIONES para los archivos marcados, o para el que tiene el foco si no hay ninguno."
 
 msgctxt "fm_picked"
 msgid "%u PICKED"
@@ -6211,6 +6219,10 @@ msgstr "PÚBLICA"
 msgctxt "guests_private_help"
 msgid "ONLY DEVICES ON THE LOCAL NETWORK SEE THE ROOM. OTHER PLAYERS NEED THE INVITE."
 msgstr "SOLO LOS DISPOSITIVOS DE LA RED LOCAL VEN LA SALA. LOS DEMÁS JUGADORES NECESITAN LA INVITACIÓN."
+
+msgctxt "guests_private_stream_help"
+msgid "THE ROOM ISN'T ON ANY LIST. EVERY GUEST NEEDS THE INVITE."
+msgstr "LA SALA NO APARECE EN NINGUNA LISTA. CADA INVITADO NECESITA LA INVITACIÓN."
 
 msgctxt "guests_public_help"
 msgid "EVERYONE SEES THE ROOM ON THEIR LIST. YOU ACCEPT EACH PLAYER."

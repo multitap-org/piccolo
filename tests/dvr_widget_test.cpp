@@ -277,6 +277,19 @@ static void test_watch(LibretroHost* host, const Localization* strings, RewindMo
     step(widget, &rewind, InputAction::ui_page_left, false, false, 3000);
     core_rewind_dvr_position(&rewind, &position);
     check(position.cursor == position.oldest, "start: L held 1 s, the start");
+    check(!rewind.playing, "start: still before, still after");
+    core_rewind_dvr_seek(&rewind, here);
+    nothing(widget, &rewind, 3010);
+    step(widget, &rewind, InputAction::ui_alternate, true, false, 3020);
+    step(widget, &rewind, InputAction::ui_alternate, false, false, 3030);
+    check(rewind.playing, "start: playing again");
+    step(widget, &rewind, InputAction::ui_page_left, true, false, 3040);
+    step(widget, &rewind, InputAction::ui_page_left, false, false, 4040);
+    core_rewind_dvr_position(&rewind, &position);
+    check(position.cursor == position.oldest && rewind.playing, "start: playing before, it plays on from the start");
+    step(widget, &rewind, InputAction::ui_alternate, true, false, 4050);
+    step(widget, &rewind, InputAction::ui_alternate, false, false, 4060);
+    check(!rewind.playing, "start: and pauses as always");
     nothing(widget, &rewind, 3100);
 
     // Space.

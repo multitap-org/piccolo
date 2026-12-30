@@ -70,16 +70,16 @@ static void write_mode(WebDocument* document, const Localization* strings, const
 }
 
 // ROOM, before the room is made: PRIVATE or PUBLIC.
-static void write_room(WebDocument* document, const Localization* strings, const GuestSession* session)
+static void write_room(WebDocument* document, const Localization* strings, const GuestSession* session, const NetplayRoomState* state)
 {
     open_row(document, "remote:room", "enum", piccolo_text(strings, Str::guests_room),
-             piccolo_text(strings, session->want_public ? Str::guests_public_help : Str::guests_private_help));
+             piccolo_text(strings, netplay_room_place_help(session, state, session->want_public)));
     web_document_open(document, "options", '[');
     for (uint32_t i = 0; i < 2; i++)
     {
         web_document_open(document, nullptr, '{');
         web_document_string(document, "value", ROOM_IDS[i]);
-        web_document_string(document, "label", piccolo_text(strings, i == 1 ? Str::guests_public : Str::guests_private));
+        web_document_string(document, "label", piccolo_text(strings, netplay_room_place_name(i == 1)));
         web_document_close(document, '}');
     }
     web_document_close(document, ']');
@@ -173,7 +173,7 @@ static void write_invite(WebDocument* document, const Localization* strings, con
     }
     else
     {
-        write_room(document, strings, session);
+        write_room(document, strings, session, guests);
     }
     if (netplay_room_has_link(session))
     {

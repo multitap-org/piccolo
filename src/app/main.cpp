@@ -128,6 +128,7 @@ static void app_save_on_leave(void* data, bool unloading)
     }
     save_settings(app);
     save_core_options(app);
+    onscreen_pad_save(&app->input_state.onscreen_pad);
     if (unloading)
     {
         remove_running_marker(app);

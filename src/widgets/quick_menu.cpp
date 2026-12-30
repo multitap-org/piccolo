@@ -1209,6 +1209,21 @@ static float draw_shaders(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
                           Str::quick_menu_color, Str::quick_menu_color_help, x, width, y, action);
 }
 
+// RESET ALL on PICTURE's first page: the rows of SETTINGS and SHADERS too, which aren't drawn there.
+static void reset_picture_subs(const CoreConfigWindowState* config, const Localization* strings, QuickMenuAction* action)
+{
+    static const char* const KEYS[] = {PICCOLO_VIDEO_FILTER, PICCOLO_VIDEO_SCALING, PICCOLO_VIDEO_SHADER_PRESET, PICCOLO_VIDEO_GEOMETRY,
+                                       PICCOLO_IMAGE_COLOR};
+    for (size_t i = 0; i < sizeof(KEYS) / sizeof(KEYS[0]); i++)
+    {
+        SettingRowState row = {};
+        if (settings_view_row(config->settings, strings, *config->scope, KEYS[i], &row) && row.can_reset)
+        {
+            quick_reset_setting(*config->scope, SettingRowEdit::reset, KEYS[i], action);
+        }
+    }
+}
+
 // PICTURE: SCOPE, SETTINGS and SHADERS.
 static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* quick, SidePanelFrame* frame, float x,
                               float width, float y, QuickMenuAction* action)
@@ -1253,6 +1268,10 @@ static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMen
     {
         menu->reset_held = true;   // the rows after it this frame
     }
+    if (menu->reset_held)
+    {
+        reset_picture_subs(state, strings, action);
+    }
     // SCREEN LAYOUT (it opens SCREEN MANAGER) and SCREEN GAP: only while the game's views are laid out.
     SettingRowState layout = {};
     if (quick->views && settings_view_row(state->settings, strings, scope, PICCOLO_SCREEN_LAYOUT, &layout))
@@ -1264,6 +1283,11 @@ static float draw_picture_tab(const TouchUi* ui, QuickMenu* menu, const QuickMen
         if (quick_item(ui, menu, frame, "##screen_layout", x, y, width, &entry))
         {
             action->press = QuickMenuPress::screen_manager;
+        }
+        SettingRowEdit layout_reset = row_reset(menu, frame);
+        if (layout_reset != SettingRowEdit::none && layout.can_reset)
+        {
+            quick_reset_setting(scope, layout_reset, PICCOLO_SCREEN_LAYOUT, action);
         }
         y += SIDE_PANEL_ROW + SIDE_PANEL_GAP;
     }

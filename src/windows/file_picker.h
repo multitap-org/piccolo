@@ -65,6 +65,7 @@
 #include "core_catalog.h"
 #include "game_choice.h"
 #include "localization.h"
+#include "piccolo_strings.h"
 
 #include "retro_ui_font.h"
 #include "touch_columns.h"
@@ -184,6 +185,9 @@ void file_picker_open_start_core(FilePicker* picker, const CoreCatalog* catalog)
 // exist: the home folder).
 // `extension`: the presets this GPU path takes (".slangp" on Vulkan, ".glpreset" on OpenGL ES).
 void file_picker_open_shader(FilePicker* picker, const char* directory, const char* extension);
+
+// What an empty list says: why nothing is in it.
+Str file_picker_empty_text(const FilePicker* picker);
 
 // FILTER is on screen: in the window always; on a page, in the files' list (not FOLDER's or the cores').
 bool file_picker_shows_filter(const FilePicker* picker);

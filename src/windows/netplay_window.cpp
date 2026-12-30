@@ -473,10 +473,11 @@ static void draw_mode(const NetplayWindowState* state, NetplayWindowAction* acti
 static void draw_private_public(const NetplayWindowState* state, NetplayWindowAction* action)
 {
     RetroUiChoiceButton buttons[2];
-    buttons[0].label = tr(state, Str::guests_private);
-    buttons[0].help = tr(state, Str::guests_private_help);
-    buttons[1].label = tr(state, Str::guests_public);
-    buttons[1].help = tr(state, Str::guests_public_help);
+    for (uint32_t i = 0; i < 2; i++)
+    {
+        buttons[i].label = tr(state, netplay_room_place_name(i == 1));
+        buttons[i].help = tr(state, netplay_room_place_help(state->session, &state->room, i == 1));
+    }
     uint32_t current = state->session->want_public ? 1 : 0;
     retro_ui_label(tr(state, Str::guests_room));
     retro_ui_same_line_at(label_column());
@@ -1173,6 +1174,10 @@ static void draw_host_game_step(const NetplayWindowState* state, bool focus, Net
     if (join->host_game == NetplayHostGame::here)
     {
         text = Str::join_host_game_here;
+    }
+    else if (join->host_game == NetplayHostGame::core_first)
+    {
+        text = Str::join_pick_blocked;
     }
     else if (join->host_game == NetplayHostGame::missing)
     {

@@ -1408,6 +1408,7 @@ void app_handle_events(App* app)
         if (event.type == SDL_EVENT_DID_ENTER_BACKGROUND)
         {
             app->game.android_background = true;
+            onscreen_pad_save(&app->input_state.onscreen_pad);
             if (game_running(app))
             {
                 // Android may kill piccolo back there without a quit: the

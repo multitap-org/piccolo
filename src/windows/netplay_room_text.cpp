@@ -163,6 +163,21 @@ Str netplay_room_mode_text(GuestSessionMode mode)
     return Str::guests_mode_stream_help;
 }
 
+Str netplay_room_place_name(bool is_public)
+{
+    return is_public ? Str::guests_public : Str::guests_private;
+}
+
+Str netplay_room_place_help(const GuestSession* session, const NetplayRoomState* state, bool is_public)
+{
+    if (is_public)
+    {
+        return Str::guests_public_help;
+    }
+    // The local network's list has the netplay rooms only.
+    return netplay_room_has_seats(session, state) ? Str::guests_private_help : Str::guests_private_stream_help;
+}
+
 bool netplay_room_mode_offered(const GuestSession* session, const NetplayRoomState* state, GuestSessionMode mode)
 {
     return guest_session_mode_offered(&state->offered, mode) || (session->live && session->live_mode == mode);
@@ -195,7 +210,7 @@ void netplay_room_listed(const GuestSession* session, const NetplayRoomState* st
 {
     bool listed = session->is_public && !session->public_told;
     const char* name = listed ? state->public_name : "";
-    std::snprintf(out, out_size, "%s%s%s", piccolo_text(state->strings, listed ? Str::guests_public : Str::guests_private),
+    std::snprintf(out, out_size, "%s%s%s", piccolo_text(state->strings, netplay_room_place_name(listed)),
                   name[0] != '\0' ? " · " : "", name);
 }
 

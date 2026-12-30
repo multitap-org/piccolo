@@ -499,14 +499,19 @@ static void play_here(DvrWidget* widget, CoreRewind* rewind, uint64_t now_ms)
     core_rewind_dvr_set_playing(rewind, true);
 }
 
-// L held: to the start of what's recorded (of the one looked at); playing or not stays.
-static void to_start(CoreRewind* rewind)
+// L held: to the start of what's recorded (of the one looked at). Playing or
+// not stays as it was before L: its press (a jump) and the seek stop it.
+static void to_start(DvrWidget* widget, CoreRewind* rewind, uint64_t now_ms)
 {
     CoreRewindPosition position = {};
     core_rewind_dvr_position(rewind, &position);
     core_rewind_dvr_seek(rewind, position.oldest);
     SDL_Log("DVR: TO THE START, frame %llu -> %llu", static_cast<unsigned long long>(position.cursor),
             static_cast<unsigned long long>(cursor_of(rewind)));
+    if (widget->start_watching)
+    {
+        play_here(widget, rewind, now_ms);
+    }
 }
 
 // `action` (WATCH REPLAY or a way out) is held by `by`, or nothing is (none):
@@ -767,6 +772,7 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
     }
     if (pressed(frame, InputAction::ui_page_left))
     {
+        widget->start_watching = scrubbing(rewind) ? widget->play_direction > 0 : rewind->playing;
         jump(widget, rewind, -1, now_ms);
         widget->start_since_ms = now_ms == 0 ? 1 : now_ms;
     }
@@ -778,7 +784,7 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
     else if (widget->start_since_ms != 0 && now_ms - widget->start_since_ms >= DVR_HOLD_MS)
     {
         widget->start_since_ms = 0;
-        to_start(rewind);
+        to_start(widget, rewind, now_ms);
     }
     if (pressed(frame, InputAction::ui_page_right))
     {

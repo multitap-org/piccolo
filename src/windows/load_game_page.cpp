@@ -249,7 +249,7 @@ static void draw_files(FilePicker* picker, const FilePickerState* state, LoadLis
     }
     else if (picker->shown_files.empty() && picker->shown_folders.empty())
     {
-        touch_ui_text(&list->ui, list->x, list->y + GAP, piccolo_text(strings, Str::picker_nothing_here),
+        touch_ui_text(&list->ui, list->x, list->y + GAP, piccolo_text(strings, file_picker_empty_text(picker)),
                       list->ui.palette.text_disabled, TouchText::normal);
         list_next(list, ROW);
     }

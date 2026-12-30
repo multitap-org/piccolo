@@ -632,6 +632,8 @@ static void test_quick_remote()
     check(has(value_of(&page, "remote:link"), "NETWORKING IS OFF"), "... which it says");
     page.quick.remote.blocked = nullptr;
     check(has(value_of(&page, "remote:room"), "\"private\""), "ROOM: PRIVATE, a STREAM room too");
+    check(says(&page, SCHEMA, "ON ANY LIST") && !says(&page, SCHEMA, "DEVICES ON THE LOCAL NETWORK SEE"),
+          "... which no list has, and ROOM says so");
     send(&page, WebShellCommand::set, 0, "remote:room", "public");
     WebShellAction room = frame(&page);
     check(room.quick.guest.public_changed && room.quick.guest.is_public, "ROOM to PUBLIC");
