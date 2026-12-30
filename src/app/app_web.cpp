@@ -586,6 +586,7 @@ static void follow_invite(App* app)
     app->guest.beside = true;
     NetplayRoomAction action;
     action.press = NetplayRoomPress::create;
+    action.public_changed = true;   // PRIVATE: it's for the friend who gets the link
     guest_apply(app, &action);
     session->copy_when_ready = false;   // the page takes it, not the clipboard
     shell->invite = false;

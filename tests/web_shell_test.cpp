@@ -631,6 +631,12 @@ static void test_quick_remote()
     check(frame(&page).quick.guest.press == NetplayRoomPress::none, "... not while something is missing");
     check(has(value_of(&page, "remote:link"), "NETWORKING IS OFF"), "... which it says");
     page.quick.remote.blocked = nullptr;
+    check(has(value_of(&page, "remote:room"), "\"private\""), "ROOM: PRIVATE, a STREAM room too");
+    send(&page, WebShellCommand::set, 0, "remote:room", "public");
+    WebShellAction room = frame(&page);
+    check(room.quick.guest.public_changed && room.quick.guest.is_public, "ROOM to PUBLIC");
+    send(&page, WebShellCommand::set, 0, "remote:room", "everyone");
+    check(!frame(&page).quick.guest.public_changed, "... and nothing else");
 
     session.live = true;
     std::snprintf(session.link_text, sizeof(session.link_text), "https://example.test/j/abc");
@@ -653,6 +659,36 @@ static void test_quick_remote()
     send(&page, WebShellCommand::run, 1, "remote:kick", "ab00000000000000");
     action = frame(&page);
     check(action.quick.guest.kick && !action.quick.guest.ban && action.quick.guest.kick_peer == 1, "KICK");
+    // A PUBLIC room: its name on the list, and a device from it that waits for an answer.
+    session.want_public = true;
+    session.is_public = true;
+    std::snprintf(guests.public_name, sizeof(guests.public_name), "Lively Lynx");
+    guests.ask_count = 1;
+    guests.asks[0].peer = 4;
+    guests.asks[0].key[0] = 0xCD;
+    std::snprintf(guests.asks[0].name, sizeof(guests.asks[0].name), "Sleepy");
+    page.now += WEB_SHELL_INTERVAL_MS;
+    for (int32_t i = 0; i < WEB_SHELL_DOCUMENTS; i++)
+    {
+        web_shell_revision(&page.shell, i);   // (the page still asks: a while went by)
+    }
+    frame(&page);
+    check(has(value_of(&page, "remote:listed"), "PUBLIC · Lively Lynx") && !says(&page, SCHEMA, "remote:room"), "PUBLIC, by its name");
+    check(has(value_of(&page, "remote:ask:4"), "WANTS TO JOIN"), "a device that asks");
+    send(&page, WebShellCommand::run, 4, "remote:accept", "ab00000000000000");
+    check(!frame(&page).quick.guest.answer, "another device there by now: nobody is let in");
+    send(&page, WebShellCommand::run, 4, "remote:accept", "cd00000000000000");
+    action = frame(&page);
+    check(action.quick.guest.answer && action.quick.guest.answer_accept && action.quick.guest.answer_peer == 4 &&
+              action.quick.guest.answer_key[0] == 0xCD, "ACCEPT");
+    send(&page, WebShellCommand::run, 4, "remote:refuse", "cd00000000000000");
+    action = frame(&page);
+    check(action.quick.guest.answer && !action.quick.guest.answer_accept, "REFUSE");
+    send(&page, WebShellCommand::set, 0, "remote:room", "private");
+    check(!frame(&page).quick.guest.public_changed, "ROOM can't change while the room is there");
+    guests.ask_count = 0;
+    session.is_public = false;
+    session.want_public = false;
     send(&page, WebShellCommand::run, 0, "remote:stop", nullptr);
     check(frame(&page).quick.guest.press == NetplayRoomPress::close, "CLOSE ROOM");
 

@@ -191,9 +191,12 @@ bool netplay_room_has_modes(const GuestSession* session, const NetplayRoomState*
            netplay_room_mode_offered(session, state, GuestSessionMode::link);
 }
 
-bool netplay_room_may_be_public(const GuestSession* session, const NetplayRoomState* state)
+void netplay_room_listed(const GuestSession* session, const NetplayRoomState* state, char* out, size_t out_size)
 {
-    return netplay_room_has_seats(session, state);
+    bool listed = session->is_public && !session->public_told;
+    const char* name = listed ? state->public_name : "";
+    std::snprintf(out, out_size, "%s%s%s", piccolo_text(state->strings, listed ? Str::guests_public : Str::guests_private),
+                  name[0] != '\0' ? " · " : "", name);
 }
 
 const char* netplay_room_create_help(const GuestSession* session, const NetplayRoomState* state)
@@ -203,11 +206,12 @@ const char* netplay_room_create_help(const GuestSession* session, const NetplayR
     {
         return blocked;
     }
-    if (!netplay_room_has_seats(session, state))
+    if (session->want_public)
     {
-        return piccolo_text(state->strings, Str::guests_make_stream_help);
+        return piccolo_text(state->strings, Str::guests_make_public_help);
     }
-    return piccolo_text(state->strings, session->want_public ? Str::guests_make_public_help : Str::guests_make_help);
+    bool seats = netplay_room_has_seats(session, state);
+    return piccolo_text(state->strings, seats ? Str::guests_make_help : Str::guests_make_stream_help);
 }
 
 Str netplay_room_wire_mode_name(NetGuestNetplayMode mode)

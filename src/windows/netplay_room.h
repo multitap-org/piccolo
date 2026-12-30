@@ -180,8 +180,8 @@ void netplay_room_mode_help(const GuestSession* session, const NetplayRoomState*
 // There is a mode to choose (the QUICK MENU and the browser's page list only
 // what works now, and hide MODE while that is STREAM alone).
 bool netplay_room_has_modes(const GuestSession* session, const NetplayRoomState* state);
-// ROOM can be PUBLIC: no list shows STREAM rooms yet.
-bool netplay_room_may_be_public(const GuestSession* session, const NetplayRoomState* state);
+// The live room's ROOM: "PRIVATE", or "PUBLIC · LIVELY LYNX" with its name on the beacon's list.
+void netplay_room_listed(const GuestSession* session, const NetplayRoomState* state, char* out, size_t out_size);
 // What CREATE ROOM does, or why it can't.
 const char* netplay_room_create_help(const GuestSession* session, const NetplayRoomState* state);
 // A guest's room says its mode as the wire does.

@@ -34,6 +34,9 @@ static void test_back()
     quick_menu_open_sub(&menu, QuickMenuSub::guest);
     quick_menu_back(&menu);
     check(menu.sub == QuickMenuSub::invite, "a guest: INVITE");
+    quick_menu_open_sub(&menu, QuickMenuSub::ask);
+    quick_menu_back(&menu);
+    check(menu.sub == QuickMenuSub::invite, "a device asking to join: INVITE");
     check(!menu.pair_cancel, "nothing of a pairing was left");
 }
 

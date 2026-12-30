@@ -6228,10 +6228,6 @@ msgctxt "guests_public_help"
 msgid "EVERYONE SEES THE ROOM ON THEIR LIST. YOU ACCEPT EACH PLAYER."
 msgstr "TODOS VEN LA SALA EN SU LISTA. TÚ ACEPTAS A CADA JUGADOR."
 
-msgctxt "guests_public_stream_help"
-msgid "ROOMS IN STREAM MODE CAN'T BE PUBLIC YET."
-msgstr "LAS SALAS EN MODO STREAM TODAVÍA NO PUEDEN SER PÚBLICAS."
-
 msgctxt "guests_your_room"
 msgid "YOUR ROOM"
 msgstr "TU SALA"
@@ -7684,6 +7680,10 @@ msgstr "Escanéalo con otro teléfono, o pulsa para compartir el enlace."
 msgctxt "quick_menu_guest_help"
 msgid "Kick or ban this guest."
 msgstr "Expulsa o bloquea a este invitado."
+
+msgctxt "quick_menu_ask_help"
+msgid "Accept or refuse this device."
+msgstr "Acepta o rechaza a este dispositivo."
 
 msgctxt "loading_preparing_files"
 msgid "PREPARING FILES…"
