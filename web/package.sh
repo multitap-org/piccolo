@@ -102,14 +102,15 @@ cp -r "$site_copy" "$dist/_site/v1"
 channel=${PICCOLO_WEB_CHANNEL:-dev}
 commit=$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)
 # Each core's page (its name, its touch pad) and its card on the start page,
-# from core.cfg (web/web-cores.sh). The card says whether the core is free
-# and its type, for SHOW: NON-FREE / OLDER VERSIONS / EXPERIMENTAL, the same
-# switches as TOOLS > CORES; its line is the systems, or the strings key in
-# web_text=.
+# from core.cfg (web/web-cores.sh). The card says its category, the group of
+# the page that shows it; its line is the systems, or the strings key in
+# web_text=. cores.json maps each core's file name to its page's folder: the
+# beacon's pages read it to offer the browser only for a core that's here.
 cards="$build/cards.html"
 : > "$cards"
+folders=
 for core in $cores; do
-    IFS='|' read -r core_name pad systems free type text <<EOF_CORE
+    IFS='|' read -r core_name pad systems category text file <<EOF_CORE
 $("$here/web-cores.sh" "$core")
 EOF_CORE
     # @PAD@: the touch gamepad's buttons (multitap-pad.js: gb or snes).
@@ -117,10 +118,12 @@ EOF_CORE
     if [ -n "$text" ]; then
         line="<span data-i18n=\"$text\"></span>"
     else
-        line="<span>$(echo "$systems" | sed 's/|/, /g')</span>"
+        line="<span>$systems</span>"
     fi
-    echo "    <a class=\"core panel\" href=\"$core/\" data-free=\"${free:-true}\" data-type=\"${type:-main}\"><div><b>$core_name</b>$line</div><span class=\"go\" data-i18n=\"web_play\"></span></a>" >> "$cards"
+    echo "    <a class=\"core panel\" href=\"$core/\" data-category=\"$category\"><div><b>$core_name</b>$line</div><span class=\"go\" data-i18n=\"web_play\"></span></a>" >> "$cards"
+    folders="$folders${folders:+, }\"$file\": \"$core\""
 done
+echo "{$folders}" > "$dist/cores.json"
 sed -i "/<!-- cores: web\/package.sh -->/r $cards" "$dist/index.html"
 rm -f "$cards"
 for page in "$dist/index.html" "$dist"/*/index.html; do

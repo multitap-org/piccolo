@@ -6,11 +6,15 @@
 # web=, nothing here.
 #
 #   web/web-cores.sh            one core per line, in the start page's order
-#   web/web-cores.sh <core>     that core's  name|pad|systems|free|type|text
+#   web/web-cores.sh <core>     that core's  name|pad|systems|category|text|file
 #
 # Order: main cores first, then legacy, then experimental, each by name.
 # text: core.cfg web_text=, a key of the page's strings for the card's line
 # instead of the systems (piccobots: web_demo_description).
+# category: the one group of the start page that has the core: non_free
+# (free=false), heavy (web_heavy=true: it needs a fast device), else its type=
+# (main, legacy, experimental).
+# file: the core's file name without _libretro, its name in a netplay room.
 #
 # The cores repository: MULTITAP_CORES_DIR (CI: its main, checked out next to
 # this one), or deps/cores.
@@ -31,8 +35,13 @@ cfg_get() {
 if [ $# -eq 1 ]; then
     cfg="$cores_dir/cores/$1/core.cfg"
     [ -f "$cfg" ] || { echo "web/web-cores.sh: no core $1" >&2; exit 1; }
-    printf '%s|%s|%s|%s|%s|%s\n' "$(cfg_get "$cfg" name)" "$(cfg_get "$cfg" web)" "$(cfg_get "$cfg" systems)" \
-        "$(cfg_get "$cfg" free)" "$(cfg_get "$cfg" type)" "$(cfg_get "$cfg" web_text)"
+    category=$(cfg_get "$cfg" type)
+    [ "$(cfg_get "$cfg" web_heavy)" != true ] || category=heavy
+    [ "$(cfg_get "$cfg" free)" != false ] || category=non_free
+    # systems= has a '|' between its systems, which is this line's separator.
+    systems=$(cfg_get "$cfg" systems | sed 's/|/, /g')
+    printf '%s|%s|%s|%s|%s|%s\n' "$(cfg_get "$cfg" name)" "$(cfg_get "$cfg" web)" "$systems" \
+        "${category:-main}" "$(cfg_get "$cfg" web_text)" "$(cfg_get "$cfg" file)"
     exit 0
 fi
 

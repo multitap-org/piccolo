@@ -5,11 +5,9 @@ from pathlib import Path
 import re
 
 
-# TOOLS > CORES' SHOW switches, which the start page has too (same words).
+# CORE MANAGER's names for the kinds of cores, which the start page has too.
 SHARED_KEYS = {
-    "cores_show", "cores_non_free", "cores_show_non_free_help", "cores_non_free_confirm_text",
-    "cores_show_legacy", "cores_show_legacy_help", "cores_show_experimental", "cores_show_experimental_help",
-    "cores_non_free_note",
+    "cores_show", "cores_non_free", "cores_non_free_confirm_text", "cores_show_legacy", "cores_show_experimental",
     # SETTINGS in the page's sidebar: the words of piccolo's own rows.
     "scope", "scope_help", "reset", "reset_help_global", "reset_help_override", "reset_all",
     "continue_recent", "picker_folder_title", "picker_use_folder",

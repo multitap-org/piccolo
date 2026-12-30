@@ -30,16 +30,17 @@
   .companion { display: grid; gap: 12px; margin: 8px 0 32px; padding-top: 28px; border-top: 2px solid var(--shadow); }
   .companion h2 { margin: 0; font-size: 26px; text-shadow: none; }
   .companion p { margin: 0; max-width: 46em; color: var(--muted); }
-  /* SHOW: NON-FREE / OLDER VERSIONS / EXPERIMENTAL, TOOLS > CORES' switches:
-     a card whose data-free / data-type (core.cfg, web/package.sh) isn't
-     switched on is hidden. */
-  .show { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0 0 18px; }
-  .show .label { margin: 0; }
-  .show label { display: flex; align-items: center; gap: 8px; cursor: pointer;
-                font: 700 13px/1.4 var(--font-text); letter-spacing: 0.08em; text-transform: uppercase; }
-  .show input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-  a.core[hidden] { display: none; }
-  a.core[data-free="false"] b::after { content: " *"; color: var(--heading-accent); }
+  /* SHOW: one category at a time, each with its own cores only (Andrés,
+     2026-12-29). A card says its category (core.cfg, web/package.sh). */
+  .show { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 18px; }
+  .show .label { margin: 0 12px 0 0; }
+  .show button { padding: 8px 14px; border: 2px solid var(--edge); background: none; color: var(--text); cursor: pointer;
+                 font: 700 13px/1.4 var(--font-text); letter-spacing: 0.08em; text-transform: uppercase; }
+  .show button:hover { color: var(--heading-accent); }
+  .show button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .show button[hidden] { display: none; }
+  #category-note { margin: 0 0 18px; max-width: 46em; color: var(--muted); }
+  a.core[hidden], #category-note[hidden] { display: none; }
   .notes { color: var(--muted); font-size: 14px; max-width: 46em; }
   .notes p { margin: 0 0 8px; }
   #drop-hint { background: var(--accent); color: var(--on-accent); padding: 10px 14px; font-weight: 700; }
@@ -72,12 +73,15 @@
     </div>
   </nav>
   <p class="label" data-i18n="web_emulators"></p>
-  <div class="show">
+  <div class="show" id="show">
     <p class="label" data-i18n="cores_show"></p>
-    <label data-i18n-title="cores_show_non_free_help"><input type="checkbox" id="show-non-free"><span data-i18n="cores_non_free"></span></label>
-    <label data-i18n-title="cores_show_legacy_help"><input type="checkbox" id="show-legacy"><span data-i18n="cores_show_legacy"></span></label>
-    <label data-i18n-title="cores_show_experimental_help"><input type="checkbox" id="show-experimental"><span data-i18n="cores_show_experimental"></span></label>
+    <button type="button" data-category="main" data-i18n="web_cores_main"></button>
+    <button type="button" data-category="heavy" data-i18n="web_cores_heavy" data-note="web_cores_heavy_note"></button>
+    <button type="button" data-category="non_free" data-i18n="cores_non_free" data-note="web_cores_non_free_note"></button>
+    <button type="button" data-category="legacy" data-i18n="cores_show_legacy" data-note="web_cores_legacy_note"></button>
+    <button type="button" data-category="experimental" data-i18n="cores_show_experimental" data-note="web_cores_experimental_note"></button>
   </div>
+  <p id="category-note" hidden></p>
   <div class="cores">
     <!-- cores: web/package.sh -->
   </div>
@@ -88,7 +92,6 @@
   </section>
   <p id="drop-hint" data-i18n="web_chooser_drop" hidden></p>
   <div class="notes">
-    <p id="non-free-note" data-i18n="cores_non_free_note" hidden></p>
     <p data-i18n="web_play_controls"></p>
     <p><span data-i18n="web_licenses"></span> (<a href="LICENSES/">LICENSES/</a>).</p>
   </div>
@@ -146,43 +149,56 @@
   fetch('piccoletto/manifest.webmanifest', { method: 'HEAD' }).then(function (response) {
     document.getElementById('piccoletto').hidden = !response.ok;
   }).catch(function () {});
-  // SHOW: the same three switches as TOOLS > CORES, off at first,
-  // remembered in this browser. NON-FREE asks first, as there.
-  const piccolo_show_key = 'piccolo-play-show';
-  const piccolo_show = { non_free: false, legacy: false, experimental: false };
+  // SHOW: one category at a time, MAIN at first, the chosen one remembered in
+  // this browser. A category without cores has no button. NON-FREE asks the
+  // first time, as CORE MANAGER does.
+  const piccolo_category_key = 'piccolo-play-category';
+  const piccolo_category = { chosen: 'main', non_free_accepted: false };
   try {
-    Object.assign(piccolo_show, JSON.parse(localStorage.getItem(piccolo_show_key) || '{}'));
+    Object.assign(piccolo_category, JSON.parse(localStorage.getItem(piccolo_category_key) || '{}'));
   } catch (error) {}
-  function piccolo_show_apply() {
-    let non_free_shown = false;
+  function piccolo_category_count(category) {
+    let count = 0;
     for (const card of document.querySelectorAll('.cores a.core')) {
-      const free = card.dataset.free !== 'false';
-      const type = card.dataset.type || 'main';
-      card.hidden = (!free && !piccolo_show.non_free) ||
-                    (type === 'legacy' && !piccolo_show.legacy) ||
-                    (type === 'experimental' && !piccolo_show.experimental);
-      non_free_shown = non_free_shown || (!free && !card.hidden);
+      count += card.dataset.category === category ? 1 : 0;
     }
-    document.getElementById('non-free-note').hidden = !non_free_shown;
-    for (const name of ['non_free', 'legacy', 'experimental']) {
-      document.getElementById('show-' + name.replace('_', '-')).checked = piccolo_show[name];
-    }
-    try {
-      localStorage.setItem(piccolo_show_key, JSON.stringify(piccolo_show));
-    } catch (error) {}
+    return count;
   }
-  for (const name of ['non_free', 'legacy', 'experimental']) {
-    document.getElementById('show-' + name.replace('_', '-')).addEventListener('change', function (event) {
-      if (name === 'non_free' && event.target.checked &&
-          !window.confirm(piccolo_web_text('cores_non_free_confirm_text'))) {
-        event.target.checked = false;
-        return;
+  function piccolo_category_show() {
+    if (piccolo_category_count(piccolo_category.chosen) === 0) {
+      piccolo_category.chosen = 'main';
+    }
+    for (const card of document.querySelectorAll('.cores a.core')) {
+      card.hidden = card.dataset.category !== piccolo_category.chosen;
+    }
+    const note = document.getElementById('category-note');
+    for (const button of document.querySelectorAll('#show button')) {
+      const chosen = button.dataset.category === piccolo_category.chosen;
+      button.hidden = piccolo_category_count(button.dataset.category) === 0;
+      button.setAttribute('aria-pressed', chosen ? 'true' : 'false');
+      if (chosen) {
+        note.hidden = !button.dataset.note;
+        note.textContent = button.dataset.note ? piccolo_web_text(button.dataset.note) : '';
       }
-      piccolo_show[name] = event.target.checked;
-      piccolo_show_apply();
+    }
+  }
+  for (const button of document.querySelectorAll('#show button')) {
+    button.addEventListener('click', function () {
+      const category = button.dataset.category;
+      if (category === 'non_free' && !piccolo_category.non_free_accepted) {
+        if (!window.confirm(piccolo_web_text('cores_non_free_confirm_text'))) {
+          return;
+        }
+        piccolo_category.non_free_accepted = true;
+      }
+      piccolo_category.chosen = category;
+      piccolo_category_show();
+      try {
+        localStorage.setItem(piccolo_category_key, JSON.stringify(piccolo_category));
+      } catch (error) {}
     });
   }
-  piccolo_show_apply();
+  piccolo_category_show();
   // A game dropped here would make the browser open or download it: say
   // where it goes instead.
   window.addEventListener('dragover', function (event) { event.preventDefault(); });

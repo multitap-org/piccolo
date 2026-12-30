@@ -6705,6 +6705,30 @@ msgctxt "web_emulators"
 msgid "Emulators"
 msgstr "Emuladores"
 
+msgctxt "web_cores_main"
+msgid "Main"
+msgstr "Principales"
+
+msgctxt "web_cores_heavy"
+msgid "Heavy"
+msgstr "Pesados"
+
+msgctxt "web_cores_heavy_note"
+msgid "These cores need a fast device. In the browser they can run slowly."
+msgstr "Estos cores necesitan un dispositivo rápido. En el navegador pueden ir lentos."
+
+msgctxt "web_cores_non_free_note"
+msgid "These cores are free to use, but their licenses aren't free software. Most don't allow commercial use."
+msgstr "Estos cores se pueden usar gratis, pero sus licencias no son de software libre. La mayoría no permite el uso comercial."
+
+msgctxt "web_cores_legacy_note"
+msgid "These are older versions of cores, for weak devices or old game sets."
+msgstr "Estas son versiones viejas de los cores, para dispositivos lentos o colecciones de juegos viejas."
+
+msgctxt "web_cores_experimental_note"
+msgid "These cores aren't finished. Some games may not work."
+msgstr "Estos cores no están terminados. Puede que algunos juegos no funcionen."
+
 msgctxt "web_channels"
 msgid "Build"
 msgstr "Versión"
