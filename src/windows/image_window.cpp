@@ -63,7 +63,7 @@ static float value_width(const ImageWindowState* state, const char* key)
     return widest + around;
 }
 
-// One of the rows; RESET puts it back when it has the focus, RESET ALL always.
+// One of the rows; RESET puts it back when it has the focus.
 static void draw_row(AdjustPanel* panel, const ImageWindowState* state, const SettingsUiContext* rows, const char* key)
 {
     bool on = image_window_setting_on(state, key);
@@ -80,7 +80,7 @@ static void draw_row(AdjustPanel* panel, const ImageWindowState* state, const Se
     {
         retro_ui_end_disabled();
     }
-    if (on && setting.can_reset && (panel->reset_all || (panel->pad_reset && retro_ui_row_focused())))
+    if (on && setting.can_reset && panel->pad_reset && retro_ui_row_focused())
     {
         SettingRowAction action = {};
         action.edit = SettingRowEdit::reset;
@@ -100,7 +100,7 @@ static void draw_switch_row(AdjustPanel* panel, const ImageWindowState* state, c
     adjust_panel_row_begin(panel, retro_ui_text_width(setting.label), 0.0f);
     settings_ui_row(rows, key, nullptr);
     adjust_panel_row_end(panel);
-    if (setting.can_reset && (panel->reset_all || (panel->pad_reset && retro_ui_row_focused())))
+    if (setting.can_reset && panel->pad_reset && retro_ui_row_focused())
     {
         SettingRowAction action = {};
         action.edit = SettingRowEdit::reset;
@@ -108,10 +108,50 @@ static void draw_switch_row(AdjustPanel* panel, const ImageWindowState* state, c
     }
 }
 
+// Every setting of the page. Returns how many.
+constexpr uint32_t KEYS_MAX = CROP_KEY_COUNT + 4 + PICCOLO_PASS0_CONTROL_COUNT;
+
+static uint32_t page_keys(const char* keys[KEYS_MAX])
+{
+    uint32_t count = 0;
+    keys[count++] = PICCOLO_IMAGE_COLOR;
+    keys[count++] = PICCOLO_VIDEO_GEOMETRY;
+    for (int32_t i = 0; i < CROP_KEY_COUNT; i++)
+    {
+        keys[count++] = CROP_KEYS[i];
+    }
+    keys[count++] = PICCOLO_IMAGE_COLOR_PROFILE;
+    keys[count++] = PICCOLO_IMAGE_PROFILE_STRENGTH;
+    for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
+    {
+        keys[count++] = PICCOLO_PASS0_CONTROLS[i].key;
+    }
+    return count;
+}
+
+// RESET ALL: those of the folded sections and the greyed ones too.
+static void reset_every_key(const ImageWindowState* state, const SettingsUiContext* rows)
+{
+    const char* keys[KEYS_MAX] = {};
+    uint32_t count = page_keys(keys);
+    for (uint32_t i = 0; i < count; i++)
+    {
+        SettingRowState setting = {};
+        if (settings_view_row(state->settings, state->strings, state->scope, keys[i], &setting) && setting.can_reset)
+        {
+            settings_ui_edit_reset(rows->edit, state->scope, keys[i]);
+        }
+    }
+}
+
 // Each group a section that folds.
 static void draw_rows(AdjustPanel* panel, const ImageWindowState* state, const SettingsUiContext* rows)
 {
     const Localization* strings = state->strings;
+    if (panel->reset_all)
+    {
+        reset_every_key(state, rows);
+    }
     draw_switch_row(panel, state, rows, PICCOLO_IMAGE_COLOR);
     draw_switch_row(panel, state, rows, PICCOLO_VIDEO_GEOMETRY);
     for (int32_t i = 0; i < FIRST_COUNT; i++)
@@ -151,24 +191,8 @@ static void draw_rows(AdjustPanel* panel, const ImageWindowState* state, const S
 // The width of the rows' names (on a console, of those that keep one line).
 static float names_width(const ImageWindowState* state, float block)
 {
-    const char* keys[CROP_KEY_COUNT + 4 + PICCOLO_PASS0_CONTROL_COUNT] = {};
-    uint32_t count = 0;
-    keys[count++] = PICCOLO_IMAGE_COLOR;
-    keys[count++] = PICCOLO_VIDEO_GEOMETRY;
-    for (int32_t i = 0; i < CROP_KEY_COUNT; i++)
-    {
-        keys[count] = CROP_KEYS[i];
-        count++;
-    }
-    keys[count] = PICCOLO_IMAGE_COLOR_PROFILE;
-    count++;
-    keys[count] = PICCOLO_IMAGE_PROFILE_STRENGTH;
-    count++;
-    for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
-    {
-        keys[count] = PICCOLO_PASS0_CONTROLS[i].key;
-        count++;
-    }
+    const char* keys[KEYS_MAX] = {};
+    uint32_t count = page_keys(keys);
     uint32_t kept = 0;
     for (uint32_t i = 0; i < count; i++)
     {

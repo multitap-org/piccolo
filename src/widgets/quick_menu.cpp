@@ -52,10 +52,14 @@ void quick_menu_refresh(QuickMenu* menu)
 
 void quick_menu_update(QuickMenu* menu, const CoreSession* session)
 {
-    if ((!menu->open && !menu->slots_shown) || !menu->refresh)
+    if ((menu->open || menu->slots_shown) && menu->refresh)
     {
-        return;
+        quick_menu_read_slots(menu, session);
     }
+}
+
+void quick_menu_read_slots(QuickMenu* menu, const CoreSession* session)
+{
     menu->refresh = false;
     for (uint32_t slot = QUICK_SLOT; slot <= QUICK_MENU_SLOT_LAST; slot++)   // the quick slot too (QUICK SAVE)
     {

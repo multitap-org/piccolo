@@ -504,6 +504,24 @@ static void desktop_screen()
     retro_ui_set_console(false);
 }
 
+// PICTURE SETTINGS' RESET ALL: the greyed rows off the scope too (COLOR
+// SETTINGS off), and a switch that isn't greyed.
+static void test_picture_reset_all()
+{
+    open_window("PICTURE SETTINGS' RESET ALL", 1280.0f, 720.0f, 2, false, false);
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS, "1.2");
+    settings_set(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP, "8");
+    settings_set_bool(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR, false);
+    frames(2);
+    g_window.panel.reset_all_pending = true;
+    frames(2);
+    check(settings_get_layer(&g_settings, SettingLayer::global, PICCOLO_IMAGE_COLOR) == nullptr, "a switch is reset");
+    check(settings_get_layer(&g_settings, SettingLayer::global, PICCOLO_IMAGE_BRIGHTNESS) == nullptr, "a greyed row too");
+    check(settings_get_layer(&g_settings, SettingLayer::global, PICCOLO_VIDEO_CROP_TOP) == nullptr, "and the crop's");
+    g_window.open = false;
+    frames(4);
+}
+
 // RESET ALL reaches a folded section's rows too, without drawing them; the
 // section stays folded (piccolo-review, 2026-12-17).
 // SCOPE's RESET ALL held with the mouse, as PICTURE's in the QUICK MENU: the
@@ -711,6 +729,7 @@ int main()
     test_params("PARAMETERS, console", 1920.0f, 1080.0f, 5, true, true);
     test_params("PARAMETERS, desktop", 1280.0f, 720.0f, 2, false, false);
     test_params("PARAMETERS, phone upright", 1080.0f, 2340.0f, 5, true, false);
+    test_picture_reset_all();
     test_scope_reset_all();
     test_box_click();
     if (g_failures == 0)

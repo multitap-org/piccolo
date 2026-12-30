@@ -214,7 +214,7 @@ static void test_mode()
     check(!guest_session_netplay_lost(&session, true), "NETPLAY on: the room stays");
     check(guest_session_netplay_lost(&session, false), "NETPLAY off: the room must end");
     check(guest_session_set_mode(&session, GuestSessionMode::stream, &offer) && session.mode == GuestSessionMode::stream,
-          "STREAM with a LINK room live: a new link is due");
+          "STREAM with a LINK room live: it must end");
     guest_session_end(&session, &g_access);
     guest_card_finish(&session.card);
     check(!session.netplay && !g_access.netplay && !g_access.guest_open, "end: the room is gone with the link");
@@ -223,7 +223,7 @@ static void test_mode()
                                   NOW + 1),
           "then a STREAM link");
     check(!session.netplay && !g_access.netplay && g_access.guest_players == 1, "STREAM: PLAYERS again, no room");
-    check(guest_session_set_mode(&session, GuestSessionMode::link, &offer), "LINK with a STREAM link live: a new link is due");
+    check(guest_session_set_mode(&session, GuestSessionMode::link, &offer), "LINK with a STREAM link live: it must end");
     guest_session_end(&session, &g_access);
     guest_card_finish(&session.card);
 
@@ -236,7 +236,7 @@ static void test_mode()
               g_access.netplay_room.mode == NetGuestNetplayMode::rollback && g_access.netplay_room.game.crc == 0x12345678,
           "the NetAccess has its mode, its seat and its game");
     check(std::strstr(session.link_text, "&m=rollback&c=m") != nullptr, "its link says the mode");
-    check(guest_session_set_mode(&session, GuestSessionMode::link, &offer), "LINK with a ROLLBACK room live: a new link is due");
+    check(guest_session_set_mode(&session, GuestSessionMode::link, &offer), "LINK with a ROLLBACK room live: it must end");
     guest_session_end(&session, &g_access);
     guest_card_finish(&session.card);
     check(session.live_mode == GuestSessionMode::stream, "end: no mode is live");

@@ -182,7 +182,7 @@ std::string guest_session_core_id(const char* core_path);
 // The mode CREATE ROOM opens now: the one chosen, STREAM when that isn't offered.
 GuestSessionMode guest_session_mode_now(const GuestSession* session, const GuestSessionOffer* offer);
 // MODE chosen. True when a live link is of the other mode now: the app ends
-// it and opens a new one (guest_session_end, then CREATE ROOM).
+// it (guest_session_end).
 bool guest_session_set_mode(GuestSession* session, GuestSessionMode mode, const GuestSessionOffer* offer);
 // A live netplay room whose reason went (NETPLAY turned off): it must end.
 bool guest_session_netplay_lost(const GuestSession* session, bool netplay_feature);

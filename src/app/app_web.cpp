@@ -590,6 +590,7 @@ static void follow_invite(App* app)
     NetplayRoomAction action;
     action.press = NetplayRoomPress::create;
     guest_apply(app, &action);
+    app->guest.beside = session->live;   // (not made: no later room's guests on port 1)
     session->copy_when_ready = false;   // the page takes it, not the clipboard
     shell->invite = false;
     SDL_Log("Guest link: made for the page's invite");

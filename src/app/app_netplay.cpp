@@ -119,8 +119,13 @@ static void follow_lists(App* app)
         return;
     }
     uint64_t now_ms = SDL_GetTicks();
+    if (!app->net.has_identity && now_ms < netplay->lan_retry_ms)
+    {
+        return;
+    }
     if (!net_prepare(app))
     {
+        netplay->lan_retry_ms = now_ms + LAN_RETRY_MS;   // (an unreadable key: not read again, and logged, every frame)
         return;
     }
     if (netplay->rows_ms == 0)   // they just came on screen

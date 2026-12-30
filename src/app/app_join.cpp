@@ -123,6 +123,16 @@ static const char* end_text(App* app, const LinkJoin* join)
     return nullptr;
 }
 
+// A ROLLBACK guest's game runs on alone: it was the host's, so its save data
+// isn't written here (LibretroHost::saves_off). A savestate keeps it.
+static void say_not_saved(App* app)
+{
+    if (game_running(app) && app->session.host->saves_off)
+    {
+        set_status(app, piccolo_text(&app->strings, Str::status_join_not_saved));
+    }
+}
+
 // A join already going is left first (its game, if any, runs on alone).
 static void leave_other(App* app)
 {
@@ -680,6 +690,7 @@ void app_join_update(App* app)
         {
             tell_stopped(app);
             finish(app, text);
+            say_not_saved(app);
             return;
         }
     }
@@ -694,7 +705,10 @@ void app_join_update(App* app)
         // The game runs on alone (Andrés, 2026-12-28), off the network.
         SDL_Log("Join: the host left, the game runs on alone");
         close_connection(app);
-        set_status(app, piccolo_text(&app->strings, rollback_room(app) ? Str::status_rollback_host_left : Str::status_join_host_left));
+        char left[256] = {};
+        std::snprintf(left, sizeof(left), piccolo_text(&app->strings, Str::status_join_host_left), join->host);
+        set_status(app, left);
+        say_not_saved(app);
     }
     if (join->join.step == LinkJoinStep::ended)
     {
@@ -797,7 +811,8 @@ void app_join_leave(App* app)
     }
     SDL_Log("Join: leaving the room, the game runs on alone");
     tell_stopped(app);
-    finish(app, piccolo_text(&app->strings, Str::status_join_left));
+    finish(app, piccolo_text(&app->strings, Str::status_join_left_playing));
+    say_not_saved(app);
 }
 
 // A ROLLBACK room takes only its host's game: told apart here, before the host

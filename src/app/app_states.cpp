@@ -213,8 +213,13 @@ static StateThumbnail picture_thumbnail(const App* app, uint32_t* aspect_width, 
 // (continue_card.h), even when there's no state to save. No state for a core
 // without savestates, nor one whose states are incomplete (the card says
 // START for both; an incomplete state's old file goes, so it never loads).
+// Nothing for a ROLLBACK guest: what runs is the host's game, not ours.
 void save_state_on_exit(App* app)
 {
+    if (app->session.host == nullptr || app->session.host->saves_off)
+    {
+        return;
+    }
     char path[LIBRETRO_PATH_MAX + 8] = {};
     if (!auto_state_path(app, path, sizeof(path)))
     {

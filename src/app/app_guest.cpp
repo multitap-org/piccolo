@@ -184,6 +184,7 @@ void guest_end(App* app, NetAccess* access)
         return;
     }
     guest_session_end(&app->guest.session, access);
+    app->guest.beside = false;   // (the page's ?invite: for that room only)
     set_status(app, piccolo_text(&app->strings, Str::status_guests_ended));
     SDL_Log("Guest link: the session ended");
 }
@@ -318,20 +319,18 @@ void guest_apply(App* app, const NetplayRoomAction* action)
     {
         net_internet_for_session(app);
     }
-    // MODE: with a room of another mode live (the QUICK MENU, the browser),
-    // that one ends (its guests are told) and a new one opens in this mode,
-    // its link copied once it's ready.
+    // MODE never changes in a live room: that one closes, its guests told
+    // (Andrés, 2026-12-30), and the next one opens in this mode.
     GuestSession* session = &app->guest.session;
     GuestSessionOffer offer = guest_offered(app);
-    bool replaced = action->mode_changed && guest_session_set_mode(session, action->mode, &offer) && app->net.running;
+    bool closes = action->mode_changed && guest_session_set_mode(session, action->mode, &offer);
     NetGuestNetplayRoom room;
     GuestSessionMode mode = guest_session_mode_now(session, &offer);
-    bool create = replaced || (action->press == NetplayRoomPress::create && !session->live && app->net.running);
+    bool create = action->press == NetplayRoomPress::create && !session->live && app->net.running;
     bool netplay = create && mode != GuestSessionMode::stream;
     if (netplay && !guest_netplay_room(app, mode, &room))
     {
-        create = false;   // (a live room of another mode stays)
-        replaced = false;
+        create = false;
         set_status(app, piccolo_text(&app->strings, Str::status_guests_room_failed));
     }
     // Acts on the NetAccess, so under the lock.
@@ -340,10 +339,9 @@ void guest_apply(App* app, const NetplayRoomAction* action)
     {
         net_service_lock(&app->net_service);
     }
-    if (replaced)
+    if (closes)
     {
-        guest_session_end(session, access);
-        session->copy_when_ready = true;
+        guest_end(app, access);
     }
     NetplayRoomPress press = netplay_room_apply(session, action, access, SDL_GetTicks());
     if (create && access != nullptr)

@@ -137,7 +137,6 @@ void update_pause(App* app)
 // update_settings_context, so everything lands in this game's own layers.
 void app_game_ending(App* app)
 {
-    bool ours = app->session.host != nullptr && !app->session.host->saves_off;   // (else a ROLLBACK host's game)
     guest_netplay_game_ending(app);   // a netplay room's game off the network before the core goes
     app_join_game_ending(app);        // ...and a joined room's: its host is told
     app_second_stop_all(app, "the game is ending");   // between game frames: they stand at a frame edge
@@ -145,10 +144,18 @@ void app_game_ending(App* app)
     shader_check_end(app);
     app->input_state.forward_latch.on = false;   // FAST FORWARD left on: for this game only
     save_core_options(app);
-    if (game_running(app) && ours)
+    if (game_running(app))
     {
         save_state_on_exit(app);
     }
+}
+
+// What was moved or shown by hand, for the game that ran only: the touch
+// controls shown or hidden, and where the remapper was.
+static void forget_by_hand(App* app)
+{
+    touch_device_forget(&app->input_state.touch_device);
+    remapper_forget_places(&app->input_state.remapper);
 }
 
 // The core has stopped and no other game follows (CLOSE GAME, the core shut
@@ -161,8 +168,7 @@ void app_game_ended(App* app)
     drop_undos(app);
     remove_running_marker(app);   // a proper end
     update_settings_context(app);
-    touch_device_forget(&app->input_state.touch_device);   // (shown or hidden by hand: for this game only)
-    remapper_forget_places(&app->input_state.remapper);   // (where the remapper was: for this game only)
+    forget_by_hand(app);
     ui_game_stopped(&app->ui);
     ui_follow_changes(app);
 }
@@ -234,6 +240,11 @@ bool start_game(App* app, const FilePickerChoice* choice)
     bool resume = !app->savestates.resume_skip && !app->files.safe_start_confirmed && !after_crash;
     app->savestates.resume_skip = false;
     app->files.safe_start_confirmed = false;
+    bool same_game = app->files.marker_core_path == choice->core_path && app->files.marker_content_path == choice->content_path;
+    if (game_running(app) && !same_game)   // (a HARD RESET keeps them)
+    {
+        forget_by_hand(app);
+    }
     app_game_ending(app);   // the previous game, if any, while its settings are current
     remove_running_marker(app);   // it ended properly
     save_learned_latency(app);   // what the previous game learned

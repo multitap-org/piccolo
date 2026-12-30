@@ -334,6 +334,8 @@ bool quick_menu_press_enabled(const QuickMenu* menu, const QuickMenuState* state
 
 // Before drawing, every frame: reads the slots again when asked to.
 void quick_menu_update(QuickMenu* menu, const CoreSession* session);
+// The slots read again now.
+void quick_menu_read_slots(QuickMenu* menu, const CoreSession* session);
 void quick_menu_state(QuickMenuState* state, const QuickMenu* menu, const Localization* strings, const char* core_name,
                       const char* game_name, bool touch, bool undo_save, bool undo_load);
 // SHADER's presets: the user's and the shipped ones (shader_presets.h), ending in `extension`.

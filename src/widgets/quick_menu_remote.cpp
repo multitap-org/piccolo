@@ -685,7 +685,7 @@ static float draw_invite_list(const TouchUi* ui, QuickMenu* menu, const QuickMen
 }
 
 // MODE's list: the modes that work now. Picking another one with a room live
-// closes it and creates a new one (guest_apply).
+// closes it (guest_apply).
 static float draw_mode_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                             float width, float y, QuickMenuAction* action)
 {

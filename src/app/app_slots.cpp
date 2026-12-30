@@ -65,6 +65,11 @@ void app_slots_step(App* app, int32_t direction)
     {
         return;
     }
+    if (app->session.state_slot == QUICK_SLOT)
+    {
+        // Nothing picked yet: outside the QUICK MENU and SAVE SLOTS, what was read may be another game's.
+        quick_menu_read_slots(&app->modes.quick_menu, &app->session);
+    }
     uint32_t card = slot_in_use(app) - QUICK_MENU_SLOT_FIRST;
     card = (card + (direction < 0 ? SLOTS_WINDOW_COUNT - 1u : 1u)) % SLOTS_WINDOW_COUNT;
     app->session.state_slot = QUICK_MENU_SLOT_FIRST + card;

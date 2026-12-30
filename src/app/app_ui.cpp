@@ -174,10 +174,10 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     {
         open_controllers(app);
     }
-    // SETTINGS > NETWORK's hosts list (our client side): FILE MANAGER's connection
-    // knows it, started for it.
+    // TOOLS > DEVICES' paired list (our client side): FILE MANAGER's connection
+    // knows it, started for it (not with a key that can't be read: it was logged once).
     frame->hosts_known = false;
-    if (app->settings_state.settings_window.open && app->settings_state.settings_window.page == SettingsPage::network && start_share_link(app))
+    if (app->settings_state.devices_window.open && !app->net.identity_unreadable && start_share_link(app))
     {
         net_share_link_status(&app->share.link, &view->settings_hosts);
         net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
