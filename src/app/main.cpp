@@ -641,7 +641,7 @@ static bool app_startup(App* app, const AppOptions* options)
     if (have_paths)
     {
         apply_folders(app);
-        guest_load_seats(app);
+        guest_load_room(app);
         app->menus.recent_path = app->paths.settings + "/recent.cfg";
         app->files.recent_unreadable = !recent_games_load(&app->menus.recent, app->menus.recent_path.c_str());
         app->files.continue_path = app->paths.settings + "/continue.cfg";

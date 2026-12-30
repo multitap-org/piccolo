@@ -771,7 +771,7 @@ if(MULTITAP_BUILD_TESTS)
     # Settings kept under an older key moved to their place (display_native_panel into FULLSCREEN TYPE).
     piccolo_add_test(settings_upgrade
                      SOURCES tests/settings_upgrade_test.cpp src/settings/piccolo_settings.cpp src/platform/platform.cpp
-                     LIBS piccolo_logic retroui host_common SDL3::SDL3
+                     LIBS piccolo_logic multitap_net retroui host_common SDL3::SDL3
                      ARGS "${CMAKE_CURRENT_BINARY_DIR}/settings_upgrade_scratch"
                      PASS "settings upgrade: all checks passed")
 

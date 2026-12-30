@@ -35,7 +35,7 @@ std::string guest_beacon_host(const App* app);
 void guest_start_http();
 void netplay_room_fill(App* app, const NetAccess* access, NetplayRoomState* state);
 void guest_prepare(App* app);
-void guest_load_seats(App* app);
+void guest_load_room(App* app);
 void guest_apply(App* app, const NetplayRoomAction* action);
 void guest_end(App* app, NetAccess* access);
 // Joining takes the game into another room: a netplay room of our own ends first

@@ -66,7 +66,7 @@ constexpr const char* PICCOLO_REWIND_KNOWN = "rewind_known";
 constexpr const char* PICCOLO_TOUR_SEEN = "tour_seen";
 constexpr const char* PICCOLO_PLAY_TOUR_SEEN = "tour_play_seen";
 constexpr const char* PICCOLO_INPUT_SHARE_PORT1 = "input_keyboard_shares_port1";
-constexpr const char* PICCOLO_INPUT_FULLSCREEN_GRAB = "input_fullscreen_grab";   // the game has the mouse in full screen (app_mice.h)
+constexpr const char* PICCOLO_INPUT_FULLSCREEN_GRAB = "input_fullscreen_grab";   // a game that reads a mouse has it in full screen (app_mice.h)
 constexpr const char* PICCOLO_INPUT_PRESS_TIME = "input_press_seconds";   // binding: wait for a press this long, then go on
 constexpr const char* PICCOLO_INPUT_HOLD_TIME = "input_hold_seconds";     // binding with SET / MAP CONTROLLER: hold this long
 constexpr const char* PICCOLO_INPUT_CLOSE_TIME = "input_close_seconds";   // BACK held this long closes a window
@@ -124,7 +124,10 @@ constexpr const char* PICCOLO_NET_USER_NAME = "net_user_name";   // who plays he
 constexpr const char* PICCOLO_MINIMIZE_TO_TRAY = "minimize_to_tray";
 constexpr const char* PICCOLO_TRAY_MUTE = "tray_mute";
 constexpr const char* PICCOLO_TRAY_RESTORE = "tray_restore";
-// NETPLAY's PLAYERS and SPECTATORS, as last left there (no rows in SETTINGS).
+// HOST THIS GAME's MODE (GuestSessionMode's order), ROOM, PLAYERS and
+// SPECTATORS, as last picked there (Andrés, 2026-12-30; no rows in SETTINGS).
+constexpr const char* PICCOLO_GUEST_MODE = "guest_mode";
+constexpr const char* PICCOLO_GUEST_PUBLIC = "guest_public";
 constexpr const char* PICCOLO_GUEST_PLAYERS = "guest_players";
 constexpr const char* PICCOLO_GUEST_SPECTATORS = "guest_spectators";
 constexpr const char* PICCOLO_NET_INTERNET = "net_internet";   // paired devices from outside, through the beacon

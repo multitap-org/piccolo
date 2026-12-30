@@ -1,9 +1,9 @@
 #pragma once
 
 // The mice (Andrés, 2026-12-27): in a window one is free, the system's pointer.
-// In full screen, or with two on ports, piccolo grabs them, the only way the
-// system tells them apart, and each has a pointer of its own, in its player's
-// color: over the game and over the menus (player_pointers, app_ui.cpp).
+// In full screen with a game that reads one, or with two on ports, piccolo
+// grabs them, the only way the system tells them apart, and each has a pointer
+// of its own, in its player's color: over the game and over the menus (player_pointers, app_ui.cpp).
 
 #include <cstdint>
 

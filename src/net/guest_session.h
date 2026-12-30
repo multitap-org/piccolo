@@ -62,7 +62,7 @@
 #include "input_net.h"
 #include "net_access.h"
 
-// MODE: what CREATE ROOM opens.
+// MODE: what CREATE ROOM opens. (Kept in the settings by this order: guest_mode.)
 enum class GuestSessionMode
 {
     stream,   // guests stream the game in piccoletto (the guest links as they were before LINK)

@@ -82,9 +82,13 @@ void guest_prepare(App* app)
     }
 }
 
-// PLAYERS and SPECTATORS as they were last left (guest_apply keeps them). At start, with no link yet.
-void guest_load_seats(App* app)
+// MODE, ROOM, PLAYERS and SPECTATORS as they were last picked (guest_apply
+// keeps them). At start, with no link yet. A core that can't play in that MODE
+// gets STREAM, and the pick stays for the next one that can.
+void guest_load_room(App* app)
 {
+    app->guest.session.mode = static_cast<GuestSessionMode>(settings_get_enum(&app->settings, PICCOLO_GUEST_MODE));
+    app->guest.session.want_public = settings_get_bool(&app->settings, PICCOLO_GUEST_PUBLIC);
     guest_session_set_seats(&app->guest.session, nullptr, settings_get_int(&app->settings, PICCOLO_GUEST_PLAYERS),
                             settings_get_int(&app->settings, PICCOLO_GUEST_SPECTATORS));
 }
@@ -360,11 +364,22 @@ void guest_apply(App* app, const NetplayRoomAction* action)
     {
         net_service_unlock(&app->net_service);
     }
+    // (The session's: what was taken, not what was asked.)
+    if (action->mode_changed)
+    {
+        settings_set_enum(&app->settings, SettingLayer::global, PICCOLO_GUEST_MODE, static_cast<uint32_t>(session->mode));
+    }
+    if (action->public_changed)
+    {
+        settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_GUEST_PUBLIC, session->want_public);
+    }
     if (action->seats_changed)
     {
-        // (The session's: what fits, not what was typed.)
         settings_set_int(&app->settings, SettingLayer::global, PICCOLO_GUEST_PLAYERS, session->players);
         settings_set_int(&app->settings, SettingLayer::global, PICCOLO_GUEST_SPECTATORS, session->spectators);
+    }
+    if (action->mode_changed || action->public_changed || action->seats_changed)
+    {
         save_settings(app);
     }
 }

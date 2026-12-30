@@ -2971,8 +2971,8 @@ msgid "GRAB THE MOUSE IN FULLSCREEN"
 msgstr "ATRAPAR EL MOUSE EN PANTALLA COMPLETA"
 
 msgctxt "setting_input_fullscreen_grab_help"
-msgid "In fullscreen piccolo keeps the mouse: each one has its own pointer, and any click joins a second one. The MOUSE GRAB hotkey lets it go."
-msgstr "En pantalla completa piccolo se queda con el mouse: cada uno tiene su propio puntero y cualquier clic une a un segundo. La tecla ATRAPAR MOUSE lo suelta."
+msgid "In fullscreen piccolo keeps the mouse when the game uses one: each mouse has its own pointer, and any click joins a second one. The MOUSE GRAB hotkey lets it go."
+msgstr "En pantalla completa piccolo se queda con el mouse cuando el juego lo usa: cada mouse tiene su propio puntero y cualquier clic une a un segundo. La tecla ATRAPAR MOUSE lo suelta."
 
 msgctxt "setting_input_ports"
 msgid "PORTS"

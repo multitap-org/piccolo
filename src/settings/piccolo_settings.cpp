@@ -58,6 +58,14 @@ static const SettingEnumValue SCREENS_SHOWN_VALUES[] = {
 };
 static_assert(sizeof(SCREENS_SHOWN_VALUES) / sizeof(SCREENS_SHOWN_VALUES[0]) == PICCOLO_SCREENS_SHOWN_COUNT, "one per ScreensShown");
 
+// In GuestSessionMode's order (guest_session.h).
+static const SettingEnumValue GUEST_MODE_VALUES[] = {
+    {"stream"},
+    {"passthrough"},
+    {"rollback"},
+    {"link_cable"},
+};
+
 static const SettingEnumValue SCREEN_GAP_VALUES[] = {
     {"none", text_id(Str::value_screen_gap_none)},
     {"small", text_id(Str::value_screen_gap_small)},
@@ -492,6 +500,9 @@ static const SettingDescriptor SETTINGS[] = {
      .label = text_id(Str::setting_tray_mute), .help = text_id(Str::setting_tray_mute_help)},
     {.key = PICCOLO_TRAY_RESTORE, .type = SettingType::boolean, .default_value = "true",
      .label = text_id(Str::setting_tray_restore), .help = text_id(Str::setting_tray_restore_help)},
+    {.key = PICCOLO_GUEST_MODE, .type = SettingType::enumeration, .default_value = "stream", .values = GUEST_MODE_VALUES,
+     .value_count = sizeof(GUEST_MODE_VALUES) / sizeof(GUEST_MODE_VALUES[0])},
+    {.key = PICCOLO_GUEST_PUBLIC, .type = SettingType::boolean, .default_value = "false"},
     // (At most NET_GUEST_MAX_SEATS together: guest_session_set_seats.)
     {.key = PICCOLO_GUEST_PLAYERS, .type = SettingType::integer, .default_value = "2", .min = 0, .max = 8},
     {.key = PICCOLO_GUEST_SPECTATORS, .type = SettingType::integer, .default_value = "0", .min = 0, .max = 8},
