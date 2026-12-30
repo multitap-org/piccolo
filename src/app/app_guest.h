@@ -26,7 +26,6 @@ struct AppGuest
     // MODE's netplay room has the game on the network: PASSTHROUGH's netpacket or
     // ROLLBACK's frames (app_netplay_on; guest_netplay_follow).
     bool       netpacket_net = false;
-    bool       netpacket_failed = false;   // app_netplay_on failed for this room's game: not tried again until it ends
     JoinAsks   asks;                   // the asks to join, copied once a frame (the card over the game)
 };
 

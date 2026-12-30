@@ -56,6 +56,14 @@ static const InputLayout* picked_layout(const MapWindow* window, const InputLayo
     return layout != nullptr ? layout : input_layouts_find(layouts, "Generic/generic");
 }
 
+static void forget_extras(MapWindow* window)
+{
+    for (uint32_t i = 0; i < MAP_EXTRAS_PARTS; i++)
+    {
+        window->extras_mapped[i] = 0;
+    }
+}
+
 // SDL's mapping as it was when the wizard opened (nothing made is kept).
 static void restore_mapping(MapWindow* window)
 {
@@ -108,7 +116,7 @@ static void forget_choices(MapWindow* window)
     window->pending_mapping.clear();
     window->interface_intro_done = false;
     window->extras_part = MapStage::closed;
-    window->extras_mapped = 0;
+    forget_extras(window);
     window->shoulders_mapped = false;
     window->others_total = 0;
     window->layout = window->initial_layout;
@@ -262,7 +270,7 @@ static void back_to_buttons(MapWindow* window, InputSystem* input, uint64_t now_
     input_sdl_mapper_cancel(&window->mapper);
     input->suspended = false;
     restore_mapping(window);
-    window->extras_mapped = 0;   // restore_mapping took STEP 4's inputs out too
+    forget_extras(window);   // restore_mapping took STEP 4's inputs out too
     window->shoulders_mapped = false;
     window->skip_buttons = false;
     go(window, now_ms, MapStage::intro_buttons);
@@ -355,7 +363,7 @@ static void extras_done(MapWindow* window, InputSystem* input, uint64_t now_ms)
     if (mapped > 0 && input_sdl_mapper_line(&window->mapper, &line))
     {
         use_mapping(window, line.c_str());
-        window->extras_mapped += mapped;
+        window->extras_mapped[static_cast<uint32_t>(window->extras_part) - static_cast<uint32_t>(MapStage::extras_guide)] = mapped;
         if (window->extras_part == MapStage::extras_shoulders)
         {
             window->shoulders_mapped = true;
@@ -1054,11 +1062,16 @@ static void draw_summary(const MapWindow* window, const MapWindowState* state, f
     wrapped(window->roles_done ? changed : unchanged);
     if (!window->offered)
     {
+        uint32_t extras = 0;
+        for (uint32_t i = 0; i < MAP_EXTRAS_PARTS; i++)
+        {
+            extras += window->extras_mapped[i];
+        }
         char text[64] = {};
-        std::snprintf(text, sizeof(text), piccolo_text(strings, Str::map_summary_added), static_cast<int>(window->extras_mapped));
+        std::snprintf(text, sizeof(text), piccolo_text(strings, Str::map_summary_added), static_cast<int>(extras));
         retro_ui_text(piccolo_text(strings, Str::map_summary_extras));
         retro_ui_same_line_at(label_width);
-        wrapped(window->extras_mapped > 0 ? text : unchanged);
+        wrapped(extras > 0 ? text : unchanged);
     }
     retro_ui_spacing();
     wrapped(piccolo_text(strings, Str::map_summary_text));
@@ -1313,7 +1326,6 @@ void map_window_apply(MapWindow* window, const MapWindowAction* action, InputSys
             if (back == MapStage::intro_interface)
             {
                 window->roles_done = false;
-                window->extras_mapped = 0;   // STEP 4 is asked again: counted again
                 window->shoulders_mapped = false;
                 start_mapper(window, input, layouts, now_ms, false);   // STEP 3 again, on the mapping it has now
             }

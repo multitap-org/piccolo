@@ -389,7 +389,7 @@ static void take_events(App* app, uint64_t now_ms)
             Str text = event.netplay_unverified ? Str::status_join_unverified : Str::status_join_linked;
             if (rollback_room(app) || cable_room(app))
             {
-                text = Str::status_rollback_linked;
+                text = event.netplay_unverified ? Str::status_rollback_linked_unverified : Str::status_rollback_linked;
             }
             std::snprintf(status, sizeof(status), piccolo_text(&app->strings, text),
                           static_cast<int>(join->join.seat + 1u));
@@ -639,6 +639,13 @@ static void follow_game(App* app, uint64_t now_ms)
         app_second_set_netplay(app, true);   // the local LINK CABLE's consoles stop first
         join->netpacket_net = app_netplay_on(app, &join->service.link, &join->join.room, join->join.seat);
         app_second_set_netplay(app, join->netpacket_net || app->guest.netpacket_net);
+        if (!join->netpacket_net)
+        {
+            SDL_Log("Join: our game can't go on the network: leaving the room");
+            tell_stopped(app);
+            finish(app, piccolo_text(&app->strings, Str::status_join_start_failed));
+            return;
+        }
         net_client_service_lock(&join->service);
         net_client_guest_send_core(&join->service.client, &core);
         net_client_service_unlock(&join->service);

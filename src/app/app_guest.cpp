@@ -413,7 +413,6 @@ void guest_end_for_join(App* app)
 // net_update: another game, or none).
 void guest_netplay_game_ending(App* app)
 {
-    app->guest.netpacket_failed = false;   // the next game (a RELOAD too) tries again
     if (app->guest.netpacket_net)
     {
         guest_netplay_off(app);
@@ -425,18 +424,14 @@ void guest_netplay_game_ending(App* app)
 // pipe (PASSTHROUGH: its netpacket as client 0, each seat's guest the client of its
 // seat; ROLLBACK and LINK CABLE: its frames, app_rollback.h); when the room ends (CLOSE ROOM, the game closed or changed, NETPLAY off,
 // networking off) it is taken back. Not under the network lock (netplay_link.h).
-// If it can't go on, it isn't tried again until the room or its game ends.
+// If it can't go on, the room ends: nobody could play in it.
 void guest_netplay_follow(App* app)
 {
     const GuestSession* session = &app->guest.session;
     bool same_game = guest_session_same_game(session, app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str());
     bool want = session->live && session->netplay && same_game && app->net.running && game_running(app) &&
                 app->second.session_made;
-    if (!want)
-    {
-        app->guest.netpacket_failed = false;
-    }
-    if (want && !app->guest.netpacket_net && !app->guest.netpacket_failed)
+    if (want && !app->guest.netpacket_net)
     {
         // Guests already linked were in this game's session before a HARD
         // RESET or a RELOAD: theirs starts over with ours.
@@ -446,8 +441,15 @@ void guest_netplay_follow(App* app)
         app_second_set_netplay(app, true);   // the local LINK CABLE's consoles stop first
         app->guest.netpacket_net = app_netplay_on(app, &app->net_service.link, &app->net_service.access.netplay_room,
                                                   NET_GUEST_NETPLAY_HOST);
-        app->guest.netpacket_failed = !app->guest.netpacket_net;
         app_second_set_netplay(app, app->guest.netpacket_net || app->join.netpacket_net);
+        if (!app->guest.netpacket_net)
+        {
+            SDL_Log("Guest link: the game can't go on the network: the room ends");
+            net_service_lock(&app->net_service);
+            guest_end(app, &app->net_service.access);
+            net_service_unlock(&app->net_service);
+            set_status(app, piccolo_text(&app->strings, Str::status_guests_room_failed));
+        }
     }
     else if (!want && app->guest.netpacket_net)
     {
@@ -466,15 +468,15 @@ void guest_netplay_event(App* app, const NetAccessEvent* event, const char* name
     {
         GuestSessionMode mode = app->guest.session.live_mode;
         bool rollback = mode == GuestSessionMode::rollback || mode == GuestSessionMode::link_cable;
+        bool unverified = event->netplay_check != NetGuestCoreCheck::same_build;
         SDL_Log("Network: guest \"%s\" linked as %s %u (%s %s%s)", who,
                 rollback ? "player" : "console", static_cast<unsigned>(event->netplay_seat + 1u),
                 event->netplay_core.library_name, event->netplay_core.version,
-                event->netplay_check != NetGuestCoreCheck::same_build ? ", not known to be our build" : "");
-        Str text = event->netplay_check != NetGuestCoreCheck::same_build ? Str::status_netplay_unverified
-                                                                         : Str::status_netplay_joined;
+                unverified ? ", not known to be our build" : "");
+        Str text = unverified ? Str::status_netplay_unverified : Str::status_netplay_joined;
         if (rollback)
         {
-            text = Str::status_rollback_joined;
+            text = unverified ? Str::status_rollback_joined_unverified : Str::status_rollback_joined;
         }
         std::snprintf(status, sizeof(status), piccolo_text(&app->strings, text), who,
                       static_cast<int>(event->netplay_seat + 1u));
@@ -523,12 +525,12 @@ void handle_links(App* app)
             net_guest_link_wipe(&guest);
             continue;
         }
-        // A join link that didn't parse may still hold a token: only its
-        // scheme and host are shown or logged. Any other link is logged cut at
-        // the query / fragment and at a sane length.
+        // A join link that didn't parse may still hold a token: of
+        // piccolo://join only its scheme and host are shown and logged, of any
+        // other (the beacon's https:// one too) what comes before the query /
+        // fragment, at a sane length.
         std::string shown = link;
-        bool join_link = link.compare(0, 14, "piccolo://join") == 0;
-        if (join_link)
+        if (link.compare(0, 14, "piccolo://join") == 0)
         {
             shown = link.substr(0, 14);   // "piccolo://join"
         }
@@ -545,8 +547,7 @@ void handle_links(App* app)
             }
         }
         SDL_Log("Link: %s", shown.c_str());
-        std::string text = std::string(piccolo_text(&app->strings, Str::status_link_unknown)) + " " +
-                           (join_link ? shown : link);
+        std::string text = std::string(piccolo_text(&app->strings, Str::status_link_unknown)) + " " + shown;
         set_status(app, text.c_str());
     }
 }

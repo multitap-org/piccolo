@@ -1334,6 +1334,7 @@ void file_manager_window_open(FileManagerWindow* window, ShareBrowser* browser, 
     window->open = true;
     window->name_mode = FileManagerNameMode::none;
     window->connect.checking = false;
+    window->actions_open = false;
     share_browser_reset(browser);
     if (!connected && !browser->right_here)
     {

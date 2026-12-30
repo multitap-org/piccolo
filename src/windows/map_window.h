@@ -67,13 +67,15 @@ enum class MapStage
     intro_buttons,     // STEP 2's first page
     mapping,           // STEP 2's inputs, then STEP 3's
     intro_interface,   // STEP 3's first page (the mapper waits meanwhile)
-    extras_guide,      // STEP 4's questions (from SETTINGS only)
+    extras_guide,      // STEP 4's questions (from SETTINGS only), MAP_EXTRAS_PARTS of them
     extras_paddles,
     extras_shoulders,
     extras_others,
     extras_mapping,    // STEP 4's inputs
     summary,
 };
+
+constexpr uint32_t MAP_EXTRAS_PARTS = 4;
 
 struct MapWindow
 {
@@ -102,7 +104,7 @@ struct MapWindow
     bool           mapping_changed = false;  // SDL has pending_mapping now
     bool           interface_intro_done = false;   // STEP 3's first page was shown
     MapStage       extras_part = MapStage::closed;   // STEP 4: the part being mapped (its question's stage)
-    uint32_t       extras_mapped = 0;        // STEP 4: how many extras it took, all parts
+    uint32_t       extras_mapped[MAP_EXTRAS_PARTS] = {};   // STEP 4: how many extras each part took (asked again: only the last time)
     bool           shoulders_mapped = false; // L4 / R4 mapped as the extra shoulders (FINISH names them)
     uint32_t       others_total = 0;         // other buttons this part can take (4, or 6 when misc5 / misc6 are free)
 

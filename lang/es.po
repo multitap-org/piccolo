@@ -2864,7 +2864,7 @@ msgstr "TURBO"
 
 msgctxt "remap_turbo_help"
 msgid "SET: THE NEXT KEY OR BUTTON PRESSED IS THIS BUTTON WITH TURBO (ITS OWN INPUTS STAY IN MAPPING). DOUBLE TAP IT: FASTER; TRIPLE TAP: SLOWER."
-msgstr "SET: LA PRÓXIMA TECLA O BOTÓN PULSADO ES ESTE BOTÓN CON TURBO (SUS ENTRADAS PROPIAS SIGUEN EN MAPEO). DOBLE TOQUE: MÁS RÁPIDO; TRIPLE: MÁS LENTO."
+msgstr "ASIGNAR: LA PRÓXIMA TECLA O BOTÓN PULSADO ES ESTE BOTÓN CON TURBO (SUS ENTRADAS PROPIAS SIGUEN EN MAPEO). DOBLE TOQUE: MÁS RÁPIDO; TRIPLE: MÁS LENTO."
 
 msgctxt "remap_turbo_button_help"
 msgid "HOLD IT AND PRESS A BUTTON: THAT BUTTON'S TURBO GOES ON OR OFF UNTIL THE GAME CLOSES. DOUBLE TAP: FASTER; TRIPLE TAP: SLOWER."
@@ -3004,7 +3004,7 @@ msgstr "TIEMPO DE ESPERA"
 
 msgctxt "setting_input_press_time_help"
 msgid "Seconds each control waits for a press (BIND ALL, SET, MAP CONTROLLER's optional buttons) before going on."
-msgstr "Segundos que cada control espera que lo presiones (ASIGNAR TODO, SET, los botones opcionales de MAPEAR CONTROL) antes de seguir."
+msgstr "Segundos que cada control espera que lo presiones (ASIGNAR TODO, ASIGNAR, los botones opcionales de MAPEAR CONTROL) antes de seguir."
 
 msgctxt "setting_input_hold_time"
 msgid "HOLD TO BIND"
@@ -3012,7 +3012,7 @@ msgstr "MANTENER PARA ASIGNAR"
 
 msgctxt "setting_input_hold_time_help"
 msgid "Seconds a gamepad's button must be held to be bound (SET, BIND ALL, MAP CONTROLLER): a ring closes meanwhile. Let go sooner and it isn't."
-msgstr "Segundos que hay que mantener un botón del gamepad para asignarlo (SET, ASIGNAR TODO, MAPEAR CONTROL): mientras, se cierra un círculo. Si lo sueltas antes, no se asigna."
+msgstr "Segundos que hay que mantener un botón del gamepad para asignarlo (ASIGNAR, ASIGNAR TODO, MAPEAR CONTROL): mientras, se cierra un círculo. Si lo sueltas antes, no se asigna."
 
 msgctxt "setting_input_close_time"
 msgid "HOLD TO CLOSE WINDOW"
@@ -3044,7 +3044,7 @@ msgstr "CANCELAR"
 
 msgctxt "input_cancel_binding_help"
 msgid "Stops the SET or BIND ALL under way and puts back every binding it changed."
-msgstr "Detiene el SET o ASIGNAR TODO en curso y vuelve a poner cada asignación que cambió."
+msgstr "Detiene el ASIGNAR o ASIGNAR TODO en curso y vuelve a poner cada asignación que cambió."
 
 msgctxt "input_extra_names"
 msgid "EXTRA BUTTONS"
@@ -3228,7 +3228,7 @@ msgstr "MAPEAR CONTROL"
 
 msgctxt "map_offer_text"
 msgid "Follow this wizard to map its buttons, so piccolo recognizes them, and then the user interface. If you don't map it now, you can map its user interface controls in the INPUT settings and its RetroPad buttons in PORT MANAGER."
-msgstr "Sigue este asistente para mapear sus botones, para que piccolo los reconozca, y después la interfaz. Si no lo mapeas ahora, puedes mapear sus controles de la interfaz en los ajustes de INPUT y sus botones del RetroPad en ADMINISTRADOR DE PUERTOS."
+msgstr "Sigue este asistente para mapear sus botones, para que piccolo los reconozca, y después la interfaz. Si no lo mapeas ahora, puedes mapear sus controles de la interfaz en los ajustes de CONTROLES y sus botones del RetroPad en ADMINISTRADOR DE PUERTOS."
 
 msgctxt "map_offer_needed"
 msgid "It isn't known as a gamepad: it can't be used until it is mapped."
@@ -4715,7 +4715,7 @@ msgstr "OPACIDAD DEL RELLENO"
 
 msgctxt "setting_touch_pad_opacity_help"
 msgid "How solid the touch gamepad's buttons are, in percent (0: only their outlines and labels). The same upright and sideways; also EDIT LAYOUT's FILL."
-msgstr "Qué tan sólidos son los botones del control táctil, en porcentaje (0: solo sus bordes y textos). Igual en vertical y en horizontal; también es FILL en EDIT LAYOUT."
+msgstr "Qué tan sólidos son los botones del control táctil, en porcentaje (0: solo sus bordes y textos). Igual en vertical y en horizontal; también es RELLENO en EDITAR LAYOUT."
 
 msgctxt "setting_touch_pad_border_opacity"
 msgid "BORDER OPACITY"
@@ -4723,7 +4723,7 @@ msgstr "OPACIDAD DEL BORDE"
 
 msgctxt "setting_touch_pad_border_opacity_help"
 msgid "How solid the outlines around the touch gamepad's buttons (and the sticks' middles) are, in percent. Also EDIT LAYOUT's BORDER."
-msgstr "Qué tan sólidos son los bordes de los botones del control táctil (y el centro de los sticks), en porcentaje. También es BORDER en EDIT LAYOUT."
+msgstr "Qué tan sólidos son los bordes de los botones del control táctil (y el centro de los sticks), en porcentaje. También es BORDE en EDITAR LAYOUT."
 
 msgctxt "setting_touch_pad_label_opacity"
 msgid "LABEL OPACITY"
@@ -4731,7 +4731,7 @@ msgstr "OPACIDAD DE LOS TEXTOS"
 
 msgctxt "setting_touch_pad_label_opacity_help"
 msgid "How solid the touch gamepad's labels are, in percent. Also EDIT LAYOUT's LABELS."
-msgstr "Qué tan sólidos son los textos del control táctil, en porcentaje. También es LABELS en EDIT LAYOUT."
+msgstr "Qué tan sólidos son los textos del control táctil, en porcentaje. También es ETIQUETAS en EDITAR LAYOUT."
 
 msgctxt "setting_touch_pad_background_opacity"
 msgid "BACKGROUND OPACITY"
@@ -4739,7 +4739,7 @@ msgstr "OPACIDAD DEL FONDO"
 
 msgctxt "setting_touch_pad_background_opacity_help"
 msgid "How solid the theme's PAD BACKGROUND is over the empty space around the game while the touch gamepad shows, in percent. Also EDIT LAYOUT's BACKGROUND. Until you change this, FILL, BORDER, LABEL and BACKGROUND OPACITY follow the theme."
-msgstr "Qué tan sólido es el FONDO DEL CONTROL del tema sobre el espacio vacío alrededor del juego mientras se ve el control táctil, en porcentaje. También es BACKGROUND en EDIT LAYOUT. Mientras no lo cambies, las opacidades del relleno, el borde, los textos y el fondo siguen al tema."
+msgstr "Qué tan sólido es el FONDO DEL CONTROL del tema sobre el espacio vacío alrededor del juego mientras se ve el control táctil, en porcentaje. También es FONDO en EDITAR LAYOUT. Mientras no lo cambies, las opacidades del relleno, el borde, los textos y el fondo siguen al tema."
 
 msgctxt "setting_touch_pad_vibrate"
 msgid "VIBRATE ON PRESS"
@@ -4771,7 +4771,7 @@ msgstr "EDITAR LAYOUT"
 
 msgctxt "input_touch_pad_edit_help"
 msgid "Move, resize and add the touch gamepad's buttons. Tap one to change it, drag it to move it. SCOPE says which games the layout is for. Upright and sideways have their own places."
-msgstr "Mueve, cambia de tamaño y agrega botones al control táctil. Toca uno para cambiarlo y arrástralo para moverlo. ÁMBITO dice para qué juegos es el layout. Vertical y horizontal tienen sus propios lugares."
+msgstr "Mueve, cambia de tamaño y agrega botones al control táctil. Toca uno para cambiarlo y arrástralo para moverlo. ALCANCE dice para qué juegos es el layout. Vertical y horizontal tienen sus propios lugares."
 
 msgctxt "pad_edit_elements"
 msgid "ELEMENTS"
@@ -4887,7 +4887,7 @@ msgstr "ESTILO"
 
 msgctxt "setting_touch_pad_style_help"
 msgid "Which controller the touch gamepad looks like. AUTO: the game's own, with only its buttons and bigger (a Game Boy game: the d-pad, B and A), or the RETROPAD when piccolo doesn't know which one it is. RETROPAD has every button and both sticks; the others only the buttons that controller has, with its names. Set it for a core or a game with SCOPE."
-msgstr "A qué control se parece el control táctil. AUTO: el del juego, sólo con sus botones y más grandes (un juego de Game Boy: la cruz, B y A), o el RETROPAD cuando piccolo no sabe cuál es. RETROPAD tiene todos los botones y ambos sticks; los demás sólo los botones de ese control, con sus nombres. Elígelo para un core o un juego con ÁMBITO."
+msgstr "A qué control se parece el control táctil. AUTO: el del juego, sólo con sus botones y más grandes (un juego de Game Boy: la cruz, B y A), o el RETROPAD cuando piccolo no sabe cuál es. RETROPAD tiene todos los botones y ambos sticks; los demás sólo los botones de ese control, con sus nombres. Elígelo para un core o un juego con ALCANCE."
 
 msgctxt "touch_pad_style_auto"
 msgid "AUTO"
@@ -5782,7 +5782,7 @@ msgstr "CARGA UN JUEGO PRIMERO. LA SALA ES PARA EL JUEGO QUE ESTÁ ABIERTO."
 
 msgctxt "guests_no_internet"
 msgid "TURN ON INTERNET IN SETTINGS > NETWORK FIRST."
-msgstr "ACTIVA INTERNET EN SETTINGS > NETWORK PRIMERO."
+msgstr "ACTIVA INTERNET EN AJUSTES > RED PRIMERO."
 
 msgctxt "guests_make"
 msgid "CREATE ROOM"
@@ -5992,6 +5992,10 @@ msgctxt "status_rollback_joined"
 msgid "%s JOINED AS PLAYER %d"
 msgstr "%s SE UNIÓ COMO JUGADOR %d"
 
+msgctxt "status_rollback_joined_unverified"
+msgid "%s JOINED AS PLAYER %d, BUT ITS CORE MAY BE ANOTHER VERSION"
+msgstr "%s SE UNIÓ COMO JUGADOR %d, PERO SU CORE PUEDE SER DE OTRA VERSIÓN"
+
 msgctxt "status_rollback_syncing"
 msgid "SYNCHRONIZING GAME STATE..."
 msgstr "SINCRONIZANDO EL ESTADO DEL JUEGO..."
@@ -6151,6 +6155,10 @@ msgstr "UNIDO A LA SALA COMO CONSOLA %d"
 msgctxt "status_rollback_linked"
 msgid "JOINED THE ROOM AS PLAYER %d"
 msgstr "UNIDO A LA SALA COMO JUGADOR %d"
+
+msgctxt "status_rollback_linked_unverified"
+msgid "JOINED AS PLAYER %d, BUT THE HOST'S CORE MAY BE ANOTHER VERSION"
+msgstr "UNIDO COMO JUGADOR %d, PERO EL CORE DEL ANFITRIÓN PUEDE SER DE OTRA VERSIÓN"
 
 msgctxt "status_join_unverified"
 msgid "JOINED THE ROOM AS CONSOLE %d. THE HOST'S CORE MAY BE ANOTHER VERSION, SO THE LINK MAY FAIL."
@@ -6326,7 +6334,7 @@ msgstr "NADIE TIENE UNA SALA PÚBLICA ABIERTA PARA ESTE FILTRO AHORA."
 
 msgctxt "rooms_public_off"
 msgid "TURN ON INTERNET DISCOVERY IN SETTINGS > NETWORK TO SEE THE PUBLIC ROOMS."
-msgstr "ACTIVA LA BÚSQUEDA POR INTERNET EN SETTINGS > NETWORK PARA VER LAS SALAS PÚBLICAS."
+msgstr "ACTIVA LA BÚSQUEDA POR INTERNET EN AJUSTES > RED PARA VER LAS SALAS PÚBLICAS."
 
 msgctxt "rooms_public_looking"
 msgid "LOOKING FOR PUBLIC GAME ROOMS..."
