@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cctype>
 
+#include <SDL3/SDL_thread.h>
+
 #include "archive.h"
 #include "content_archive.h"
 #include "host_fs.h"
@@ -201,6 +203,9 @@ static void search_all(GameFinder* finder)
     {
         found = search_archive(&search, search.archives[i].path);
     }
+    // The files are read with SDL on this thread, which SDL didn't start: its
+    // per-thread data (the error buffer) is freed only when asked.
+    SDL_CleanupTLS();
     finder->done = true;
 }
 
