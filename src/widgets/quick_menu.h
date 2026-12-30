@@ -173,6 +173,7 @@ enum class QuickMenuPicker
     players,      // INVITE: PLAYERS
     spectators,   // INVITE: SPECTATORS
     mode,         // INVITE: MODE (STREAM or LINK)
+    room,         // INVITE: ROOM (PRIVATE or PUBLIC)
 };
 
 // A tab's sublist (BACK goes up).
@@ -190,6 +191,7 @@ enum class QuickMenuSub
     unsigned_build,   // ... the question before granting (net_caps_ui.h)
     invite,    // NETPLAY: INVITE
     guest,     // ... a guest
+    ask,       // ... a device asking to join
     count,
 };
 
@@ -228,7 +230,7 @@ struct QuickMenu
     // NETPLAY: whose page it is, and the UNSIGNED BUILD question.
     char            title[QUICK_MENU_TEXT_MAX] = {};
     uint8_t         device_key[NET_KEY_SIZE] = {};
-    uint32_t        guest_peer = 0;
+    uint32_t        guest_peer = 0;          // the guest, or the device asking
     uint8_t         guest_key[NET_KEY_SIZE] = {};
     NetCaps         ask_cap = 0;
     QuickMenuSub    ask_from = QuickMenuSub::none;

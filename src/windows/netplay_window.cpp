@@ -485,14 +485,12 @@ static void draw_mode(const NetplayWindowState* state, NetplayWindowAction* acti
 
 static void draw_private_public(const NetplayWindowState* state, NetplayWindowAction* action)
 {
-    bool may = netplay_room_may_be_public(state->session, &state->room);
     RetroUiChoiceButton buttons[2];
     buttons[0].label = tr(state, Str::guests_private);
     buttons[0].help = tr(state, Str::guests_private_help);
     buttons[1].label = tr(state, Str::guests_public);
-    buttons[1].enabled = may;
-    buttons[1].help = tr(state, may ? Str::guests_public_help : Str::guests_public_stream_help);
-    uint32_t current = may && state->session->want_public ? 1 : 0;
+    buttons[1].help = tr(state, Str::guests_public_help);
+    uint32_t current = state->session->want_public ? 1 : 0;
     retro_ui_label(tr(state, Str::guests_room));
     retro_ui_same_line_at(label_column());
     if (retro_ui_choice_buttons_help("host_public", buttons, 2, &current, retro_ui_width_left()))
@@ -786,7 +784,7 @@ static void draw_host_seats(const NetplayWindowState* state, NetplayWindowAction
     }
 }
 
-// A STREAM room's guests, with the port each one plays on.
+// A STREAM room's guests, with the port each one plays on, then the devices that ask to join.
 static void draw_stream_guests(const NetplayWindowState* state, NetplayWindowAction* action)
 {
     uint32_t shown = 0;
@@ -804,7 +802,11 @@ static void draw_stream_guests(const NetplayWindowState* state, NetplayWindowAct
         std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(shown));
         draw_guest(state, peer, number, guest->port != INPUT_NO_PORT ? port : tr(state, Str::guests_watch), action);
     }
-    if (shown == 0)
+    for (uint32_t i = 0; i < state->room.ask_count; i++)
+    {
+        draw_ask(state, &state->room.asks[i], "", action);
+    }
+    if (shown == 0 && state->room.ask_count == 0)
     {
         retro_ui_dim_text(tr(state, Str::guests_none), nullptr);
     }
@@ -826,9 +828,9 @@ static void draw_our_room(NetplayWindow* window, const NetplayWindowState* state
     char side[384] = {};
     join_texts(session->title, side, sizeof(side));
     join_texts(tr(state, netplay_room_mode_name(session->live_mode)), side, sizeof(side));
-    bool listed = session->is_public && !session->public_told;
-    join_texts(tr(state, listed ? Str::guests_public : Str::guests_private), side, sizeof(side));
-    join_texts(listed ? state->room.public_name : "", side, sizeof(side));   // (what the list calls it)
+    char listed[96] = {};
+    netplay_room_listed(session, &state->room, listed, sizeof(listed));
+    join_texts(listed, side, sizeof(side));
     if (!retro_ui_section_header_side("netplay_room", tr(state, Str::guests_your_room), side, true))
     {
         return;

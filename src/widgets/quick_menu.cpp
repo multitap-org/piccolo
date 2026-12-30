@@ -472,6 +472,7 @@ static Str sub_title(QuickMenuSub sub)
         return Str::quick_menu_invite;
     case QuickMenuSub::device:   // (its own name: QuickMenu::title)
     case QuickMenuSub::guest:
+    case QuickMenuSub::ask:
     case QuickMenuSub::none:
     case QuickMenuSub::count:
         break;
@@ -1574,7 +1575,7 @@ void quick_menu_draw(QuickMenu* menu, CoreOptionsUi* options_ui, const QuickMenu
         action->page = static_cast<QuickMenuPage>(usable[next]);
     }
     Str title = menu->sub != QuickMenuSub::none ? sub_title(menu->sub) : quick_tab_info(menu->page).name;
-    bool named = menu->sub == QuickMenuSub::device || menu->sub == QuickMenuSub::guest;
+    bool named = menu->sub == QuickMenuSub::device || menu->sub == QuickMenuSub::guest || menu->sub == QuickMenuSub::ask;
     TouchSidebarTap tap = side_panel_header(&ui, &frame, named ? menu->title : piccolo_text(strings, title), quick_menu_has_back(menu));
     if (tap == TouchSidebarTap::back)
     {

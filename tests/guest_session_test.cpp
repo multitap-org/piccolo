@@ -376,6 +376,14 @@ static void test_local_only()
               std::strcmp(info.title, "Pokemon Emerald") == 0 && std::strcmp(info.game_id, "crc32:89abcdef-1048576") == 0 &&
               std::strcmp(info.core_id, "m") == 0,
           "public: what the list says of the room");
+    // A STREAM room: its core comes from the running game, and the beacon takes it as it is.
+    session.core_path = "/cores/snes9x_libretro.so";
+    guest_session_public_info(&session, nullptr, "Snes9x", "1.62.3", &info);
+    info.player_seats = 2;
+    uint8_t wire[BEACON_ROOM_INFO_SIZE];
+    check(info.mode == BeaconRoomMode::STREAM && std::strcmp(info.core_name, "Snes9x") == 0 && std::strcmp(info.core_id, "snes9x") == 0 &&
+              info.game_id[0] == '\0' && beacon_room_info_encode(&info, wire) && beacon_room_info_allowed(&info),
+          "public: a STREAM room, as the beacon wants it");
     guest_session_end(&session, &g_access);
     check(!session.live && !session.local_only && !session.is_public, "end: all of it");
 }

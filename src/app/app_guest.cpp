@@ -209,14 +209,19 @@ static void guest_public_locked(App* app)
 {
     GuestSession* session = &app->guest.session;
     NetAccess* access = &app->net_service.access;
-    if (!session->live || !session->want_public || !session->netplay || session->local_only || session->public_told)
+    if (!session->live || !session->want_public || session->local_only || session->public_told)
     {
         return;
     }
     if (!session->is_public)
     {
+        // (A netplay room says its core itself.)
+        const LibretroHost* host = app->session.host;
+        const char* core_name = host != nullptr ? host->system_info.library_name : nullptr;
+        const char* core_version = host != nullptr ? host->system_info.library_version : nullptr;
         BeaconRoomInfo info;
-        guest_session_public_info(session, &access->netplay_room, "", "", &info);
+        guest_session_public_info(session, session->netplay ? &access->netplay_room : nullptr, core_name != nullptr ? core_name : "",
+                                  core_version != nullptr ? core_version : "", &info);
         session->public_told = !guest_session_list_public(session, access, &info);
     }
     else
