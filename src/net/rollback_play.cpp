@@ -14,6 +14,7 @@ constexpr uint32_t FIRST_TUNE_FRAME = 20;
 constexpr uint32_t SETUP_CHECK_UPDATES = 30; // loops between two looks at the options and ports
 constexpr uint64_t RESYNC_MS = 60 * 1000;    // drifts further apart than this are each the first
 constexpr uint64_t ANSWER_MS = 30 * 1000;    // for the other side to load the state, or to send it
+constexpr uint64_t SEARCHING_EVERY_MS = 3000; // between two words to a guest whose game is looked for
 constexpr uint64_t INPUTS_EVERY_MS = 15;     // between two inputs packets while no frame runs
 constexpr uint32_t MAX_PING_MS = 10 * 1000;
 constexpr size_t   HOST_INBOX = 256 * 1024;  // a guest only sends small messages
@@ -161,6 +162,16 @@ static uint64_t setup_hash(const LibretroHost* core)
     return hash;
 }
 
+static void setup_read(const LibretroHost* core, NetRollbackSetup* setup)
+{
+    setup->port_count = LIBRETRO_MAX_PORTS < NET_ROLLBACK_MAX_PORTS ? LIBRETRO_MAX_PORTS : NET_ROLLBACK_MAX_PORTS;
+    for (uint32_t port = 0; port < setup->port_count; port++)
+    {
+        setup->port_devices[port] = core->port_devices[port];
+    }
+    options_read(core, &setup->options);
+}
+
 static void port_set(LibretroHost* core, uint32_t port, unsigned device)
 {
     if (core->port_devices[port] != device)
@@ -169,24 +180,26 @@ static void port_set(LibretroHost* core, uint32_t port, unsigned device)
     }
 }
 
-// The host's options and ports into our core. A value our core doesn't have is
-// skipped (logged there): the desync check says if it mattered.
-static void setup_apply(RollbackPlay* play, const NetRollbackSetup* setup)
+// The other side's options and ports into the core that stands for it: ours, or
+// in LINK CABLE its own console's. A value the core doesn't have is skipped
+// (logged there): the desync check says if it mattered.
+static void setup_apply(RollbackPlay* play, LibretroHost* core, const NetRollbackSetup* setup)
 {
-    uint64_t before = setup_hash(play->core);
+    uint64_t before = setup_hash(core);
     for (size_t i = 0; i < setup->options.size(); i++)
     {
-        libretro_options_set(&play->core->options, setup->options[i].key.c_str(), setup->options[i].value.c_str());
+        libretro_options_set(&core->options, setup->options[i].key.c_str(), setup->options[i].value.c_str());
     }
     for (uint32_t port = 0; port < setup->port_count && port < LIBRETRO_MAX_PORTS; port++)
     {
-        port_set(play->core, port, setup->port_devices[port]);
+        port_set(core, port, setup->port_devices[port]);
     }
-    if (setup_hash(play->core) != before)
+    if (setup_hash(core) != before)
     {
         // The core reads its options as a frame starts: that frame is run
         // here, unseen, and not after the state is loaded, where the host's
-        // core reads nothing new.
+        // core reads nothing new. (The other player's console runs inside
+        // ours.)
         libretro_host_set_hidden(play->core, true);
         libretro_host_run_frame(play->core);
         libretro_host_set_hidden(play->core, false);
@@ -196,12 +209,7 @@ static void setup_apply(RollbackPlay* play, const NetRollbackSetup* setup)
 static bool send_setup(RollbackPlay* play)
 {
     NetRollbackSetup setup;
-    setup.port_count = LIBRETRO_MAX_PORTS < NET_ROLLBACK_MAX_PORTS ? LIBRETRO_MAX_PORTS : NET_ROLLBACK_MAX_PORTS;
-    for (uint32_t port = 0; port < setup.port_count; port++)
-    {
-        setup.port_devices[port] = play->core->port_devices[port];
-    }
-    options_read(play->core, &setup.options);
+    setup_read(play->core, &setup);
     play->setup_hash = setup_hash(play->core);
     return send_packet(play, net_rollback_write_setup(play->packet.data(), play->packet.size(), &setup));
 }
@@ -246,8 +254,10 @@ static bool engine_start(RollbackPlay* play)
     config.players = 2;
     config.depth = play->delay_mode ? 0 : MAX_DEPTH;
     config.hash_every = NET_ROLLBACK_HASH_EVERY;
-    config.replay_video = replay_needs_video(play->core);
-    if (!libretro_rollback_create(&play->engine, play->core, &config))
+    config.replay_video = !play->cable && replay_needs_video(play->core);
+    RollbackGame linked = libretro_link_pair_game(&play->console.pair);
+    if (play->cable ? !libretro_rollback_create_game(&play->engine, &linked, &config)
+                    : !libretro_rollback_create(&play->engine, play->core, &config))
     {
         return false;
     }
@@ -264,10 +274,27 @@ static bool engine_start(RollbackPlay* play)
     return true;
 }
 
+// The other player's console goes, and ours plays on alone: from where it is,
+// or from before the cable when no round was played.
+static void cable_out(RollbackPlay* play)
+{
+    if (!play->cable)
+    {
+        return;
+    }
+    cable_console_stop(&play->console);
+    if (!play->own_state.empty() && play->core->game_loaded)
+    {
+        libretro_rollback_load_snapshot(play->core, play->own_state.data(), play->own_state.size());
+    }
+    std::vector<uint8_t>().swap(play->own_state);
+}
+
 // The game goes on alone on the host; a guest's is over.
 static void round_over(RollbackPlay* play, NetRollbackEnd reason, uint64_t now_ms)
 {
     engine_destroy(play);
+    cable_out(play);
     std::vector<uint8_t>().swap(play->packed);
     play->receive = NetRollbackReceive{};
     play->end = reason;
@@ -287,6 +314,43 @@ static void round_end(RollbackPlay* play, NetRollbackEnd reason, uint64_t now_ms
     round_over(play, reason, now_ms);
 }
 
+// What goes to the other side, packed as the difference to nothing (mostly
+// zeros in most states). False if it is more than the messages carry.
+static bool pack_state(RollbackPlay* play, const std::vector<uint8_t>* state)
+{
+    if (state->empty() || state->size() > NET_ROLLBACK_MAX_STATE)
+    {
+        return false;
+    }
+    std::vector<uint8_t> zeros(state->size(), 0);
+    play->packed.resize(state_delta_max_size(state->size()));
+    play->packed.resize(state_delta_encode(zeros.data(), state->data(), state->size(), play->packed.data()));
+    play->packed_sent = 0;
+    play->packed_got = 0;
+    play->state_size = static_cast<uint32_t>(state->size());
+    return play->packed.size() <= NET_ROLLBACK_MAX_STATE;
+}
+
+// The game as it is, for the other side to go on from: one console, or the two.
+static bool take_snapshot(RollbackPlay* play, std::vector<uint8_t>* state)
+{
+    return play->cable ? libretro_link_pair_snapshot(&play->console.pair, state) : libretro_rollback_snapshot(play->core, state);
+}
+
+static bool load_snapshot(RollbackPlay* play, const std::vector<uint8_t>* state)
+{
+    if (!play->cable)
+    {
+        return libretro_rollback_load_snapshot(play->core, state->data(), state->size());
+    }
+    // An option of our own may have changed a moment ago, and the core reads it
+    // as a frame starts: one more unseen, as in setup_apply.
+    libretro_host_set_hidden(play->core, true);
+    bool ran = libretro_host_run_frame(play->core);
+    libretro_host_set_hidden(play->core, false);
+    return ran && libretro_link_pair_load_snapshot(&play->console.pair, state->data(), state->size());
+}
+
 // Host: its game as it stands goes to the guest, and both start from it.
 static void round_begin(RollbackPlay* play, uint64_t now_ms)
 {
@@ -296,19 +360,12 @@ static void round_begin(RollbackPlay* play, uint64_t now_ms)
     }
     play->epoch++;
     std::vector<uint8_t> state;
-    if (!send_setup(play) || !libretro_rollback_snapshot(play->core, &state) || state.size() > NET_ROLLBACK_MAX_STATE)
+    if (!send_setup(play) || !take_snapshot(play, &state) || !pack_state(play, &state))
     {
         host_log(LogLevel::error, "Rollback: the game's state can't be sent (%zu bytes)", state.size());
         round_end(play, NetRollbackEnd::state_refused, now_ms);
         return;
     }
-    // Packed as the difference to nothing (mostly zeros in most states).
-    std::vector<uint8_t> zeros(state.size(), 0);
-    play->packed.resize(state_delta_max_size(state.size()));
-    play->packed.resize(state_delta_encode(zeros.data(), state.data(), state.size(), play->packed.data()));
-    play->packed_sent = 0;
-    play->packed_got = 0;
-    play->state_size = static_cast<uint32_t>(state.size());
 
     NetRollbackStart start;
     start.epoch = play->epoch;
@@ -317,7 +374,7 @@ static void round_begin(RollbackPlay* play, uint64_t now_ms)
     start.delay_mode = play->delay_mode;
     start.state_size = play->state_size;
     start.packed_size = static_cast<uint32_t>(play->packed.size());
-    if (play->packed.size() > NET_ROLLBACK_MAX_STATE || !engine_start(play) ||
+    if (!engine_start(play) ||
         !send_packet(play, net_rollback_write_start(play->packet.data(), play->packet.size(), &start)))
     {
         round_end(play, NetRollbackEnd::state_refused, now_ms);
@@ -350,13 +407,20 @@ static void send_chunks(RollbackPlay* play)
     }
 }
 
+// What came is whole: unpacked, and nothing is arriving any more.
+static bool unpack_state(RollbackPlay* play, std::vector<uint8_t>* state)
+{
+    state->assign(play->state_size, 0);
+    bool whole = state_delta_apply(state->data(), state->size(), play->receive.packed.data(), play->receive.packed.size());
+    play->receive = NetRollbackReceive{};
+    return whole;
+}
+
 // Guest: the state is whole. Into the core, and it plays.
 static void state_arrived(RollbackPlay* play, uint64_t now_ms)
 {
-    std::vector<uint8_t> state(play->state_size, 0);
-    bool loaded = state_delta_apply(state.data(), state.size(), play->receive.packed.data(), play->receive.packed.size()) &&
-                  libretro_rollback_load_snapshot(play->core, state.data(), state.size()) && engine_start(play);
-    play->receive = NetRollbackReceive{};
+    std::vector<uint8_t> state;
+    bool loaded = unpack_state(play, &state) && load_snapshot(play, &state) && engine_start(play);
     if (!loaded)
     {
         host_log(LogLevel::error, "Rollback: the host's state doesn't load here");
@@ -364,8 +428,145 @@ static void state_arrived(RollbackPlay* play, uint64_t now_ms)
         return;
     }
     send_packet(play, net_rollback_write_loaded(play->packet.data(), play->packet.size(), play->epoch));
+    std::vector<uint8_t>().swap(play->own_state);   // (there is no going back now)
     go(play, RollbackPlayStep::playing, now_ms);
     host_log(LogLevel::info, "Rollback: round %u, playing from the host's state (%zu bytes)", play->epoch, state.size());
+}
+
+// ---------------------------------------------------------------------------
+// LINK CABLE's start
+// ---------------------------------------------------------------------------
+
+// The other player's console beside ours, which goes on some frames and is
+// loaded again after. False: it was told, and it is over.
+static bool cable_in(RollbackPlay* play, uint64_t now_ms)
+{
+    if (play->console.running)
+    {
+        return true;
+    }
+    if (cable_console_start(&play->console, play->session, play->core, own_player(play)))
+    {
+        return true;
+    }
+    round_end(play, NetRollbackEnd::cable_failed, now_ms);
+    return false;
+}
+
+// Guest: the host has our game. Our console stands from here, and goes to it
+// with how its core is set.
+static void console_leaves(RollbackPlay* play, uint64_t now_ms)
+{
+    play->epoch = 0;
+    if (!libretro_rollback_snapshot(play->core, &play->own_state) || !pack_state(play, &play->own_state) || !send_setup(play) ||
+        !send_packet(play, net_rollback_write_console(play->packet.data(), play->packet.size(), play->state_size,
+                                                      static_cast<uint32_t>(play->packed.size()))))
+    {
+        host_log(LogLevel::error, "Link cable: this console can't be sent (%zu bytes)", play->own_state.size());
+        round_end(play, NetRollbackEnd::state_refused, now_ms);
+        return;
+    }
+    go(play, RollbackPlayStep::sending, now_ms);
+    host_log(LogLevel::info, "Link cable: this console to the host, %zu bytes (%zu packed)", play->own_state.size(),
+             play->packed.size());
+}
+
+// Host: the guest's console is whole. The two are joined here, each from its own
+// player's state, and what they are goes to the guest as any round's state.
+static void console_arrived(RollbackPlay* play, uint64_t now_ms)
+{
+    std::vector<uint8_t> theirs;
+    if (!unpack_state(play, &theirs) || !libretro_rollback_snapshot(play->core, &play->own_state))
+    {
+        round_end(play, NetRollbackEnd::state_refused, now_ms);
+        return;
+    }
+    if (!cable_in(play, now_ms))
+    {
+        return;
+    }
+    // Each player's state was saved with no cable, as this one's were.
+    if (!libretro_rollback_load_snapshot_linked(play->core, play->own_state.data(), play->own_state.size()) ||
+        !libretro_rollback_load_snapshot_linked(play->console.host, theirs.data(), theirs.size()) ||
+        !libretro_link_pair_start(&play->console.pair))
+    {
+        host_log(LogLevel::error, "Link cable: the two consoles can't go on from their players' states");
+        round_end(play, NetRollbackEnd::state_refused, now_ms);
+        return;
+    }
+    host_log(LogLevel::info, "Link cable: the two consoles are joined");
+    round_begin(play, now_ms);
+}
+
+static void on_console(RollbackPlay* play, const uint8_t* data, size_t size, uint64_t now_ms)
+{
+    NetRollbackStart start;
+    if (!net_rollback_read_console(data, size, &start))
+    {
+        return;
+    }
+    play->epoch = start.epoch;
+    play->state_size = start.state_size;
+    net_rollback_receive_begin(&play->receive, &start);
+    play->step_ms = now_ms;
+}
+
+// How the other player's core is set. Before its console is there, it is how it
+// will start; the host's first one also says that it has our game.
+static void on_cable_setup(RollbackPlay* play, const NetRollbackSetup* setup, uint64_t now_ms)
+{
+    play->console.setup = *setup;
+    if (play->console.running)
+    {
+        setup_apply(play, play->console.host, setup);
+        if (play->is_host && (play->step == RollbackPlayStep::playing || play->step == RollbackPlayStep::sending))
+        {
+            host_log(LogLevel::info, "Link cable: the guest changed its options or ports, a new round");
+            round_begin(play, now_ms);
+        }
+    }
+    else if (!play->is_host && play->step == RollbackPlayStep::waiting)
+    {
+        console_leaves(play, now_ms);
+    }
+}
+
+const NetGuestGame* rollback_play_wanted_game(const RollbackPlay* play)
+{
+    return play->step == RollbackPlayStep::finding ? &play->wanted : nullptr;
+}
+
+void rollback_play_game_found(RollbackPlay* play, const char* path, uint64_t now_ms)
+{
+    if (play->step != RollbackPlayStep::finding)
+    {
+        return;
+    }
+    play->console.game_path = path;
+    if (!send_setup(play))
+    {
+        round_end(play, NetRollbackEnd::state_refused, now_ms);
+        return;
+    }
+    go(play, RollbackPlayStep::taking, now_ms);
+}
+
+void rollback_play_game_missing(RollbackPlay* play, uint64_t now_ms)
+{
+    if (play->step == RollbackPlayStep::finding)
+    {
+        host_log(LogLevel::warning, "Link cable: the guest's game isn't on this device");
+        round_end(play, NetRollbackEnd::game_missing, now_ms);
+    }
+}
+
+static void tell_searching(RollbackPlay* play, uint64_t now_ms)
+{
+    if (play->step == RollbackPlayStep::finding && now_ms - play->searching_ms >= SEARCHING_EVERY_MS)
+    {
+        play->searching_ms = now_ms;
+        send_packet(play, net_rollback_write_event(play->packet.data(), play->packet.size(), NetRollbackEvent::searching));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -452,6 +653,20 @@ static void on_ready(RollbackPlay* play, const uint8_t* data, size_t size, uint6
         round_end(play, NetRollbackEnd::version, now_ms);
         return;
     }
+    if (play->cable)
+    {
+        // Its own game: found here first. (Said again, its game started over:
+        // from the beginning.)
+        engine_destroy(play);
+        cable_out(play);
+        play->delay_mode = false;
+        play->drifts = 0;
+        play->resynced_ms = 0;
+        play->searching_ms = now_ms;
+        play->wanted = ready.game;
+        go(play, RollbackPlayStep::finding, now_ms);
+        return;
+    }
     if (!net_guest_game_same(&ready.game, &play->game))
     {
         host_log(LogLevel::warning, "Rollback: the guest's game is another one");
@@ -478,6 +693,11 @@ static void on_start(RollbackPlay* play, const uint8_t* data, size_t size, uint6
         play->info.resyncs++;
     }
     engine_destroy(play);
+    if (play->cable && !cable_in(play, now_ms))
+    {
+        return;
+    }
+    std::vector<uint8_t>().swap(play->packed);   // (our console, all of it there)
     play->epoch = start.epoch;
     play->delay_mode = start.delay_mode;
     play->state_size = start.state_size;
@@ -502,13 +722,17 @@ static void on_chunk(RollbackPlay* play, const uint8_t* data, size_t size, uint6
                                                  static_cast<uint32_t>(play->receive.received)));
         play->step_ms = now_ms;   // (still coming: the time-out is for silence)
     }
-    if (received == NetRollbackReceived::done)
+    if (received == NetRollbackReceived::done && play->is_host)
+    {
+        console_arrived(play, now_ms);
+    }
+    else if (received == NetRollbackReceived::done)
     {
         state_arrived(play, now_ms);
     }
     else if (received == NetRollbackReceived::refused)
     {
-        host_log(LogLevel::error, "Rollback: the host's state came broken");
+        host_log(LogLevel::error, "Rollback: the state came broken");
         round_end(play, NetRollbackEnd::state_refused, now_ms);
     }
     else if (play->receive.active && !play->receive.packed.empty())
@@ -530,8 +754,10 @@ static void on_inputs(RollbackPlay* play, const uint8_t* data, size_t size, uint
         RollbackInput input;
         input.buttons = inputs.inputs[i].buttons;
         std::memcpy(input.analog, inputs.inputs[i].analog, sizeof(input.analog));
-        // RESET is the host's: a guest's is dropped here, and it never sends one.
-        input.events = play->is_host ? 0 : static_cast<uint8_t>(inputs.inputs[i].events & ROLLBACK_EVENT_RESET);
+        // RESET is the host's: a guest's is dropped here, and it never sends
+        // one. With a cable each player has a console to reset.
+        bool resets = play->cable || !play->is_host;
+        input.events = resets ? static_cast<uint8_t>(inputs.inputs[i].events & ROLLBACK_EVENT_RESET) : 0;
         if (!libretro_rollback_add_input(&play->engine, other_player(play), inputs.first + i, &input))
         {
             break;   // too far ahead: it comes again
@@ -582,9 +808,17 @@ static void take_packet(RollbackPlay* play, const uint8_t* data, size_t size, ui
     case NetRollbackMessage::setup:
     {
         NetRollbackSetup setup;
-        if (!play->is_host && !ended && net_rollback_read_setup(data, size, &setup))
+        if (ended || (play->is_host && !play->cable) || !net_rollback_read_setup(data, size, &setup))
         {
-            setup_apply(play, &setup);
+            break;
+        }
+        if (play->cable)
+        {
+            on_cable_setup(play, &setup, now_ms);
+        }
+        else
+        {
+            setup_apply(play, play->core, &setup);
         }
         break;
     }
@@ -594,14 +828,20 @@ static void take_packet(RollbackPlay* play, const uint8_t* data, size_t size, ui
             on_start(play, data, size, now_ms);
         }
         break;
+    case NetRollbackMessage::console:
+        if (play->is_host && play->step == RollbackPlayStep::taking)
+        {
+            on_console(play, data, size, now_ms);
+        }
+        break;
     case NetRollbackMessage::chunk:
-        if (!play->is_host && !ended)
+        if (play->is_host ? play->step == RollbackPlayStep::taking : !ended)
         {
             on_chunk(play, data, size, now_ms);
         }
         break;
     case NetRollbackMessage::got:
-        if (play->is_host && play->step == RollbackPlayStep::sending && net_rollback_read_got(data, size, &epoch, &frame) &&
+        if (play->step == RollbackPlayStep::sending && net_rollback_read_got(data, size, &epoch, &frame) &&
             epoch == play->epoch && frame <= play->packed_sent && frame > play->packed_got)
         {
             play->packed_got = frame;   // (bytes)
@@ -613,6 +853,7 @@ static void take_packet(RollbackPlay* play, const uint8_t* data, size_t size, ui
             epoch == play->epoch)
         {
             std::vector<uint8_t>().swap(play->packed);
+            std::vector<uint8_t>().swap(play->own_state);
             go(play, RollbackPlayStep::playing, now_ms);
             host_log(LogLevel::info, "Rollback: round %u, the guest plays", play->epoch);
         }
@@ -625,10 +866,16 @@ static void take_packet(RollbackPlay* play, const uint8_t* data, size_t size, ui
         }
         break;
     case NetRollbackMessage::event:
-        if (!play->is_host && net_rollback_read_event(data, size, &event))
+        if (play->is_host || !net_rollback_read_event(data, size, &event))
         {
-            play->host_paused = event == NetRollbackEvent::pause;
+            break;
         }
+        if (event == NetRollbackEvent::searching)
+        {
+            play->step_ms = play->step == RollbackPlayStep::waiting ? now_ms : play->step_ms;   // (it does answer)
+            break;
+        }
+        play->host_paused = event == NetRollbackEvent::pause;
         break;
     case NetRollbackMessage::end:
         if (!ended && net_rollback_read_end(data, size, &reason))
@@ -745,16 +992,26 @@ bool rollback_play_offered(LibretroHost* core)
     return core != nullptr && libretro_rollback_support(core) == RollbackSupport::rollback;
 }
 
-static bool turn_on(RollbackPlay* play, LibretroHost* core, NetLinkPipe* pipe, const NetGuestGame* game, bool host,
-                    uint64_t now_ms)
+bool rollback_play_cable_offered(LibretroLinkSession* session, LibretroHost* core)
+{
+    return core != nullptr && libretro_link_pair_supported(session, core);
+}
+
+static bool turn_on(RollbackPlay* play, LibretroHost* core, NetLinkPipe* pipe, const NetGuestGame* game,
+                    const RollbackPlayCable* cable, bool host, uint64_t now_ms)
 {
     rollback_play_off(play, NetRollbackEnd::left);
-    if (!rollback_play_offered(core))
+    bool offered = cable != nullptr ? rollback_play_cable_offered(cable->session, core) : rollback_play_offered(core);
+    if (!offered)
     {
         host_log(LogLevel::warning, "Rollback: this core's states can't be sent");
         return false;
     }
     play->is_host = host;
+    play->cable = cable != nullptr;
+    play->session = play->cable ? cable->session : nullptr;
+    play->console.folder = play->cable ? cable->folder : std::string();
+    play->console.game_path = play->cable ? cable->host_game : std::string();
     play->core = core;
     play->pipe = pipe;
     play->game = *game;
@@ -787,17 +1044,21 @@ static bool turn_on(RollbackPlay* play, LibretroHost* core, NetLinkPipe* pipe, c
 }
 
 bool rollback_play_host_on(RollbackPlay* play, LibretroHost* core, NetLinkPipe* pipe, const NetGuestGame* game,
-                           uint64_t now_ms)
+                           const RollbackPlayCable* cable, uint64_t now_ms)
 {
-    return turn_on(play, core, pipe, game, true, now_ms);
+    return turn_on(play, core, pipe, game, cable, true, now_ms);
 }
 
 bool rollback_play_guest_on(RollbackPlay* play, LibretroHost* core, NetLinkPipe* pipe, const NetGuestGame* game,
-                            uint64_t now_ms)
+                            const RollbackPlayCable* cable, uint64_t now_ms)
 {
-    if (!turn_on(play, core, pipe, game, false, now_ms))
+    if (!turn_on(play, core, pipe, game, cable, false, now_ms))
     {
         return false;
+    }
+    if (play->cable)
+    {
+        return true;   // (its game stays its own)
     }
     options_read(core, &play->own_options);
     play->own_ports.assign(core->port_devices, core->port_devices + LIBRETRO_MAX_PORTS);
@@ -821,8 +1082,9 @@ void rollback_play_off(RollbackPlay* play, NetRollbackEnd reason)
     engine_destroy(play);
     std::vector<uint8_t>().swap(play->packed);
     play->receive = NetRollbackReceive{};
+    cable_out(play);
     // (A core that shut down by itself is gone already: nothing to put back.)
-    if (!play->is_host && play->core->game_loaded)
+    if (!play->is_host && !play->cable && play->core->game_loaded)
     {
         for (size_t i = 0; i < play->own_options.size(); i++)
         {
@@ -842,6 +1104,13 @@ void rollback_play_off(RollbackPlay* play, NetRollbackEnd reason)
     play->connected = false;
 }
 
+// Our options or ports aren't the ones the other side was told, looked at now and then.
+static bool setup_changed(RollbackPlay* play)
+{
+    play->setup_wait = play->setup_wait > 0 ? play->setup_wait - 1 : SETUP_CHECK_UPDATES;
+    return play->setup_wait == 0 && setup_hash(play->core) != play->setup_hash;
+}
+
 void rollback_play_update(RollbackPlay* play, uint64_t now_ms)
 {
     if (play->step == RollbackPlayStep::off)
@@ -850,12 +1119,17 @@ void rollback_play_update(RollbackPlay* play, uint64_t now_ms)
     }
     play->now_ms = now_ms;
     take_inbox(play, now_ms);
+    tell_searching(play, now_ms);
     bool sending = play->step == RollbackPlayStep::sending;
     if (sending)
     {
         send_chunks(play);
     }
-    if ((sending || play->step == RollbackPlayStep::receiving ||
+    if (sending && !play->is_host && play->packed_sent == play->packed.size() && !cable_in(play, now_ms))
+    {
+        return;   // (the host's console started here while the host starts ours)
+    }
+    if ((sending || play->step == RollbackPlayStep::receiving || play->step == RollbackPlayStep::taking ||
          (play->step == RollbackPlayStep::waiting && play->connected)) &&
         now_ms - play->step_ms > ANSWER_MS)
     {
@@ -875,13 +1149,16 @@ void rollback_play_update(RollbackPlay* play, uint64_t now_ms)
             drifted(play, frame, now_ms);
             return;
         }
-        play->setup_wait = play->setup_wait > 0 ? play->setup_wait - 1 : SETUP_CHECK_UPDATES;
-        if (play->setup_wait == 0 && setup_hash(play->core) != play->setup_hash)
+        if (setup_changed(play))
         {
             host_log(LogLevel::info, "Rollback: the options or the ports changed, a new round");
             round_begin(play, now_ms);
             return;
         }
+    }
+    else if (play->cable && setup_changed(play))
+    {
+        send_setup(play);   // the host puts it in our console there, and starts another round
     }
     tune(play);
     if (play->engine.frame != play->sent_frame || now_ms - play->sent_ms >= INPUTS_EVERY_MS)
@@ -902,9 +1179,12 @@ RollbackPlayFrame rollback_play_frame(RollbackPlay* play, const LibretroInputSta
     {
     case RollbackPlayStep::off:
     case RollbackPlayStep::alone:
+    case RollbackPlayStep::finding:
+    case RollbackPlayStep::taking:
     case RollbackPlayStep::ended:
         return RollbackPlayFrame::own;
     case RollbackPlayStep::waiting:
+        return play->cable ? RollbackPlayFrame::own : RollbackPlayFrame::waited;
     case RollbackPlayStep::sending:
     case RollbackPlayStep::receiving:
         return RollbackPlayFrame::waited;
@@ -953,7 +1233,7 @@ void rollback_play_set_paused(RollbackPlay* play, bool paused)
 
 bool rollback_play_reset(RollbackPlay* play)
 {
-    if (!play->is_host || play->step != RollbackPlayStep::playing)
+    if ((!play->is_host && !play->cable) || play->step != RollbackPlayStep::playing)
     {
         return false;
     }
@@ -967,9 +1247,12 @@ bool rollback_play_tied(const RollbackPlay* play)
     {
     case RollbackPlayStep::off:
     case RollbackPlayStep::alone:
+    case RollbackPlayStep::finding:
+    case RollbackPlayStep::taking:
     case RollbackPlayStep::ended:
         return false;
     case RollbackPlayStep::waiting:
+        return !play->cable;
     case RollbackPlayStep::sending:
     case RollbackPlayStep::receiving:
     case RollbackPlayStep::playing:

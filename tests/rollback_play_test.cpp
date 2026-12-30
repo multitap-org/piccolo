@@ -22,183 +22,7 @@
 #include "host_log.h"
 #include "rollback_play.h"
 #include "test_check.h"
-
-constexpr uint64_t TICK_MS = 16;
-
-struct WirePacket
-{
-    uint32_t             arrives = 0;   // the tick
-    std::vector<uint8_t> frame;
-    bool                 fast = false;
-};
-
-struct Device
-{
-    LibretroHost host;
-    RollbackPlay play;
-    NetLinkPipe  pipe;
-    std::vector<WirePacket> coming;     // to this device, in the order sent
-    uint32_t     player = 0;
-    uint32_t     ran = 0;               // frames of the round's engine shown
-};
-
-struct World
-{
-    Device*  devices[2] = {};           // the host, the guest
-    uint32_t tick = 100;
-    uint32_t latency = 2;               // ticks
-    uint32_t jitter = 2;
-    uint32_t loss = 10;                 // percent, of the unreliable ones
-    uint32_t random = 12345;
-    bool     hold = false;              // no frame runs (what is on the way arrives)
-};
-
-static uint32_t next_random(World* world)
-{
-    world->random = world->random * 1664525u + 1013904223u;
-    return world->random >> 8;
-}
-
-static uint16_t buttons_at(uint32_t player, uint32_t tick)
-{
-    uint32_t span = tick / (3 + player * 2);
-    uint32_t x = span * 2654435761u + player * 40503u;
-    x ^= x >> 13;
-    return static_cast<uint16_t>(x & 0x0FFFu);
-}
-
-// What a device's service does each poll: takes the pipe's batch, puts the
-// sender's seat in, and the other's pipe gets it when it arrives.
-static void wire_send(World* world, uint32_t from)
-{
-    NetLinkPipeBatch* batch = net_link_pipe_take(&world->devices[from]->pipe);
-    Device* to = world->devices[1 - from];
-    for (uint32_t i = 0; i < batch->count; i++)
-    {
-        const NetLinkPipeEntry* entry = &batch->entries[i];
-        check(entry->to == 1 - from, "a packet for the other device's seat");
-        if (entry->fast && next_random(world) % 100 < world->loss)
-        {
-            continue;
-        }
-        WirePacket packet;
-        packet.fast = entry->fast;
-        packet.arrives = world->tick + world->latency + (entry->fast ? next_random(world) % (world->jitter + 1) : 0);
-        const uint8_t* bytes = batch->bytes.data() + entry->offset;
-        packet.frame.assign(bytes, bytes + entry->size);
-        to->coming.push_back(packet);
-    }
-}
-
-static void wire_arrive(World* world, uint32_t at)
-{
-    Device* device = world->devices[at];
-    for (size_t i = 0; i < device->coming.size();)
-    {
-        WirePacket* packet = &device->coming[i];
-        if (packet->arrives > world->tick)
-        {
-            i++;
-            continue;
-        }
-        uint16_t from = 0;
-        uint16_t to = 0;
-        const uint8_t* data = nullptr;
-        size_t size = 0;
-        bool read = packet->fast ? net_guest_read_netplay_fast(packet->frame.data(), packet->frame.size(), &from, &to, &data, &size)
-                                 : net_guest_read_netplay_frame(packet->frame.data(), packet->frame.size(), &from, &to, &data, &size);
-        check(read, "a frame the services would take");
-        net_link_pipe_deliver(&device->pipe, static_cast<uint16_t>(1 - at), data, size);
-        device->coming.erase(device->coming.begin() + static_cast<std::ptrdiff_t>(i));
-    }
-}
-
-static void device_tick(World* world, uint32_t index)
-{
-    Device* device = world->devices[index];
-    wire_arrive(world, index);
-    rollback_play_update(&device->play, world->tick * TICK_MS);
-    if (!world->hold)
-    {
-        LibretroInputState pads;
-        pads.joypad_buttons[0] = buttons_at(device->player, world->tick);
-        RollbackPlayFrame frame = rollback_play_frame(&device->play, &pads);
-        if (frame == RollbackPlayFrame::own)
-        {
-            libretro_host_set_input(&device->host, &pads);
-            libretro_host_run_frame(&device->host);
-        }
-        device->ran += frame == RollbackPlayFrame::ran ? 1 : 0;
-    }
-    wire_send(world, index);
-}
-
-static void run(World* world, uint32_t ticks)
-{
-    for (uint32_t i = 0; i < ticks; i++)
-    {
-        device_tick(world, 0);
-        device_tick(world, 1);
-        world->tick++;
-    }
-}
-
-static bool both_play(const World* world)
-{
-    return world->devices[0]->play.step == RollbackPlayStep::playing &&
-           world->devices[1]->play.step == RollbackPlayStep::playing;
-}
-
-static bool run_until_playing(World* world)
-{
-    for (uint32_t i = 0; i < 600 && !both_play(world); i++)
-    {
-        run(world, 1);
-    }
-    return both_play(world);
-}
-
-static bool same_state(World* world)
-{
-    std::vector<uint8_t> a;
-    std::vector<uint8_t> b;
-    return libretro_host_serialize(&world->devices[0]->host, &a) && libretro_host_serialize(&world->devices[1]->host, &b) &&
-           a == b;
-}
-
-// Both at the same frame with every input in: the same game?
-static bool settle_same(World* world)
-{
-    RollbackPlay* a = &world->devices[0]->play;
-    RollbackPlay* b = &world->devices[1]->play;
-    world->hold = true;
-    run(world, 60);
-    world->hold = false;
-    // The one behind runs up to the other: its inputs are all here.
-    for (uint32_t i = 0; i < 64 && both_play(world) && a->engine.frame != b->engine.frame; i++)
-    {
-        bool first = a->engine.frame < b->engine.frame;
-        if (!libretro_rollback_advance(first ? &a->engine : &b->engine))
-        {
-            break;
-        }
-    }
-    if (!both_play(world) || a->engine.frame != b->engine.frame)
-    {
-        std::printf("     host at frame %u, guest at %u\n", a->engine.frame, b->engine.frame);
-        return false;
-    }
-    return libretro_rollback_correct(&a->engine) && libretro_rollback_correct(&b->engine) && same_state(world);
-}
-
-// The services' peers: the guest's core taken, or gone.
-static void connect(World* world, bool on)
-{
-    uint16_t guest = on ? 1 : NET_LINK_PIPE_OFF;
-    uint16_t host = on ? static_cast<uint16_t>(NET_GUEST_NETPLAY_HOST) : NET_LINK_PIPE_OFF;
-    net_link_pipe_reconcile(&world->devices[0]->pipe, &guest, 1);
-    net_link_pipe_reconcile(&world->devices[1]->pipe, &host, 1);
-}
+#include "two_devices.h"
 
 static NetGuestGame game_of(uint32_t crc)
 {
@@ -213,7 +37,7 @@ static void join(World* world, uint32_t guest_crc)
     Device* guest = world->devices[1];
     guest->coming.clear();
     world->devices[0]->coming.clear();
-    check(rollback_play_guest_on(&guest->play, &guest->host, &guest->pipe, &game, world->tick * TICK_MS), "the guest's side on");
+    check(rollback_play_guest_on(&guest->play, &guest->host, &guest->pipe, &game, nullptr, world->tick * TICK_MS), "the guest's side on");
     connect(world, true);
 }
 
@@ -237,7 +61,7 @@ static void test_play(World* world)
     Device* guest = world->devices[1];
     NetGuestGame game = game_of(7);
     check(rollback_play_offered(&host->host), "the test core can play by ROLLBACK");
-    check(rollback_play_host_on(&host->play, &host->host, &host->pipe, &game, world->tick * TICK_MS), "the host's side on");
+    check(rollback_play_host_on(&host->play, &host->host, &host->pipe, &game, nullptr, world->tick * TICK_MS), "the host's side on");
     run(world, 50);
     check(host->play.step == RollbackPlayStep::alone && !rollback_play_tied(&host->play), "the host plays alone meanwhile");
     check(!rollback_play_reset(&host->play), "RESET is the app's while alone");
@@ -420,7 +244,7 @@ static void test_saves(World* world)
     }
     std::string path = guest->host.memory_files[0].path;
     NetGuestGame game = game_of(7);
-    check(rollback_play_host_on(&host->play, &host->host, &host->pipe, &game, world->tick * TICK_MS), "saves: the host's side on");
+    check(rollback_play_host_on(&host->play, &host->host, &host->pipe, &game, nullptr, world->tick * TICK_MS), "saves: the host's side on");
     set_save(host, 11);
     set_save(guest, 22);
     join(world, 7);

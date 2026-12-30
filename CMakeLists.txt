@@ -300,6 +300,7 @@ set(PICCOLO_SOURCES
     src/net/netplay_link.cpp
     src/net/pairing.cpp
     src/net/public_rooms.cpp
+    src/net/cable_console.cpp
     src/net/rollback_play.cpp
     src/net/session_switch.cpp
     src/net/share_browser.cpp
@@ -806,16 +807,25 @@ if(MULTITAP_BUILD_TESTS)
                          PASS "dvr widget: all checks passed")
         # NETPLAY's ROLLBACK: two devices, each its own copy of the test core, over a made-up network that
         # delays, loses and shuffles packets; no window and no sockets.
-        piccolo_add_test(rollback_play SOURCES tests/rollback_play_test.cpp src/net/rollback_play.cpp
+        piccolo_add_test(rollback_play SOURCES tests/rollback_play_test.cpp tests/two_devices.cpp src/net/rollback_play.cpp src/net/cable_console.cpp
                          LIBS frontend_common frontend_net frontend_libretro host_libretro
                          ARGS "$<TARGET_FILE:test_core>" "${CMAKE_CURRENT_BINARY_DIR}/rollback_play_test"
                          PASS "rollback play: all checks passed")
         # The same over the real services (UDP on loopback, their threads), a few seconds in real time.
-        piccolo_add_test(rollback_net SOURCES tests/rollback_net_test.cpp src/net/rollback_play.cpp
+        piccolo_add_test(rollback_net SOURCES tests/rollback_net_test.cpp src/net/rollback_play.cpp src/net/cable_console.cpp
                          LIBS frontend_common frontend_net frontend_libretro host_libretro
                          ARGS "$<TARGET_FILE:test_core>" "${CMAKE_CURRENT_BINARY_DIR}/rollback_net_test"
                          PASS "rollback net: all checks passed")
     endif()
+    # NETPLAY's LINK CABLE over that made-up network: both consoles on both devices, whichever cable the core takes.
+    foreach(kind bus direct)
+        if(TARGET test_link_core_${kind})
+            piccolo_add_test(cable_play_${kind} SOURCES tests/cable_play_test.cpp tests/two_devices.cpp src/net/rollback_play.cpp src/net/cable_console.cpp
+                             LIBS frontend_common frontend_net frontend_libretro host_libretro
+                             ARGS "$<TARGET_FILE:test_link_core_${kind}>" "${CMAKE_CURRENT_BINARY_DIR}/cable_play_${kind}"
+                             PASS "cable play: all checks passed")
+        endif()
+    endforeach()
 
     # The shaders' own parameters: the values by shader and SCOPE, and their order.
     piccolo_add_test(shader_params SOURCES tests/shader_params_test.cpp src/settings/shader_params.cpp

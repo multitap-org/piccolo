@@ -199,7 +199,7 @@ static void test_play(Room* room)
     guest->pipe = &room->guest->link;
     NetGuestGame game;
     net_guest_game_set(&game, 7, 4096, "Test");
-    check(rollback_play_host_on(&host->play, &host->host, host->pipe, &game, now_ms()), "the host's side on");
+    check(rollback_play_host_on(&host->play, &host->host, host->pipe, &game, nullptr, now_ms()), "the host's side on");
     for (uint32_t i = 0; i < 600 && !room->core_ok && !room->closed; i++)
     {
         tick(room);
@@ -211,7 +211,7 @@ static void test_play(Room* room)
     {
         return;
     }
-    check(rollback_play_guest_on(&guest->play, &guest->host, guest->pipe, &room->info.game, now_ms()), "the guest's side on");
+    check(rollback_play_guest_on(&guest->play, &guest->host, guest->pipe, &room->info.game, nullptr, now_ms()), "the guest's side on");
     for (uint32_t i = 0; i < 1500 && !both_past(room, PLAYED_FRAMES) && !room->closed; i++)
     {
         tick(room);

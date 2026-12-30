@@ -30,6 +30,23 @@
 // (LibretroHost::saves_off, until the game is unloaded), and its options and
 // ports come back when it ends. The app doesn't write an AUTO state then either.
 //
+// LINK CABLE (Andrés, 2026-12-29) is the same over two consoles joined by a
+// cable, each player's own game going on from where it is. Both devices run
+// both (cable_console.h: the other player's), and a round's state is the two
+// and the cable. What differs, besides a longer start:
+//   - ready is the guest's game: the host looks for it among its own (`finding`,
+//     the app does: rollback_play_wanted_game), says how its core is set, and the
+//     guest sends its console (`taking`). Both play on alone meanwhile, except
+//     the guest once its console is on its way. Then the host's stands too, the
+//     two consoles are joined there, and the rounds are as above.
+//   - Each console keeps its own player's options and ports on both devices: some
+//     are read only as a game loads. The guest's changed: it says so (setup), and
+//     the host starts another round.
+//   - Each player's save stays theirs: the other's is only in the memory of the
+//     console that stands for them. When it ends, both play on alone from where
+//     they are.
+//   - RESET is each player's own console's. PAUSE is the host's, as above.
+//
 // Threads: the pipe's sink runs on the network thread and only copies packets
 // into `inbox`, under `lock`. Everything else is the main thread's.
 
@@ -39,7 +56,9 @@
 #include <string>
 #include <vector>
 
+#include "cable_console.h"
 #include "libretro_host.h"
+#include "libretro_link_session.h"
 #include "libretro_rollback.h"
 #include "net_guest.h"
 #include "net_link_pipe.h"
@@ -49,8 +68,10 @@ enum class RollbackPlayStep
 {
     off,
     alone,       // host: nobody plays along; its game runs as always
+    finding,     // LINK CABLE, host: the guest's game is looked for; its own runs
+    taking,      // LINK CABLE, host: the guest's console comes in; its own runs
     waiting,     // guest: it said its game, the host's state hasn't started to come
-    sending,     // host: the state goes out, or the guest loads it; the game stands
+    sending,     // host: the state goes out, or the guest loads it; the game stands (LINK CABLE, guest: its console goes out)
     receiving,   // guest: the state comes in; the game stands
     playing,
     ended,       // guest: it is over (`end`); the game runs on alone
@@ -73,6 +94,14 @@ struct RollbackPlayInfo
     uint32_t percent = 0;        // of the state sent or received
 };
 
+// What LINK CABLE needs besides ROLLBACK's.
+struct RollbackPlayCable
+{
+    LibretroLinkSession* session = nullptr;   // the game's core is console 0 of it, and the only one
+    std::string          folder;              // the other player's console's, inside piccolo's cache
+    std::string          host_game;           // guest: the host's game on this device ("": a core that runs without one)
+};
+
 constexpr uint32_t ROLLBACK_PLAY_HASHES = 8;   // desync checks kept to compare
 
 struct RollbackPlay
@@ -81,7 +110,7 @@ struct RollbackPlay
     bool             is_host = false;
     LibretroHost*    core = nullptr;
     NetLinkPipe*     pipe = nullptr;
-    NetGuestGame     game;
+    NetGuestGame     game;                         // the room's; LINK CABLE: ours
     NetRollbackEnd   end = NetRollbackEnd::left;   // why (step ended; host: why the last guest's rounds ended)
     RollbackPlayInfo info;
 
@@ -116,12 +145,20 @@ struct RollbackPlay
     uint64_t         setup_hash = 0;        // the options and ports the round began with
     uint32_t         setup_wait = 0;        // updates until they are looked at again
 
+    // LINK CABLE.
+    bool                 cable = false;
+    LibretroLinkSession* session = nullptr;
+    CableConsole         console;           // the other player's
+    NetGuestGame         wanted;            // host, finding: the guest's game
+    std::vector<uint8_t> own_state;         // our console before the cable went in: back to it if no round is played
+    uint64_t             searching_ms = 0;  // host: the last time the guest was told it still looks
+
     // The desync check, host: both sides' hashes by slot.
     uint32_t hash_frames[2][ROLLBACK_PLAY_HASHES] = {};
     uint64_t hashes[2][ROLLBACK_PLAY_HASHES] = {};
     bool     hash_there[2][ROLLBACK_PLAY_HASHES] = {};
 
-    bool     reset_asked = false;           // host: RESET with the next pad
+    bool     reset_asked = false;           // RESET with the next pad
     bool     paused = false;                // host: it said so
     bool     host_paused = false;           // guest: the host said so
     uint64_t now_ms = 0;                    // rollback_play_update's, for the frame after it
@@ -139,19 +176,30 @@ struct RollbackPlay
 };
 
 // The host's room is live and its game runs. False (logged) if the core can't
-// (rollback_play_offered).
+// (rollback_play_offered). `cable`: a LINK CABLE room (nullptr: ROLLBACK).
 bool rollback_play_host_on(RollbackPlay* play, LibretroHost* core, NetLinkPipe* pipe, const NetGuestGame* game,
-                           uint64_t now_ms);
+                           const RollbackPlayCable* cable, uint64_t now_ms);
 // Our game runs and joins the host's. Before the core is said to the host
-// (net_client_guest_send_core), so nothing the host sends is missed.
+// (net_client_guest_send_core), so nothing the host sends is missed. `game` is
+// the one that runs here.
 bool rollback_play_guest_on(RollbackPlay* play, LibretroHost* core, NetLinkPipe* pipe, const NetGuestGame* game,
-                            uint64_t now_ms);
+                            const RollbackPlayCable* cable, uint64_t now_ms);
 // Over on this side: the other one is told (`reason`), the engine goes, a
 // guest gets its options and ports back. The sink is empty once it returns.
 void rollback_play_off(RollbackPlay* play, NetRollbackEnd reason);
 
 // Whether this core can play by ROLLBACK: its state can be kept and sent.
 bool rollback_play_offered(LibretroHost* core);
+// ...and by LINK CABLE: `core` is console 0 of `session`.
+bool rollback_play_cable_offered(LibretroLinkSession* session, LibretroHost* core);
+
+// LINK CABLE, host: the guest's game while it is looked for (step finding),
+// else nullptr; and what came of it: its path as the core gets it (out of its
+// archive; "" for a core that runs without one), or that it isn't here, which
+// ends it (game_missing).
+const NetGuestGame* rollback_play_wanted_game(const RollbackPlay* play);
+void rollback_play_game_found(RollbackPlay* play, const char* path, uint64_t now_ms);
+void rollback_play_game_missing(RollbackPlay* play, uint64_t now_ms);
 
 // Every loop, whether a frame is due or not: what arrived, what goes out.
 void rollback_play_update(RollbackPlay* play, uint64_t now_ms);
@@ -161,8 +209,8 @@ RollbackPlayFrame rollback_play_frame(RollbackPlay* play, const LibretroInputSta
 
 // Host: its game is paused, or not. The guest is told, and stands too.
 void rollback_play_set_paused(RollbackPlay* play, bool paused);
-// Host: RESET, on both at the same frame. False when it isn't playing (the app
-// resets the core as always).
+// Host (LINK CABLE: either one, its own console): RESET, on both at the same
+// frame. False when it isn't playing (the app resets the core as always).
 bool rollback_play_reset(RollbackPlay* play);
 
 // The two games are tied: no REWIND, state loads, FAST FORWARD, SLOW MOTION,
