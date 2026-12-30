@@ -79,9 +79,13 @@ static void test_check()
           "check: nothing installed has the room's core");
     check(link_join_check(&room.core, nullptr, 0, &index) == LinkJoinCore::missing, "check: no cores at all");
     check(link_join_core_usable(LinkJoinCore::same_build) && link_join_core_usable(LinkJoinCore::unverified) &&
-              !link_join_core_usable(LinkJoinCore::missing) && !link_join_core_usable(LinkJoinCore::other_build) &&
-              !link_join_core_usable(LinkJoinCore::other_version) && !link_join_core_usable(LinkJoinCore::unknown),
-          "check: only the same build and unverified can join");
+              link_join_core_usable(LinkJoinCore::other_build) && link_join_core_usable(LinkJoinCore::other_version) &&
+              !link_join_core_usable(LinkJoinCore::missing) && !link_join_core_usable(LinkJoinCore::unknown),
+          "check: any build of the core can join");
+    check(link_join_core_differs(LinkJoinCore::other_build) && link_join_core_differs(LinkJoinCore::other_version) &&
+              !link_join_core_differs(LinkJoinCore::same_build) && !link_join_core_differs(LinkJoinCore::unverified) &&
+              !link_join_core_differs(LinkJoinCore::missing) && !link_join_core_differs(LinkJoinCore::unknown),
+          "check: which ones are known to differ");
 }
 
 static void test_to_playing()
@@ -178,7 +182,11 @@ static void test_core_not_usable()
     check(join.game_path.empty() && !link_join_may_join(&join), "missing core: a game can't be picked");
     std::vector<LinkJoinInstalled> other = {installed("/cores/melondsds_libretro.so", "melonDS DS", "1.4.0", "ffff")};
     LinkJoin second = choosing(&room, &other);
-    check(second.core == LinkJoinCore::other_build && !link_join_may_pick(&second), "another build: no PICK GAME");
+    check(second.core == LinkJoinCore::other_build && second.core_path == "/cores/melondsds_libretro.so" &&
+              link_join_may_pick(&second),
+          "another build: it is used");
+    link_join_pick_game(&second, "/games/a.nds");
+    check(link_join_may_join(&second), "another build: JOIN ROOM");
 }
 
 static void test_stream_room()
@@ -324,9 +332,13 @@ static void test_take_running()
 
     std::vector<LinkJoinInstalled> other = {installed("/cores/mgba_libretro.so", "mGBA", "0.10.4", "")};
     LinkJoin old = choosing(&room, &other);
-    check(!link_join_take_running(&old, "/games/emerald.gba", NOW + 30) && old.step == LinkJoinStep::choosing &&
-              !old.took_running && old.game_path.empty(),
-          "take running: another version here, JOIN stays to say why");
+    check(link_join_take_running(&old, "/games/emerald.gba", NOW + 30) && old.took_running,
+          "take running: another version here is used too");
+    other[0].library_name = "VBA-M";
+    LinkJoin missing = choosing(&room, &other);
+    check(!link_join_take_running(&missing, "/games/emerald.gba", NOW + 30) && missing.step == LinkJoinStep::choosing &&
+              !missing.took_running && missing.game_path.empty(),
+          "take running: another core here, JOIN stays to say why");
 
     LinkJoin plain = choosing(&room, &cores);
     link_join_pick_game(&plain, "/games/emerald.gba");
@@ -373,7 +385,7 @@ static void test_prepared()
     link_join_pick_game(&changed, "/games/emerald.gba");
     link_join_ask(&changed, NOW);
     link_join_ready(&changed, NOW + 10);
-    NetGuestNetplayRoom other = room_of("mGBA", "0.11.0", "c3d4");
+    NetGuestNetplayRoom other = room_of("VBA-M", "2.1.0", "c3d4");
     link_join_room(&changed, &other, 1, NOW + 20);
     link_join_check_cores(&changed, &cores);
     check(!link_join_go_on(&changed) && changed.step == LinkJoinStep::choosing, "accepted, but on another core: it doesn't go on");

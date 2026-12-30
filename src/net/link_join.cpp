@@ -177,7 +177,12 @@ LinkJoinCore link_join_check(const NetGuestCore* host, const LinkJoinInstalled* 
 
 bool link_join_core_usable(LinkJoinCore core)
 {
-    return core == LinkJoinCore::same_build || core == LinkJoinCore::unverified;
+    return core != LinkJoinCore::unknown && core != LinkJoinCore::missing;
+}
+
+bool link_join_core_differs(LinkJoinCore core)
+{
+    return core == LinkJoinCore::other_version || core == LinkJoinCore::other_build;
 }
 
 void link_join_check_cores(LinkJoin* join, const std::vector<LinkJoinInstalled>* installed)

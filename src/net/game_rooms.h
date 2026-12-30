@@ -32,7 +32,7 @@ enum class GameRoomStatus
 {
     ready,          // its core is here, the same build (or one that can't be told apart)
     core_missing,
-    core_outdated,  // another version or build: one of the two devices needs an update
+    core_differs,   // another version or build: it can be joined, with a warning
 };
 
 struct GameRoom

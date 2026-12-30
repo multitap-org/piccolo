@@ -237,8 +237,8 @@ static Str status_text(GameRoomStatus status)
     {
     case GameRoomStatus::core_missing:
         return Str::rooms_core_missing;
-    case GameRoomStatus::core_outdated:
-        return Str::rooms_core_outdated;
+    case GameRoomStatus::core_differs:
+        return Str::rooms_core_differs;
     case GameRoomStatus::ready:
         break;
     }
@@ -1069,6 +1069,8 @@ static Str core_step_text(NetplayCoreStep step)
         return Str::join_core_unverified;
     case NetplayCoreStep::missing:
         return Str::join_core_missing;
+    case NetplayCoreStep::different:
+        return Str::join_core_different;
     case NetplayCoreStep::outdated:
         return Str::join_core_outdated;
     case NetplayCoreStep::host_outdated:
@@ -1093,10 +1095,14 @@ static void draw_core_step(const NetplayWindowState* state, bool focus, NetplayW
     row.number = 1;
     row.title = tr(state, Str::join_core);
     row.text = text;
-    row.done = join->core == NetplayCoreStep::ready || join->core == NetplayCoreStep::unverified;
+    bool downloads = join->core == NetplayCoreStep::downloading;
+    row.done = join->core == NetplayCoreStep::ready || join->core == NetplayCoreStep::unverified ||
+               (join->core_here && !downloads);
     row.button_help = tr(state, Str::join_core_help);
-    std::snprintf(text, sizeof(text), tr(state, core_step_text(join->core)), name);
-    if (join->core == NetplayCoreStep::downloading)
+    // The browser's page has its own core and no other.
+    bool other_page = state->browser && join->core == NetplayCoreStep::not_offered;
+    std::snprintf(text, sizeof(text), tr(state, other_page ? Str::join_core_other_page : core_step_text(join->core)), name);
+    if (downloads)
     {
         std::snprintf(text, sizeof(text), tr(state, join->core_here ? Str::join_core_updating : Str::join_core_installing), name,
                       static_cast<int>(join->progress * 100.0f));
@@ -1114,6 +1120,10 @@ static void draw_core_step(const NetplayWindowState* state, bool focus, NetplayW
     if (join->core == NetplayCoreStep::unverified)
     {
         retro_ui_dim_text_wrapped_at(tr(state, Str::join_core_unverified_help), 0.0f);
+    }
+    else if (join->core_here && !downloads)
+    {
+        retro_ui_dim_text_wrapped_at(tr(state, Str::join_core_different_help), 0.0f);
     }
 }
 

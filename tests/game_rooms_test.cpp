@@ -126,7 +126,7 @@ static void test_status()
     game_rooms_check(&rooms, &cores);
     check(rooms[0].status == GameRoomStatus::ready, "status: the same build");
     check(rooms[1].status == GameRoomStatus::core_missing, "status: no such core here");
-    check(rooms[2].status == GameRoomStatus::core_outdated, "status: another version");
+    check(rooms[2].status == GameRoomStatus::core_differs, "status: another version");
     cores[1].version = "1.63";
     game_rooms_check(&rooms, &cores);
     check(rooms[2].status == GameRoomStatus::ready, "status: the same version, the build not known: it can be tried");

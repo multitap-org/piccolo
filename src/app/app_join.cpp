@@ -403,7 +403,7 @@ static void take_events(App* app, uint64_t now_ms)
 }
 
 // The room's core among the installed ones: when the room is known, and again
-// every CORE_RECHECK_MS while it can't be used and NETPLAY is up.
+// every CORE_RECHECK_MS while it is missing or differs and NETPLAY is up.
 static void check_core(App* app, uint64_t now_ms)
 {
     AppJoin* join = &app->join;
@@ -412,8 +412,9 @@ static void check_core(App* app, uint64_t now_ms)
     {
         return;
     }
-    bool due = join->join.core == LinkJoinCore::unknown ||
-               (!link_join_core_usable(join->join.core) && app->netplay.window.open && now_ms - join->checked_ms >= CORE_RECHECK_MS);
+    LinkJoinCore core = join->join.core;
+    bool again = (core == LinkJoinCore::missing || link_join_core_differs(core)) && app->netplay.window.open;
+    bool due = core == LinkJoinCore::unknown || (again && now_ms - join->checked_ms >= CORE_RECHECK_MS);
     if (!due)
     {
         return;

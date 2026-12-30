@@ -223,7 +223,7 @@ static int32_t core_entry(const App* app)
 static bool room_core_wanting(const App* app)
 {
     LinkJoinCore core = app->join.join.core;
-    return core != LinkJoinCore::unknown && !link_join_core_usable(core);
+    return core == LinkJoinCore::missing || link_join_core_differs(core);
 }
 
 static void ask_for_core_list(App* app)
@@ -289,9 +289,12 @@ static NetplayCoreStep core_step(App* app, float* progress)
     case LinkJoinCore::other_build:
         break;
     }
+    // One that differs can be used as it is, whatever the downloader says.
+    bool differs = link_join_core_differs(app->join.join.core);
+    NetplayCoreStep not_offered = differs ? NetplayCoreStep::different : NetplayCoreStep::not_offered;
     if (!core_updater_available())
     {
-        return NetplayCoreStep::not_offered;
+        return not_offered;
     }
     if (app->netplay.core_get == NetplayCoreGet::installing)
     {
@@ -303,16 +306,18 @@ static NetplayCoreStep core_step(App* app, float* progress)
     }
     if (app->netplay.core_get == NetplayCoreGet::idle || updater->state != CoreUpdaterState::idle)
     {
-        return NetplayCoreStep::checking;   // (its list is on its way, or CORE MANAGER is busy)
+        // (its list is on its way, or CORE MANAGER is busy)
+        return differs ? NetplayCoreStep::different : NetplayCoreStep::checking;
     }
     if (app->netplay.core_get == NetplayCoreGet::failed)
     {
-        return NetplayCoreStep::failed;
+        // Without the list there is no telling if there is an update.
+        return differs && updater->index.entries.empty() ? NetplayCoreStep::different : NetplayCoreStep::failed;
     }
     int32_t index = core_entry(app);
     if (index < 0 || (updater->free_only && !updater->index.entries[static_cast<size_t>(index)].free))
     {
-        return NetplayCoreStep::not_offered;
+        return not_offered;
     }
     const CoreIndexEntry* entry = &updater->index.entries[static_cast<size_t>(index)];
     if (app->join.join.core == LinkJoinCore::missing)
@@ -384,7 +389,7 @@ static void fill_join(App* app, NetplayJoinState* state)
     state->room_known = join->room.core.library_name[0] != '\0';
     state->seats_free = join->prepared ? app->join.room.seats_free : 0u;
     state->core = core_step(app, &state->progress);
-    state->core_here = join->core == LinkJoinCore::other_version || join->core == LinkJoinCore::other_build;
+    state->core_here = link_join_core_differs(join->core);
     if (!join->game_path.empty())
     {
         std::snprintf(state->game, sizeof(state->game), "%s", host_fs_file_name(join->game_path.c_str()));
@@ -393,7 +398,8 @@ static void fill_join(App* app, NetplayJoinState* state)
     state->host_game = host_game(app);
     state->other_host_game = app->join.other_host_game;
     state->may_pick = link_join_may_pick(join);
-    state->may_join = link_join_may_ask(join, now_ms) || link_join_may_join(join);
+    state->may_join = state->core != NetplayCoreStep::downloading &&
+                      (link_join_may_ask(join, now_ms) || link_join_may_join(join));
     state->asking = join->asking;
     if (join->asking)
     {

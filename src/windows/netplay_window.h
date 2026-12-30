@@ -94,10 +94,11 @@ enum class NetplayCoreStep
     ready,
     unverified,      // it can be used, but a build id is unknown
     missing,         // INSTALL
-    outdated,        // UPDATE
-    host_outdated,   // this device has the newest: the host is the one to update
-    not_offered,     // missing or another build, and CORE MANAGER doesn't have it
-    running,         // it needs an update, and the game that runs uses it
+    different,       // another version or build than the host's: it can be used, with a warning
+    outdated,        // ...and there is an update: UPDATE
+    host_outdated,   // ...and it is the newest: the host's is older
+    running,         // ...and there is an update, but the game that runs uses it
+    not_offered,     // missing, and CORE MANAGER doesn't have it
     downloading,
     failed,          // the download didn't work: it can be tried again
 };
@@ -120,7 +121,7 @@ struct NetplayJoinState
     NetGuestNetplayRoom room;
     uint32_t         seats_free = 0;          // as the list said (0: not known)
     NetplayCoreStep  core = NetplayCoreStep::checking;
-    bool             core_here = false;       // some build of it is installed: UPDATE, not INSTALL
+    bool             core_here = false;       // installed, but not the host's build: UPDATE, not INSTALL, and a warning
     float            progress = 0.0f;         // downloading: 0..1
     char             game[256] = {};          // the game picked, its file's name ("": none yet)
     bool             other_game = false;      // the one just picked isn't the ROLLBACK room's

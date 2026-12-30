@@ -92,14 +92,10 @@ void game_rooms_check(std::vector<GameRoom>* rooms, const std::vector<LinkJoinIn
         GameRoom* room = &(*rooms)[i];
         int32_t index = -1;
         LinkJoinCore core = link_join_check(&room->core, installed->data(), installed->size(), &index);
-        room->status = GameRoomStatus::core_outdated;
-        if (link_join_core_usable(core))
+        room->status = link_join_core_usable(core) ? GameRoomStatus::ready : GameRoomStatus::core_missing;
+        if (link_join_core_differs(core))
         {
-            room->status = GameRoomStatus::ready;
-        }
-        else if (core == LinkJoinCore::missing)
-        {
-            room->status = GameRoomStatus::core_missing;
+            room->status = GameRoomStatus::core_differs;
         }
     }
 }

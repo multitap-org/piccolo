@@ -456,8 +456,8 @@ void guest_netplay_event(App* app, const NetAccessEvent* event, const char* name
         SDL_Log("Network: guest \"%s\" linked as %s %u (%s %s%s)", who,
                 rollback ? "player" : "console", static_cast<unsigned>(event->netplay_seat + 1u),
                 event->netplay_core.library_name, event->netplay_core.version,
-                event->netplay_check == NetGuestCoreCheck::unverified ? ", build unverified" : "");
-        Str text = event->netplay_check == NetGuestCoreCheck::unverified ? Str::status_netplay_unverified
+                event->netplay_check != NetGuestCoreCheck::same_build ? ", not known to be our build" : "");
+        Str text = event->netplay_check != NetGuestCoreCheck::same_build ? Str::status_netplay_unverified
                                                                          : Str::status_netplay_joined;
         if (rollback)
         {
@@ -479,10 +479,6 @@ void guest_netplay_event(App* app, const NetAccessEvent* event, const char* name
         if (event->guest_bye == NetGuestBye::netplay_core)
         {
             text = Str::status_netplay_refused_core;
-        }
-        else if (event->guest_bye == NetGuestBye::netplay_build)
-        {
-            text = Str::status_netplay_refused_build;
         }
         SDL_Log("Network: guest \"%s\" refused (bye %d; it said %s %s)", who, static_cast<int>(event->guest_bye),
                 event->netplay_core.library_name, event->netplay_core.version);

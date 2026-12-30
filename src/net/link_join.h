@@ -74,8 +74,8 @@ enum class LinkJoinCore
     same_build,      // installed, the same build as the host's
     unverified,      // installed, the same name and version, a build id unknown (a core installed by hand): a warning
     missing,         // no installed core has the room's library_name
-    other_version,   // installed, another version (refused by the host)
-    other_build,     // installed, another build (refused by the host)
+    other_version,   // installed, another version: a warning (Andrés, 2026-12-30), a host of before that refuses it
+    other_build,     // installed, another build: the same
 };
 
 // Why a join ended.
@@ -107,9 +107,9 @@ struct LinkJoin
     uint64_t            step_ms = 0;            // when the step began
     NetGuestNetplayRoom room;                   // the host's room (choosing on)
     uint8_t             seat = 0;               // our netpacket client id (our console is seat + 1)
-    bool                unverified = false;     // the host took our core with a build id unknown
+    bool                unverified = false;     // the host took our core without it being the same build
     LinkJoinCore        core = LinkJoinCore::unknown;
-    std::string         core_path;              // the installed core that matches (same_build or unverified)
+    std::string         core_path;              // the installed core that is used ("" = none: unknown or missing)
     std::string         game_path;              // the game picked ("" = none yet)
     bool                host_game_here = false; // LINK CABLE: this device has the host's game too (the app looks: game_finder.h)
     bool                took_running = false;   // the game already ran: joined with it, not started (link_join_take_running)
@@ -152,8 +152,10 @@ LinkJoinCore link_join_check(const NetGuestCore* host, const LinkJoinInstalled* 
                              int32_t* index);
 // The check for the room, while preparing or choosing: `core` and `core_path` set.
 void link_join_check_cores(LinkJoin* join, const std::vector<LinkJoinInstalled>* installed);
-// The check lets this device join (same_build or unverified).
+// The check lets this device join (any build of the room's core).
 bool link_join_core_usable(LinkJoinCore core);
+// It is here, but known not to be the host's: worth an update.
+bool link_join_core_differs(LinkJoinCore core);
 
 // SELECT GAME is offered (preparing or choosing, the core usable); the game picked.
 bool link_join_may_pick(const LinkJoin* join);
