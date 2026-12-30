@@ -30,6 +30,9 @@ on:
       cores_ref:
         description: Branch of multitap-org/cores to take the cores from
         default: main
+      only_cores:
+        description: To try some cores, only these (sameboy and snes9x are always built, the checks open them)
+        default: ""
   workflow_call:
 
 env:
@@ -75,9 +78,14 @@ jobs:
           ref: ${{ inputs.cores_ref || 'main' }}
           path: cores-src
       - name: Cores repository
+        env:
+          ONLY_CORES: ${{ inputs.only_cores }}
         run: |
           git -C cores-src submodule update --init --depth 1 deps/libretro-common
           echo "MULTITAP_CORES_DIR=$PWD/cores-src" >> "$GITHUB_ENV"
+          if [ -n "$ONLY_CORES" ]; then
+            echo "MULTITAP_WEB_CORES=sameboy snes9x $ONLY_CORES" >> "$GITHUB_ENV"
+          fi
           echo "cores-src at $(git -C cores-src rev-parse --short HEAD): $(MULTITAP_CORES_DIR=$PWD/cores-src web/web-cores.sh | tr '\n' ' ')"
 
       # Ninja; the Vulkan headers (web/build.sh: frontends-common's headers name
@@ -111,6 +119,12 @@ jobs:
           ref: ${{ github.ref_type == 'tag' && 'main' || 'dev' }}
           path: piccoletto-src
           submodules: recursive
+
+      # The link cable's consoles: the core linked once per console (web/build.sh).
+      - name: Linked core copies share nothing
+        run: |
+          . "$HOME/emsdk/emsdk_env.sh"
+          deps/libretro/host-libretro/tests/linked_core_copy_test.sh
 
       - name: Build and package
         run: |

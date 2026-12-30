@@ -60,3 +60,14 @@ const char* bundled_files_linked_core()
 {
     return "";
 }
+
+uint32_t bundled_files_linked_consoles()
+{
+    return 0;
+}
+
+const char* bundled_files_console_core(uint32_t console)
+{
+    (void)console;
+    return "";
+}

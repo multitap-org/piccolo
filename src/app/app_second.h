@@ -32,7 +32,9 @@
 // libretro cores are one global instance per loaded library: a second dlopen
 // of the same file shares the first one's globals. So each console loads a
 // real copy of the core file (another inode), made in piccolo's cache folder
-// and deleted when it stops.
+// and deleted when it stops. The browser build loads no libraries: its program
+// has the core linked in once per console, with other names in each copy
+// (libretro_linked_core.h, web/build.sh), and a console opens its own.
 //
 // A console's own thread is link_console.h; going to a device away and
 // coming back, link_away.h. The main thread stops a console between two game

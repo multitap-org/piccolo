@@ -10,6 +10,7 @@
 #include "app.h"
 #include "app_game.h"
 #include "app_views.h"
+#include "bundled_files.h"
 #include "host_fs.h"
 #include "libretro_host.h"
 #include "link_away.h"
@@ -88,6 +89,13 @@ static bool copy_core(App* app, LinkConsole* one)
     app->second.copies_made++;
     std::string copy = folder + "/" + std::to_string(one->link_console) + "-" + std::to_string(app->second.copies_made) +
                        "-" + host_fs_file_name(core_path);
+    if (bundled_files_linked_consoles() != 0)
+    {
+        // The browser: the core's copies are in the program, one per console,
+        // each opened by its own name. The session never gives a running
+        // console's number to another, so nor does its copy.
+        copy = folder + "/" + bundled_files_console_core(one->link_console + 1);
+    }
     if (!host_fs_copy(core_path, copy.c_str()))
     {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Link console: could not copy %s to %s", core_path, copy.c_str());
@@ -431,7 +439,9 @@ bool app_second_supported(const App* app)
     // (EXT_GET_DIRECT_LINK: the test cores take it instead of the bus).
     bool cable = app->second.leader.interface_given || app->second.leader.netpacket_given ||
                  (app->second.session_made && libretro_link_session_follower_run(&app->second.session) == LibretroLinkRun::turns);
-    return app->second.experimental && !app->second.netplay && app->second.session_made && game_running(app) && cable;
+    bool one_core = bundled_files_linked_consoles() == 1;   // a browser page whose core was linked for the game only
+    return app->second.experimental && !app->second.netplay && app->second.session_made && game_running(app) && cable &&
+           !one_core;
 }
 
 uint32_t app_second_max_consoles(const App* app)
@@ -447,6 +457,12 @@ uint32_t app_second_max_consoles(const App* app)
     if (libretro_link_session_follower_run(&app->second.session) == LibretroLinkRun::turns)
     {
         cable = LINK_CONSOLES_UNSAID;
+    }
+    // The browser: no more than the copies of the core in the program.
+    uint32_t linked = bundled_files_linked_consoles();
+    if (linked != 0 && cable > linked)
+    {
+        cable = linked;
     }
     return cable < APP_LINK_CONSOLES_MAX ? cable : APP_LINK_CONSOLES_MAX;
 }

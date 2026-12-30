@@ -16,6 +16,9 @@
 # (main, legacy, experimental).
 # file: the core's file name without _libretro, its name in a netplay room.
 #
+# MULTITAP_WEB_CORES="mgba-link sameboy": only those of them, to try a few
+# (web.yml's only_cores). Never set for a build that is published.
+#
 # The cores repository: MULTITAP_CORES_DIR (CI: its main, checked out next to
 # this one), or deps/cores.
 
@@ -48,6 +51,12 @@ fi
 for cfg in "$cores_dir"/cores/*/core.cfg; do
     pad=$(cfg_get "$cfg" web)
     [ -n "$pad" ] || continue
+    if [ -n "${MULTITAP_WEB_CORES:-}" ]; then
+        case " $MULTITAP_WEB_CORES " in
+            *" $(basename "$(dirname "$cfg")") "*) ;;
+            *) continue ;;
+        esac
+    fi
     case "$(cfg_get "$cfg" type)" in
         legacy) rank=2 ;;
         experimental) rank=3 ;;

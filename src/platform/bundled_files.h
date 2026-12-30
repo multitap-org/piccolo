@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 // Files that come inside piccolo's package, found where each platform puts them.
@@ -36,3 +37,14 @@ const char* bundled_files_folder_name();
 // this page's program ("sameboy_libretro.so"); its folder is shared with the
 // other cores' pages, so RECENT shows only this core's games. Elsewhere "".
 const char* bundled_files_linked_core();
+
+// The link cable's consoles (app_second.h) each need a core with global
+// variables of its own. Where cores are files, each loads a copy of the file.
+// The browser's program has the core linked in, once per console it can run.
+//
+// How many consoles this program has the core for, the game's included: 1 in
+// a page whose core can't be linked. 0 where cores are files: any number.
+uint32_t bundled_files_linked_consoles();
+// The file name that opens console `console`'s linked copy (2 up). Elsewhere,
+// or without a copy for it, "".
+const char* bundled_files_console_core(uint32_t console);

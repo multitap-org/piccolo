@@ -31,3 +31,14 @@ const char* bundled_files_linked_core()
 {
     return PICCOLO_LINKED_CORE_FILE;
 }
+
+uint32_t bundled_files_linked_consoles()
+{
+    return libretro_linked_core_consoles();
+}
+
+const char* bundled_files_console_core(uint32_t console)
+{
+    const char* file = libretro_linked_core_file(console);
+    return file != nullptr ? file : "";
+}

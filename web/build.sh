@@ -26,6 +26,8 @@
 # Overridable from the environment:
 #   BUILD_TYPE   CMake build type (default Release)
 #   CORE_ARCHIVE the core's static archive (default: <core>'s, from web/build-core.sh)
+#   CORE_CONSOLES  how many of the link cable's consoles the page can run, 1 to 4
+#                (default: core.cfg web_consoles=, or 1). The core is linked once per console
 #   CORE_FILE    the file name it answers to (default: core.cfg file= + _libretro.so,
 #                the desktop's name, e.g. mednafen_pce_libretro.so)
 
@@ -40,10 +42,19 @@ wasm_build="$build/piccolo"   # shared by every core (see the top)
 wasm_out="$build/wasm/$core"
 BUILD_TYPE=${BUILD_TYPE:-Release}
 CORE_ARCHIVE=${CORE_ARCHIVE:-$build/cores/${core}_libretro_emscripten.a}
+core_cfg="${MULTITAP_CORES_DIR:-$root/deps/cores}/cores/$core/core.cfg"
 if [ -z "${CORE_FILE:-}" ]; then
-    file=$(sed -n 's/^file=//p' "${MULTITAP_CORES_DIR:-$root/deps/cores}/cores/$core/core.cfg" 2>/dev/null | head -n 1)
+    file=$(sed -n 's/^file=//p' "$core_cfg" 2>/dev/null | head -n 1)
     CORE_FILE=${file:-$core}_libretro.so
 fi
+if [ -z "${CORE_CONSOLES:-}" ]; then
+    CORE_CONSOLES=$(sed -n 's/^web_consoles=//p' "$core_cfg" 2>/dev/null | head -n 1)
+    CORE_CONSOLES=${CORE_CONSOLES:-1}
+fi
+case "$CORE_CONSOLES" in
+    [1-4]) ;;
+    *) echo "web/build.sh: $core: 1 to 4 consoles, not '$CORE_CONSOLES' (web_consoles=)" >&2; exit 1 ;;
+esac
 if [ ! -f "$CORE_ARCHIVE" ]; then
     echo "web/build.sh: no core archive at $CORE_ARCHIVE (run web/build-core.sh $core first)" >&2
     exit 1
@@ -79,6 +90,23 @@ mkdir -p "$vulkan_include"
 ln -sfn "$vulkan_headers/vulkan" "$vulkan_include/vulkan"
 ln -sfn "$vulkan_headers/vk_video" "$vulkan_include/vk_video"
 
+# The link cable's consoles (src/app/app_second.h). A core keeps its console in
+# global variables, and a page can't load it a second time as the desktop
+# does, so it is linked once per console. The core as one object, then a
+# copy for consoles 2, 3 and 4 with console<N>_ before every name it defines.
+core_copies=""
+if [ "$CORE_CONSOLES" -gt 1 ]; then
+    whole="$build/cores/$core-whole.o"
+    "$(em-config LLVM_ROOT)/wasm-ld" -r --whole-archive "$CORE_ARCHIVE" -o "$whole"
+    console=2
+    while [ "$console" -le "$CORE_CONSOLES" ]; do
+        copy="$build/cores/$core-console$console.o"
+        python3 "$root/deps/libretro/host-libretro/tools/linked_core_copy.py" "$whole" "console${console}_" "$copy"
+        core_copies="${core_copies:+$core_copies;}$copy"
+        console=$((console + 1))
+    done
+fi
+
 # piccolo. -pthread on every file: a threaded wasm needs all its objects
 # built with atomics (SDL's own build adds it with SDL_PTHREADS).
 emcmake cmake -S "$root" -B "$wasm_build" -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
@@ -86,7 +114,8 @@ emcmake cmake -S "$root" -B "$wasm_build" -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TY
     -DSDL_PTHREADS=ON \
     -DMULTITAP_GPU_VULKAN=OFF -DMULTITAP_BUILD_TESTS=OFF -DMULTITAP_PICCOLO_DIR= \
     -DMULTITAP_STRINGS_GENERATOR="$generator" \
-    -DPICCOLO_LINKED_CORE="$CORE_ARCHIVE" -DPICCOLO_LINKED_CORE_FILE="$CORE_FILE"
+    -DPICCOLO_LINKED_CORE="$CORE_ARCHIVE" -DPICCOLO_LINKED_CORE_FILE="$CORE_FILE" \
+    -DPICCOLO_LINKED_CORE_COPIES="$core_copies"
 cmake --build "$wasm_build" --target piccolo
 
 mkdir -p "$wasm_out"
