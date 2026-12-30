@@ -124,7 +124,10 @@ constexpr const char* PICCOLO_NET_USER_NAME = "net_user_name";   // who plays he
 constexpr const char* PICCOLO_MINIMIZE_TO_TRAY = "minimize_to_tray";
 constexpr const char* PICCOLO_TRAY_MUTE = "tray_mute";
 constexpr const char* PICCOLO_TRAY_RESTORE = "tray_restore";
-// NETPLAY's PLAYERS and SPECTATORS, as last left there (no rows in SETTINGS).
+// HOST THIS GAME's MODE (GuestSessionMode's order), ROOM, PLAYERS and
+// SPECTATORS, as last picked there (Andrés, 2026-12-30; no rows in SETTINGS).
+constexpr const char* PICCOLO_GUEST_MODE = "guest_mode";
+constexpr const char* PICCOLO_GUEST_PUBLIC = "guest_public";
 constexpr const char* PICCOLO_GUEST_PLAYERS = "guest_players";
 constexpr const char* PICCOLO_GUEST_SPECTATORS = "guest_spectators";
 constexpr const char* PICCOLO_NET_INTERNET = "net_internet";   // paired devices from outside, through the beacon

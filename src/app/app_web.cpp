@@ -582,11 +582,13 @@ static void follow_invite(App* app)
         return;
     }
     guest_prepare(app);
-    guest_session_set_seats(session, nullptr, 2, 0);   // (not saved: PLAYERS and SPECTATORS stay as left)
+    // A stream for the friend who gets the link, not on the public list. (Not saved: the room's options stay as picked.)
+    guest_session_set_seats(session, nullptr, 2, 0);
+    session->mode = GuestSessionMode::stream;
+    session->want_public = false;
     app->guest.beside = true;
     NetplayRoomAction action;
     action.press = NetplayRoomPress::create;
-    action.public_changed = true;   // PRIVATE: it's for the friend who gets the link
     guest_apply(app, &action);
     session->copy_when_ready = false;   // the page takes it, not the clipboard
     shell->invite = false;

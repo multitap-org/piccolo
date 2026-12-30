@@ -5,7 +5,7 @@
 // show_fps (SHOW FPS, a switch) moved into STATISTICS: on = DETAILED.
 // experimental_features (one switch) became a check per experimental feature:
 // on turns them all on.
-// Also that MENU > DEBUG > SNOW is kept in the file.
+// Also that MENU > DEBUG > SNOW and NETPLAY's MODE and ROOM are kept in the file.
 //
 // Usage: piccolo_settings_upgrade_test <scratch directory>
 // Exit code 0 = all checks passed. Each failure is printed.
@@ -14,6 +14,7 @@
 #include <cstring>
 #include <string>
 
+#include "guest_session.h"
 #include "host_fs.h"
 #include "piccolo_settings.h"
 #include "test_check.h"
@@ -73,6 +74,33 @@ static void test_debug_snow(const std::string& path)
     check(std::strcmp(settings_get(&again, PICCOLO_DEBUG_SNOW, nullptr), "off") == 0, "saved by its key");
 }
 
+// So are the options of HOST THIS GAME, each mode by its own name.
+static void test_netplay_room(const std::string& path)
+{
+    const char* names[] = {"stream", "passthrough", "rollback", "link_cable"};
+    const GuestSessionMode modes[] = {GuestSessionMode::stream, GuestSessionMode::link, GuestSessionMode::rollback,
+                                      GuestSessionMode::link_cable};
+    for (uint32_t i = 0; i < 4; i++)
+    {
+        Settings settings;
+        check(load(&settings, path, ""), "an empty file loads");
+        check(settings_get_enum(&settings, PICCOLO_GUEST_MODE) == static_cast<uint32_t>(GuestSessionMode::stream) &&
+                  !settings_get_bool(&settings, PICCOLO_GUEST_PUBLIC),
+              "nothing picked: STREAM, PRIVATE");
+        settings_set_enum(&settings, SettingLayer::global, PICCOLO_GUEST_MODE, static_cast<uint32_t>(modes[i]));
+        settings_set_bool(&settings, SettingLayer::global, PICCOLO_GUEST_PUBLIC, true);
+        check(piccolo_settings_save(&settings, path.c_str()), "the room's options are saved");
+
+        Settings again;
+        check(settings_init(&again, piccolo_settings_table(), piccolo_settings_count()) && settings_load(&again, path.c_str()),
+              "and load again");
+        check(static_cast<GuestSessionMode>(settings_get_enum(&again, PICCOLO_GUEST_MODE)) == modes[i] &&
+                  std::strcmp(settings_get(&again, PICCOLO_GUEST_MODE, nullptr), names[i]) == 0 &&
+                  settings_get_bool(&again, PICCOLO_GUEST_PUBLIC),
+              "the same MODE, by its name, and PUBLIC");
+    }
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -86,6 +114,7 @@ int main(int argc, char** argv)
 
     test_latency_presets(path);
     test_debug_snow(path);
+    test_netplay_room(path);
 
     Settings settings;
     check(load(&settings, path, "display_native_panel = true\n"), "a file with the old key loads");
