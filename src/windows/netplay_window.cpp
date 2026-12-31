@@ -521,7 +521,7 @@ static void draw_stream_seats(const NetplayWindowState* state, NetplayWindowActi
 static void draw_host_game(NetplayWindow* window, const NetplayWindowState* state, NetplayWindowAction* action)
 {
     const GuestSession* session = state->session;
-    if (!retro_ui_section_header_side("netplay_host", tr(state, Str::guests_host_game), session->title, true))
+    if (!retro_ui_section_header("netplay_host", tr(state, Str::guests_host_game), true))
     {
         return;
     }
@@ -813,13 +813,7 @@ static void draw_failures(const NetplayWindowState* state)
 static void draw_our_room(NetplayWindow* window, const NetplayWindowState* state, NetplayWindowAction* action)
 {
     const GuestSession* session = state->session;
-    char side[384] = {};
-    join_texts(session->title, side, sizeof(side));
-    join_texts(tr(state, netplay_room_mode_name(session->live_mode)), side, sizeof(side));
-    char listed[96] = {};
-    netplay_room_listed(session, &state->room, listed, sizeof(listed));
-    join_texts(listed, side, sizeof(side));
-    if (!retro_ui_section_header_side("netplay_room", tr(state, Str::guests_your_room), side, true))
+    if (!retro_ui_section_header("netplay_room", tr(state, Str::guests_your_room), true))
     {
         return;
     }
@@ -938,10 +932,7 @@ static void draw_their_room(NetplayWindow* window, const NetplayWindowState* sta
     const NetplayGuestState* guest = &state->guest;
     char title[128] = {};
     host_title(state, Str::guest_room_title, Str::guests_room, guest->host, title, sizeof(title));
-    char side[384] = {};
-    join_texts(guest->room.game.name, side, sizeof(side));
-    join_texts(tr(state, netplay_room_wire_mode_name(guest->room.mode)), side, sizeof(side));
-    if (!retro_ui_section_header_side("netplay_their_room", title, side, true))
+    if (!retro_ui_section_header("netplay_their_room", title, true))
     {
         return;
     }

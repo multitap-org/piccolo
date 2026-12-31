@@ -19,7 +19,7 @@
 //   |  LOCAL GAME ROOMS                                               |
 //   |  --                                                             |
 //   |  [ JOIN ROOM                                                  ] |
-//   |  v HOST THIS GAME                               POKEMON EMERALD |
+//   |  v HOST THIS GAME                                               |
 //   |  MODE  [ STREAM ][ ROLLBACK ][ LINK CABLE ][ PASSTHROUGH ]      |
 //   |  ROOM  [ PRIVATE ][ PUBLIC ]                                    |
 //   |  [ CREATE ROOM                                                ] |
@@ -37,6 +37,9 @@
 //   (HOST'S GAME). An invite link opens this section directly.
 // - ROOM: who is in, the host's and the guests' alike. COPY LINK, SHOW QR (a
 //   window of its own, INVITE) and CLOSE ROOM for the host; LEAVE ROOM for a guest.
+//
+// Only JOINING's title says the room's game and mode beside it: the host and
+// the players in it know them already (Andrés, 2026-12-31).
 //
 // Closing the window keeps a room open, and stops a join that isn't in yet.
 //
