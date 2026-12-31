@@ -474,6 +474,53 @@ static bool draw_card_upright(const CoresWindowState* state, int32_t index, floa
     return draw_buttons(state, index, status, width, action);
 }
 
+// Whether a listed core has the system picked.
+static bool system_listed(const CoresWindow* window, const CoresWindowState* state)
+{
+    const std::vector<CoreIndexEntry>* entries = &state->updater->index.entries;
+    for (size_t i = 0; i < entries->size(); i++)
+    {
+        if (core_update_all_has_system(&(*entries)[i], window->system.c_str()) &&
+            core_update_all_listed(&state->show, state->updater, static_cast<int32_t>(i)))
+        {
+            return true;
+        }
+    }
+    return entries->empty();   // (no list yet, or it is coming again: the pick stays)
+}
+
+// SYSTEM: ALL SYSTEMS, then the ones the listed cores have.
+static void draw_system(CoresWindow* window, const CoresWindowState* state)
+{
+    const Localization* strings = state->strings;
+    if (!window->system.empty() && !system_listed(window, state))
+    {
+        window->system.clear();   // a SHOW switch, or REMOVE, took its last core
+    }
+    const char* all = piccolo_text(strings, Str::cores_all_systems);
+    retro_ui_label(piccolo_text(strings, Str::cores_system));
+    retro_ui_same_line();
+    retro_ui_next_width(retro_ui_width_left());
+    if (!retro_ui_begin_choice("system", window->system.empty() ? all : window->system.c_str()))
+    {
+        return;
+    }
+    core_update_all_systems(&state->show, state->updater, &window->systems);
+    if (retro_ui_choice_item(0, all, window->system.empty()))
+    {
+        window->system.clear();
+    }
+    for (size_t i = 0; i < window->systems.size(); i++)
+    {
+        const std::string* system = &window->systems[i];
+        if (retro_ui_choice_item(static_cast<uint32_t>(i + 1), system->c_str(), window->system == *system))
+        {
+            window->system = *system;
+        }
+    }
+    retro_ui_end_choice();
+}
+
 static void draw_list(CoresWindow* window, const CoresWindowState* state, float block, float height,
                       CoresWindowAction* action)
 {
@@ -486,7 +533,8 @@ static void draw_list(CoresWindow* window, const CoresWindowState* state, float 
     for (size_t i = 0; i < updater->index.entries.size(); i++)
     {
         int32_t index = static_cast<int32_t>(i);
-        if (!core_update_all_listed(&state->show, updater, index))
+        if (!core_update_all_listed(&state->show, updater, index) ||
+            !core_update_all_has_system(&updater->index.entries[i], window->system.c_str()))
         {
             continue;
         }
@@ -502,7 +550,10 @@ static void draw_list(CoresWindow* window, const CoresWindowState* state, float 
         retro_ui_end_card(focused);
         retro_ui_pop_id();
     }
-    draw_unusable(state);
+    if (window->system.empty())
+    {
+        draw_unusable(state);
+    }
     retro_ui_end_list();
 }
 
@@ -616,6 +667,7 @@ void cores_window_draw(CoresWindow* window, const CoresWindowState* state, Retro
         }
         else
         {
+            draw_system(window, state);
             // The list takes what's left above the buttons and the status,
             // measured last frame (the first frame guesses 4 lines).
             float line = retro_ui_line_step();

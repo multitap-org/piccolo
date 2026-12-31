@@ -146,9 +146,13 @@ static void connected_help(const NetWindowState* state, const NetWindowPeer* ent
     if (entry->has_stats && used < size)
     {
         const NetLinkStats* stats = &entry->stats;
-        used += static_cast<size_t>(std::snprintf(out + used, size - used, "%s%u MS, %s %u MS, %s %.0f%%",
-                                                  used > 0 ? "\n" : "", stats->round_trip_ms,
-                                                  piccolo_text(strings, Str::net_jitter), stats->jitter_ms,
+        char ping[32];
+        char jitter[32];
+        std::snprintf(ping, sizeof(ping), piccolo_text(strings, Str::rooms_ms), stats->round_trip_ms);
+        std::snprintf(jitter, sizeof(jitter), piccolo_text(strings, Str::rooms_ms), stats->jitter_ms);
+        used += static_cast<size_t>(std::snprintf(out + used, size - used, "%s%s, %s %s, %s %.0f%%",
+                                                  used > 0 ? "\n" : "", ping,
+                                                  piccolo_text(strings, Str::net_jitter), jitter,
                                                   piccolo_text(strings, Str::net_loss),
                                                   static_cast<double>(stats->loss) * 100.0));
     }
@@ -218,7 +222,7 @@ static bool draw_connection_card(const DeviceColumns* columns, const NetWindowSt
     if (entry != nullptr && entry->has_stats)
     {
         char ping[32];
-        std::snprintf(ping, sizeof(ping), "%u MS", entry->stats.round_trip_ms);
+        std::snprintf(ping, sizeof(ping), piccolo_text(strings, Str::rooms_ms), entry->stats.round_trip_ms);
         retro_ui_dim_text(ping, tooltip);
         retro_ui_set_cursor_x(x);
     }

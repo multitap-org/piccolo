@@ -160,6 +160,36 @@ static void test_unusable_texts()
           "NOT A USABLE CORE is host-libretro's too");
 }
 
+// SYSTEM's list: each system once, by name, of the listed cores only.
+static void test_systems()
+{
+    CoreUpdater updater;
+    CoreIndexEntry one;
+    one.file = "one_libretro.so";
+    one.free = true;
+    one.systems = "Game Boy|Game Boy Color";
+    updater.index.entries.push_back(one);
+    one.file = "two_libretro.so";
+    one.systems = "Game Boy Advance|Game Boy";
+    updater.index.entries.push_back(one);
+    one.file = "old_libretro.so";
+    one.type = CoreType::legacy;
+    one.systems = "NES";
+    updater.index.entries.push_back(one);
+    CoresShow show;
+    std::vector<std::string> systems;
+    core_update_all_systems(&show, &updater, &systems);
+    check(systems.size() == 3 && systems[0] == "Game Boy" && systems[1] == "Game Boy Advance" && systems[2] == "Game Boy Color",
+          "systems: each once, by name, without a hidden core's");
+    show.legacy = true;
+    core_update_all_systems(&show, &updater, &systems);
+    check(systems.size() == 4 && systems[3] == "NES", "systems: the hidden core's once it is listed");
+    const CoreIndexEntry* first = &updater.index.entries[0];
+    check(core_update_all_has_system(first, "Game Boy") && core_update_all_has_system(first, "Game Boy Color"), "a core has both its systems");
+    check(!core_update_all_has_system(first, "Game Boy Advance") && !core_update_all_has_system(first, "Game"), "...and no part of a name");
+    check(core_update_all_has_system(first, ""), "ALL SYSTEMS: every core");
+}
+
 int main(int argc, char** argv)
 {
     std::string scratch = argc > 1 ? argv[1] : "core_update_all_test";
@@ -225,6 +255,7 @@ int main(int argc, char** argv)
     check(core_update_all_next(&none, &small, "a_libretro.so") == -1, "nothing left: -1");
 
     // The job.
+    test_systems();
     CoreUpdateAll job;
     check(!job.active, "a job starts stopped");
     small.message_is_error = true;

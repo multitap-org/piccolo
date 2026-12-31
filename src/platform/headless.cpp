@@ -1,5 +1,7 @@
 #include "headless.h"
 
+#include <clocale>
+
 #include <SDL3/SDL.h>
 
 // The tray's entries call back on the main thread (while SDL pumps events):
@@ -20,6 +22,10 @@ static SDL_Tray* create_tray(Headless* headless, const AppShellIcon* icon, const
         surface = io != nullptr ? SDL_LoadPNG_IO(io, true) : nullptr;
     }
     SDL_Tray* tray = SDL_CreateTray(surface, tooltip);
+    // GTK, which the Linux tray starts, takes the process to the user's locale.
+    // piccolo writes and reads its numbers with a decimal point in any
+    // language: with a comma, what it saves now would be misread at its next start.
+    std::setlocale(LC_NUMERIC, "C");
     if (surface != nullptr)
     {
         SDL_DestroySurface(surface);   // the tray keeps its own copy

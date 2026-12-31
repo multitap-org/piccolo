@@ -2,8 +2,8 @@
 
 // A netplay room joined (Andrés, 2026-12-28 and 29): picked from NETPLAY's
 // GAME ROOMS (app_join_prepare: this device gets ready, then asks its host) or
-// by its invite link, which handle_links (app_guest.cpp) hands over
-// (app_join_link; no EXPERIMENTAL check needed). The connection is a guest
+// by its invite link, which app_join_handle_links hands to
+// app_join_link (no EXPERIMENTAL check needed). The connection is a guest
 // NetClientService (frontends-common), its process net/link_join.h; NETPLAY
 // shows it (app_netplay.h). Once our game runs with the room's core, it goes
 // over the connection as the client of our seat (net/netplay_link.h, or
@@ -42,6 +42,8 @@ struct AppJoin
     bool             take_running = false;   // the browser's join panel: join with the game that runs (app_join_link_running)
 };
 
+// piccolo:// links handed to piccolo, once per loop: an invite link among them.
+void app_join_handle_links(App* app);
 bool app_join_link(App* app, const NetGuestLink* link, const char* beacon);
 bool app_join_link_running(App* app, const NetGuestLink* link, const char* beacon);
 void app_join_prepare(App* app, const GameRoom* room);

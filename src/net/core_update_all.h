@@ -20,6 +20,8 @@
 // opening the window again) stops it.
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "core_catalog.h"
 #include "core_updater.h"
@@ -41,6 +43,11 @@ struct CoreUpdateAll
 
 // Is `entry` (an index into the updater's entries) in the list?
 bool core_update_all_listed(const CoresShow* show, const CoreUpdater* updater, int32_t entry);
+
+// Whether a core has `system` among its own ("Game Boy|Game Boy Color"); "" is every system.
+bool core_update_all_has_system(const CoreIndexEntry* entry, const char* system);
+// The systems the listed cores have, each once, by name.
+void core_update_all_systems(const CoresShow* show, const CoreUpdater* updater, std::vector<std::string>* systems);
 
 // The next core UPDATE ALL installs: listed, with an update, not the running
 // core, free when the updater is free_only. -1 = none left.

@@ -34,11 +34,11 @@
 // still going.
 //
 // MODE (EXPERIMENTAL FEATURES > NETPLAY; Andrés, 2026-12-28): STREAM is the
-// above, guests in piccoletto. LINK makes the link a netplay room
-// (net_access_guest_set_netplay): each guest runs its own console of the
+// above, guests in piccoletto. PASSTHROUGH (`link`) makes the link a netplay
+// room (net_access_guest_set_netplay): each guest runs its own console of the
 // core on its own device, with its own game and save, and the cores'
 // netpacket crosses the network (the app hands it to host-libretro:
-// app_guest.cpp). LINK is offered only while NETPLAY is on and the running
+// app_guest.cpp). It is offered only while NETPLAY is on and the running
 // core gave the netpacket interface (guest_session_offered); a room
 // takes NET_GUEST_NETPLAY_SEATS guests, piccolo only. ROLLBACK (Andrés,
 // 2026-12-29) is a netplay room too, for one more player: the host's game
@@ -172,6 +172,8 @@ bool guest_session_list_public(GuestSession* session, NetAccess* access, const B
 GuestSessionOffer guest_session_offered(bool netplay_feature, bool core_netpacket, bool core_states, bool core_cable);
 // A netplay room's mode, as the wire says it, and back (STREAM is none: link).
 GuestSessionMode guest_session_mode_of(NetGuestNetplayMode mode);
+// ROLLBACK and LINK CABLE: the same frames run on both devices (rollback_play.h).
+bool guest_session_mode_plays_frames(GuestSessionMode mode);
 NetGuestNetplayMode guest_session_wire_mode(GuestSessionMode mode);
 bool guest_session_mode_offered(const GuestSessionOffer* offer, GuestSessionMode mode);
 

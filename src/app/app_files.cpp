@@ -14,6 +14,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "archive.h"
 #include "audio_output.h"
 #include "core_catalog.h"
 #include "continue_card.h"
@@ -237,6 +238,13 @@ void save_changed_settings(App* app)
         app->files.settings_save_ms = 0;   // a save that fails waits for the next change
         save_settings(app);
     }
+}
+
+std::string content_file(const char* content_path)
+{
+    std::string archive;
+    std::string inside;
+    return archive_split_path(content_path, &archive, &inside) ? archive : std::string(content_path);
 }
 
 // The core/game layers follow what runs: core = the core's short name,

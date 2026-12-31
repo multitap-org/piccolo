@@ -110,14 +110,8 @@ static bool copy_core(App* app, LinkConsole* one)
 // kept as given.
 static std::string game_key(const std::string* path)
 {
-    std::string file = *path;
-    std::string member;
-    size_t hash = file.find('#');
-    if (hash != std::string::npos)
-    {
-        member = file.substr(hash);
-        file.resize(hash);
-    }
+    std::string file = content_file(path->c_str());
+    std::string member = path->substr(file.size());
     char resolved[LIBRETRO_PATH_MAX] = {};
     if (host_fs_canonical(file.c_str(), resolved, sizeof(resolved)))
     {
@@ -157,7 +151,6 @@ static void choose_saves(App* app, uint32_t console, LinkConsole* one)
     }
 }
 
-// A start that failed before the thread: the console shows `failed`.
 // A console's texture after this loop's draw list may already hold it (a
 // stop from a window, a texture outgrown in upload_one): it is destroyed at
 // the next loop's start (destroy_retired), never while still to be drawn.
@@ -191,6 +184,7 @@ static void destroy_retired(App* app, LinkConsole* one)
     }
 }
 
+// A start that failed before the thread: the console shows `failed`.
 static bool start_failed(LinkConsole* one, LinkConsoleError error)
 {
     one->error = error;

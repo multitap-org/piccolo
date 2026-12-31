@@ -61,7 +61,7 @@ struct NetplayRoomGuest
 {
     bool     present = false;                    // a guest is on this peer
     uint8_t  key[NET_KEY_SIZE] = {};             // which guest (KICK checks it's still the same one)
-    char     name[NET_GUEST_MAX_NAME + 1] = {};  // "" : it gave none
+    char     name[NET_GUEST_MAX_NAME + 1] = {};  // "?" when it gave none
     int32_t  port = INPUT_NO_PORT;               // where it plays (the router)
     bool     ping_known = false;
     uint32_t round_trip_ms = 0;
@@ -82,7 +82,7 @@ struct NetplayRoomState
     bool     can_share = false;                  // the system can send a text to another app: SHARE LINK, not COPY LINK
     bool             netplay = false;            // EXPERIMENTAL FEATURES > NETPLAY: the modes besides STREAM
     GuestSessionOffer offered;                   // the modes the running game can do
-    char             our_name[NET_GUEST_MAX_NAME + 1] = {};   // this device, as its guests see it: the app's
+    char             our_name[NET_GUEST_MAX_NAME + 1] = {};   // this device, as its guests see it (a public room's is made up): the app's
     uint32_t         room_seats = NET_GUEST_NETPLAY_SEATS;   // a netplay room's guests: the mode's
     bool             players = false;            // ...play one console together (ROLLBACK), each seat a PLAYER
     char             seat_names[NETPLAY_ROOM_SEAT_NAMES][24] = {};   // "GBA 1" (the host's), "GBA 2"...: the app's, "" : CONSOLE n
@@ -115,12 +115,17 @@ struct NetplayRoomAction
     uint8_t  answer_key[NET_KEY_SIZE] = {};
 };
 
-// Under the network lock (`access` nullptr: the network is off). `game`: a
+// KICK or BAN on a guest, ACCEPT or REFUSE on a device that asks: `key` says which one was shown.
+void netplay_room_action_guest(NetplayRoomAction* action, bool ban, uint32_t peer, const uint8_t* key);
+void netplay_room_action_answer(NetplayRoomAction* action, bool accept, uint32_t peer, const uint8_t* key);
+
+// Under the network lock (`access` nullptr: the network is off). `asks`: the
+// frame's copy of who asks to join (join_asks_take). `game`: a
 // game runs, `network_enabled`: ENABLE NETWORKING is on (its setting or this
 // run's switch), `internet`: the beacon is on. `input_net` / `input`: the
 // router, for who plays where. The app adds what the modes need
 // (netplay_room_fill, app_guest.cpp).
-void netplay_room_state(NetplayRoomState* state, const NetAccess* access, const InputNet* input_net,
+void netplay_room_state(NetplayRoomState* state, const NetAccess* access, const JoinAsks* asks, const InputNet* input_net,
                         const InputSystem* input, bool game, bool network_enabled, uint16_t port, bool internet,
                         const Localization* strings);
 // Under the network lock (`access` nullptr: the network is off): the seats,

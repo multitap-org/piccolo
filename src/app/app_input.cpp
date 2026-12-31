@@ -57,6 +57,8 @@
 #include "app_statistics.h"
 #include "app_tour.h"
 #include "app_ui_modes.h"
+#include "app_headless.h"
+#include "app_stream.h"
 
 // --- Hotkeys ----------------------------------------------------------------
 

@@ -16,7 +16,7 @@
 constexpr float    WINDOW_WIDTH = 350.0f;    // retro pixels
 constexpr float    QR_WIDTH = 170.0f;
 constexpr uint32_t ROOM_ROWS = 9;            // GAME ROOMS' list: headers, titles and rooms before it scrolls
-constexpr uint32_t STREAM_ROWS = 4;          // a STREAM room's guests before its list scrolls
+constexpr uint32_t STREAM_ROWS = 5;          // a STREAM room's host and guests before its list scrolls
 constexpr float    NARROW = 38.0f;           // a window narrower than this many letters (a phone held upright) gives up columns
 
 NetplayView netplay_view(const GuestSession* session, LinkJoinStep step)
@@ -190,15 +190,15 @@ static void draw_filter_rows(NetplayWindow* window, const NetplayWindowState* st
     retro_ui_label(tr(state, Str::rooms_ping));
     retro_ui_same_line_at(column);
     char labels[GAME_ROOM_PINGS][32] = {};
-    const char* pings[GAME_ROOM_PINGS] = {};
+    RetroUiChoiceButton pings[GAME_ROOM_PINGS];
     uint32_t current = 0;
     for (uint32_t i = 0; i < GAME_ROOM_PINGS; i++)
     {
         std::snprintf(labels[i], sizeof(labels[i]), tr(state, Str::rooms_ping_under), static_cast<unsigned>(GAME_ROOM_PING_MS[i]));
-        pings[i] = i == 0 ? tr(state, Str::rooms_any_ping) : labels[i];
+        pings[i].label = i == 0 ? tr(state, Str::rooms_any_ping) : labels[i];
         current = filter->ping_ms == GAME_ROOM_PING_MS[i] ? i : current;
     }
-    if (retro_ui_choice_buttons_equal("filter_ping", pings, GAME_ROOM_PINGS, &current, retro_ui_width_left()))
+    if (retro_ui_choice_buttons("filter_ping", pings, GAME_ROOM_PINGS, &current, retro_ui_width_left()))
     {
         filter->ping_ms = GAME_ROOM_PING_MS[current];
     }
@@ -463,7 +463,7 @@ static void draw_mode(const NetplayWindowState* state, NetplayWindowAction* acti
     }
     retro_ui_label(tr(state, Str::guests_mode));
     retro_ui_same_line_at(label_column());
-    if (retro_ui_choice_buttons_help("host_mode", buttons, NETPLAY_ROOM_MODES, &current, retro_ui_width_left()))
+    if (retro_ui_choice_buttons("host_mode", buttons, NETPLAY_ROOM_MODES, &current, retro_ui_width_left()))
     {
         action->hosted.mode_changed = true;
         action->hosted.mode = NETPLAY_ROOM_MODE_ORDER[current];
@@ -481,7 +481,7 @@ static void draw_private_public(const NetplayWindowState* state, NetplayWindowAc
     uint32_t current = state->session->want_public ? 1 : 0;
     retro_ui_label(tr(state, Str::guests_room));
     retro_ui_same_line_at(label_column());
-    if (retro_ui_choice_buttons_help("host_public", buttons, 2, &current, retro_ui_width_left()))
+    if (retro_ui_choice_buttons("host_public", buttons, 2, &current, retro_ui_width_left()))
     {
         action->hosted.public_changed = true;
         action->hosted.is_public = current == 1;
@@ -657,10 +657,7 @@ static void kick_or_ban(const NetplayRoomGuest* guest, uint32_t peer, int32_t pr
     {
         return;
     }
-    action->hosted.kick = pressed == 0;
-    action->hosted.ban = pressed == 1;
-    action->hosted.kick_peer = peer;
-    std::memcpy(action->hosted.kick_key, guest->key, sizeof(action->hosted.kick_key));
+    netplay_room_action_guest(&action->hosted, pressed == 1, peer, guest->key);
 }
 
 static void draw_guest(const NetplayWindowState* state, uint32_t peer, const char* seat, const char* doing,
@@ -687,7 +684,6 @@ static void draw_guest(const NetplayWindowState* state, uint32_t peer, const cha
 // A device asking to join, in the place it gets.
 static void draw_ask(const NetplayWindowState* state, const NetplayRoomAsk* ask, const char* seat, NetplayWindowAction* action)
 {
-    const char* name = ask->name[0] != '\0' ? ask->name : "?";
     char doing[256] = {};
     char help[256] = {};
     std::snprintf(doing, sizeof(doing), "%s", tr(state, Str::guests_ask_wants));
@@ -695,11 +691,11 @@ static void draw_ask(const NetplayWindowState* state, const NetplayRoomAsk* ask,
     {
         std::snprintf(doing, sizeof(doing), tr(state, Str::guests_ask_joins_with), ask->game);
     }
-    std::snprintf(help, sizeof(help), tr(state, Str::guests_ask_accept_tip), name);
+    std::snprintf(help, sizeof(help), tr(state, Str::guests_ask_accept_tip), ask->name);
     SeatRow row;
     row.id = NET_MAX_PEERS + ask->peer;   // apart from the guests' rows
     row.seat = seat;
-    row.name = name;
+    row.name = ask->name;
     row.doing = doing;
     row.waits = true;
     row.has_ping = true;
@@ -712,10 +708,7 @@ static void draw_ask(const NetplayWindowState* state, const NetplayRoomAsk* ask,
     int32_t pressed = draw_seat(state, &row);
     if (pressed >= 0)
     {
-        action->hosted.answer = true;
-        action->hosted.answer_accept = pressed == 0;
-        action->hosted.answer_peer = ask->peer;
-        std::memcpy(action->hosted.answer_key, ask->key, sizeof(action->hosted.answer_key));
+        netplay_room_action_answer(&action->hosted, pressed == 0, ask->peer, ask->key);
     }
 }
 
@@ -731,6 +724,18 @@ static uint32_t guest_in_seat(const NetplayRoomState* room, uint32_t seat)
     return NET_MAX_PEERS;
 }
 
+// This device's own row in the room it hosts, with the name its guests see.
+static void draw_our_seat(const NetplayWindowState* state, const char* seat)
+{
+    SeatRow ours;
+    ours.id = NET_MAX_PEERS * 2;
+    ours.seat = seat;
+    ours.name = state->room.our_name;
+    ours.doing = tr(state, Str::guests_this_device);
+    ours.lit = true;
+    draw_seat(state, &ours);
+}
+
 // Every seat of a netplay room: this device's, a guest's, one a device asks for, or free. More devices than free
 // seats: they wait at the end.
 static void draw_host_seats(const NetplayWindowState* state, NetplayWindowAction* action)
@@ -738,13 +743,7 @@ static void draw_host_seats(const NetplayWindowState* state, NetplayWindowAction
     const NetplayRoomState* room = &state->room;
     char seat[64] = {};
     netplay_room_seat_name(room, 0, seat, sizeof(seat));
-    SeatRow ours;
-    ours.id = NET_MAX_PEERS * 2;
-    ours.seat = seat;
-    ours.name = room->our_name;
-    ours.doing = tr(state, Str::guests_this_device);
-    ours.lit = true;
-    draw_seat(state, &ours);
+    draw_our_seat(state, seat);
     uint32_t asked = 0;
     for (uint32_t i = 1; i <= room->room_seats; i++)
     {
@@ -772,9 +771,10 @@ static void draw_host_seats(const NetplayWindowState* state, NetplayWindowAction
     }
 }
 
-// A STREAM room's guests, with the port each one plays on, then the devices that ask to join.
+// A STREAM room: this device, the guests with the port each one plays on, then the devices that ask to join.
 static void draw_stream_guests(const NetplayWindowState* state, NetplayWindowAction* action)
 {
+    draw_our_seat(state, tr(state, Str::guests_host));
     uint32_t shown = 0;
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
     {
@@ -902,9 +902,10 @@ static void draw_their_seats(const NetplayWindowState* state)
         }
         else if (i == guest->seat)
         {
-            row.name = tr(state, Str::guests_this_device);
-            row.doing = tr(state, Str::guests_link_playing);
-            row.lit = true;
+            // Ours, as the host's own row; lit once the host let our core in and the game plays.
+            row.name = player != nullptr && player->name[0] != '\0' ? player->name : state->room.our_name;
+            row.doing = tr(state, Str::guests_this_device);
+            row.lit = player != nullptr && player->ready;
         }
         else if (player != nullptr)
         {

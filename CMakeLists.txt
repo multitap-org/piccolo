@@ -203,6 +203,8 @@ set(PICCOLO_SOURCES
     src/app/app_overlay.cpp
     src/app/app_net.cpp
     src/app/app_net_remote.cpp
+    src/app/app_headless.cpp
+    src/app/app_stream.cpp
     src/app/app_netplay.cpp
     src/app/app_web.cpp
     src/app/app_pair.cpp

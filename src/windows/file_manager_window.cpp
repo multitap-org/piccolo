@@ -520,6 +520,28 @@ static void take_keys(const FileManagerCan* can, bool modal_open, FileManagerWin
     }
 }
 
+// `width` 0: as wide as its label. True when pressed.
+static bool action_button(const char* label, const char* help, bool enabled, float width)
+{
+    retro_ui_begin_disabled(!enabled);
+    bool pressed = retro_ui_button_sized(label, width, 0.0f);
+    retro_ui_item_tooltip(help);
+    retro_ui_end_disabled();
+    return pressed;
+}
+
+// MIRROR FOLDER STRUCTURE: a setting (global), shown where it acts.
+static void draw_mirror(const FileManagerWindow* window, const char* id, const Localization* strings, FileManagerWindowAction* action)
+{
+    bool mirror = window->mirror_folders;
+    if (retro_ui_check(id, piccolo_text(strings, Str::setting_share_mirror_folders), &mirror))
+    {
+        action->mirror_folders_set = true;
+        action->mirror_folders = mirror;
+    }
+    retro_ui_item_tooltip(piccolo_text(strings, Str::setting_share_mirror_folders_help));
+}
+
 // COPY / MOVE (their arrows point at the other pane), RENAME, DELETE, NEW
 // FOLDER, for the pane in focus; the keys F2 and Delete do the same.
 static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* browser, bool right_shown,
@@ -529,43 +551,32 @@ static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* br
     bool to_remote = !remote;
     FileManagerCan can = can_do(window, browser, right_shown);
 
-    retro_ui_begin_disabled(!can.copy);
-    if (retro_ui_button(piccolo_text(strings, to_remote ? Str::fm_copy_right : Str::fm_copy_left)))
+    const char* copy = piccolo_text(strings, to_remote ? Str::fm_copy_right : Str::fm_copy_left);
+    const char* move = piccolo_text(strings, to_remote ? Str::fm_move_right : Str::fm_move_left);
+    if (action_button(copy, piccolo_text(strings, Str::fm_copy_help), can.copy, 0.0f))
     {
         action->copy = true;
     }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_copy_help));
     retro_ui_same_line();
-    if (retro_ui_button(piccolo_text(strings, to_remote ? Str::fm_move_right : Str::fm_move_left)))
+    if (action_button(move, piccolo_text(strings, Str::fm_move_help), can.copy, 0.0f))
     {
         action->move = true;
     }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_move_help));
-    retro_ui_end_disabled();
     retro_ui_same_line();
-    retro_ui_begin_disabled(!can.rename);
-    if (retro_ui_button(piccolo_text(strings, Str::fm_rename)))
+    if (action_button(piccolo_text(strings, Str::fm_rename), piccolo_text(strings, Str::fm_rename_help), can.rename, 0.0f))
     {
         action->rename = true;
     }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_rename_help));
-    retro_ui_end_disabled();
     retro_ui_same_line();
-    retro_ui_begin_disabled(!can.remove);
-    if (retro_ui_button(piccolo_text(strings, Str::fm_delete)))
+    if (action_button(piccolo_text(strings, Str::fm_delete), piccolo_text(strings, Str::fm_delete_help), can.remove, 0.0f))
     {
         action->remove = true;
     }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_delete_help));
-    retro_ui_end_disabled();
     retro_ui_same_line();
-    retro_ui_begin_disabled(!can.folder);
-    if (retro_ui_button(piccolo_text(strings, Str::fm_new_folder)))
+    if (action_button(piccolo_text(strings, Str::fm_new_folder), piccolo_text(strings, Str::fm_new_folder_help), can.folder, 0.0f))
     {
         action->new_folder = true;
     }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_new_folder_help));
-    retro_ui_end_disabled();
 
     uint32_t picked = share_browser_picked_count(browser, remote);
     if (picked > 1)
@@ -924,54 +935,35 @@ void file_manager_window_draw_actions(FileManagerWindow* window, const ShareBrow
     std::snprintf(copy_to, sizeof(copy_to), piccolo_text(strings, Str::fm_copy_to), other);
     std::snprintf(move_to, sizeof(move_to), piccolo_text(strings, Str::fm_move_to), other);
     bool done = false;
-    retro_ui_begin_disabled(!can.copy);
-    if (retro_ui_button_sized(copy_to, width, 0.0f))
+    if (action_button(copy_to, piccolo_text(strings, Str::fm_copy_help), can.copy, width))
     {
         action->copy = true;
         done = true;
     }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_copy_help));
-    if (retro_ui_button_sized(move_to, width, 0.0f))
+    if (action_button(move_to, piccolo_text(strings, Str::fm_move_help), can.copy, width))
     {
         action->move = true;
         done = true;
     }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_move_help));
-    retro_ui_end_disabled();
-    retro_ui_begin_disabled(!can.rename);
-    if (retro_ui_button_sized(piccolo_text(strings, Str::fm_rename), width, 0.0f))
+    if (action_button(piccolo_text(strings, Str::fm_rename), piccolo_text(strings, Str::fm_rename_help), can.rename, width))
     {
         action->rename = true;
         done = true;
     }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_rename_help));
-    retro_ui_end_disabled();
-    retro_ui_begin_disabled(!can.remove);
-    if (retro_ui_button_sized(piccolo_text(strings, Str::fm_delete), width, 0.0f))
+    if (action_button(piccolo_text(strings, Str::fm_delete), piccolo_text(strings, Str::fm_delete_help), can.remove, width))
     {
         action->remove = true;
         done = true;
     }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_delete_help));
-    retro_ui_end_disabled();
-    retro_ui_begin_disabled(!can.folder);
-    if (retro_ui_button_sized(piccolo_text(strings, Str::fm_new_folder), width, 0.0f))
+    if (action_button(piccolo_text(strings, Str::fm_new_folder), piccolo_text(strings, Str::fm_new_folder_help), can.folder, width))
     {
         action->new_folder = true;
         done = true;
     }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::fm_new_folder_help));
-    retro_ui_end_disabled();
     retro_ui_separator();
     // The two checkboxes of the panes' window: they stay open (a tick isn't an action).
     draw_companions(window, browser, remote, strings);
-    bool mirror = window->mirror_folders;
-    if (retro_ui_check("mirror_actions", piccolo_text(strings, Str::setting_share_mirror_folders), &mirror))
-    {
-        action->mirror_folders_set = true;
-        action->mirror_folders = mirror;
-    }
-    retro_ui_item_tooltip(piccolo_text(strings, Str::setting_share_mirror_folders_help));
+    draw_mirror(window, "mirror_actions", strings, action);
     if (connected)
     {
         if (retro_ui_button_sized(piccolo_text(strings, Str::share_disconnect), width, 0.0f))
@@ -1005,9 +997,11 @@ static void draw_side_switch(const ShareBrowser* browser, const char* here, cons
     char shown[160] = {};
     retro_ui_shown_text(here, mine, sizeof(mine));
     retro_ui_shown_text(other, shown, sizeof(shown));   // a name from the network: no "##" cut
-    const char* labels[2] = {mine, shown};
+    RetroUiChoiceButton sides[2];
+    sides[0].label = mine;
+    sides[1].label = shown;
     uint32_t picked = current;
-    bool clicked = retro_ui_choice_buttons_equal("sides", labels, 2, &picked, 0.0f);
+    bool clicked = retro_ui_choice_buttons("sides", sides, 2, &picked, 0.0f);
     int asked = retro_ui_tab_switch(static_cast<int>(current), 2);   // PAGE LEFT / RIGHT
     if ((clicked && picked != current) || (asked >= 0 && asked != static_cast<int>(current)))
     {
@@ -1291,14 +1285,7 @@ void file_manager_window_draw(FileManagerWindow* window, const ShareBrowser* bro
                 }
             }
             draw_buttons(window, browser, right_shown, modal_open, strings, action);
-            // A setting (global), shown where it acts (Andrés, testing round 2).
-            bool mirror = window->mirror_folders;
-            if (retro_ui_check("mirror", piccolo_text(strings, Str::setting_share_mirror_folders), &mirror))
-            {
-                action->mirror_folders_set = true;
-                action->mirror_folders = mirror;
-            }
-            retro_ui_item_tooltip(piccolo_text(strings, Str::setting_share_mirror_folders_help));
+            draw_mirror(window, "mirror", strings, action);
             if (connected)
             {
                 RetroUiEndButton disconnect = {};

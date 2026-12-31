@@ -12,6 +12,7 @@
 #include "app_game.h"
 #include "app_ui_modes.h"
 #include "app_input.h"
+#include "app_headless.h"
 #include "host_fs.h"
 #include "hud_action.h"
 #include "hud_view.h"
@@ -238,6 +239,21 @@ static void open_link_cable(App* app, uint32_t count, bool asked, int32_t port, 
     SDL_Log("Link: LINK CABLE opens (count %u, %u running, %s)", ui->count, running, asked ? "the card" : "START");
 }
 
+// The controller holding START on `port` (-1: none).
+static int32_t start_on_port(const App* app, uint32_t port)
+{
+    uint32_t start = static_cast<uint32_t>(InputAction::pad_start);
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        uint32_t index = static_cast<uint32_t>(c);
+        if (input_port_has(&app->input, port, index) && app->input.controllers[c].held_last[start])
+        {
+            return static_cast<int32_t>(index);
+        }
+    }
+    return -1;
+}
+
 void app_link_ui_start(App* app, InputFrame* frame, bool ui_up)
 {
     AppLinkUi* ui = &app->link_ui;
@@ -259,16 +275,7 @@ void app_link_ui_start(App* app, InputFrame* frame, bool ui_up)
     }
     uint32_t port = static_cast<uint32_t>(opened);
     // Who pressed it: a controller on that port holding START.
-    int32_t controller = -1;
-    uint32_t start = static_cast<uint32_t>(InputAction::pad_start);
-    for (size_t c = 0; c < app->input.controllers.size() && controller < 0; c++)
-    {
-        uint32_t index = static_cast<uint32_t>(c);
-        if (input_port_has(&app->input, port, index) && app->input.controllers[c].held_last[start])
-        {
-            controller = static_cast<int32_t>(index);
-        }
-    }
+    int32_t controller = start_on_port(app, port);
     input_hold_until_released(&app->input);   // the START that opened it doesn't press it
     SDL_Log("Link: START on port %u opens LINK CABLE (count %u)", port + 1, consoles[port]);
     open_link_cable(app, consoles[port], false, static_cast<int32_t>(port), controller);
@@ -304,12 +311,7 @@ static Str error_text(LinkConsoleError error)
 // Console 1's game folder (an archive's: the folder it's in).
 static std::string game_folder(const App* app)
 {
-    std::string path = app->session.host->content_path;
-    size_t hash = path.find('#');
-    if (hash != std::string::npos)
-    {
-        path.resize(hash);
-    }
+    std::string path = content_file(app->session.host->content_path);
     size_t slash = path.find_last_of("/\\");
     return slash == std::string::npos ? std::string() : path.substr(0, slash);
 }
@@ -317,23 +319,12 @@ static std::string game_folder(const App* app)
 // LOAD A DIFFERENT GAME: LOAD GAME for the console, its CORE the game's.
 static void open_load_game(App* app, uint32_t console)
 {
-    FilePicker* picker = &app->settings_state.picker;
     core_catalog_scan(&app->game.catalog, app->session.host);
-    std::vector<std::string> game_folders;
-    piccolo_settings_game_folders(&app->settings, &game_folders);
     std::string folder = game_folder(app);
-    file_picker_open(picker, &app->game.catalog, folder.c_str(), app->session.host->core_path, &game_folders);
-    if (app->phone_ui)
-    {
-        file_picker_on_page(picker);
-    }
     char name[64] = {};
     app_link_ui_console_name(app, console, true, name, sizeof(name));
-    char title[128] = {};
-    std::snprintf(title, sizeof(title), "%s · %s", piccolo_text(&app->strings, Str::picker_title), name);
-    if (!file_picker_lock_core(picker, &app->game.catalog, app->session.host->core_path, title))
+    if (!app_open_locked_picker(app, folder.c_str(), app->session.host->core_path, name))
     {
-        picker->open = false;
         say(app, console, Str::link_failed_core_load);
         app->link_ui.picking_console = 0;
         app->link_ui.picking_last = 0;
@@ -540,21 +531,6 @@ bool app_link_ui_picked(App* app, const FilePickerChoice* picked)
 
 // --- The HOLD START card ------------------------------------------------------
 
-// P1's START: a controller on port 1 holding it.
-static int32_t p1_start(const App* app)
-{
-    uint32_t start = static_cast<uint32_t>(InputAction::pad_start);
-    for (size_t c = 0; c < app->input.controllers.size(); c++)
-    {
-        uint32_t index = static_cast<uint32_t>(c);
-        if (input_port_has(&app->input, 0, index) && app->input.controllers[c].held_last[start])
-        {
-            return static_cast<int32_t>(index);
-        }
-    }
-    return -1;
-}
-
 // The controller the card names START for: on port 1, the one used last (the
 // keyboard sits there too, before a pad that joined later); the first one when
 // none was used yet. Not a mouse: it has no START. -1: none.
@@ -593,7 +569,7 @@ void app_link_ui_request(App* app)
                     !ui->open && ui->picking_console == 0 && !headless_game_away(app);
     input.in_game = game_running(app) && ui_top(&app->ui) == UiLayer::none;
     input.blocked = !app->input_state.remap_prompt.cards.empty();
-    input.start_held = p1_start(app) >= 0 || app->input_state.hud_finger == HUD_PRESS_LINK;   // or a finger on the card
+    input.start_held = start_on_port(app, 0) >= 0 || app->input_state.hud_finger == HUD_PRESS_LINK;   // or a finger on the card
     input.now_ms = SDL_GetTicks();
     LinkRequestResult result = link_request_update(&ui->request, &input);
     if (!result.accepted)

@@ -114,16 +114,7 @@ static void net_shown(App* app, NetAccess* access, NetWindowState* net)
 
 static void remote_view(App* app, RemoteShown* shown, WebQuickRemote* remote)
 {
-    NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
-    if (access != nullptr)
-    {
-        net_service_lock(&app->net_service);
-    }
-    netplay_room_fill(app, access, &shown->guest);
-    if (access != nullptr)
-    {
-        net_service_unlock(&app->net_service);
-    }
+    netplay_room_fill(app, &shown->guest);
     link_qr(&app->modes.quick_menu.link_qr, &app->guest.session, &shown->qr);
     remote->session = &app->guest.session;
     remote->guest = &shown->guest;
@@ -568,15 +559,12 @@ static void follow_invite(App* app)
     {
         net_internet_for_session(app);
     }
-    NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
-    if (access == nullptr)
+    if (!app->net.running)
     {
         return;   // the network starts in this frame's net_update: the next one
     }
     NetplayRoomState state;
-    net_service_lock(&app->net_service);
-    netplay_room_fill(app, access, &state);
-    net_service_unlock(&app->net_service);
+    netplay_room_fill(app, &state);
     if (!state.network || !state.game || !state.internet)
     {
         return;

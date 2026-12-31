@@ -90,6 +90,11 @@ GuestSessionMode guest_session_mode_of(NetGuestNetplayMode mode)
     return GuestSessionMode::link;
 }
 
+bool guest_session_mode_plays_frames(GuestSessionMode mode)
+{
+    return mode == GuestSessionMode::rollback || mode == GuestSessionMode::link_cable;
+}
+
 NetGuestNetplayMode guest_session_wire_mode(GuestSessionMode mode)
 {
     switch (mode)

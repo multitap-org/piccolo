@@ -33,6 +33,7 @@
 #include "app_game.h"
 #include "app_net_remote.h"
 #include "app_ui_modes.h"
+#include "app_headless.h"
 
 // A controller's name for an action, short for the button guide.
 void app_input_action_name(const App* app, uint32_t controller, InputAction action, bool keyboard, char* out)

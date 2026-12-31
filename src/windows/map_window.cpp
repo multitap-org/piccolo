@@ -692,7 +692,7 @@ static void draw_buttons(const MapWindow* window, const MapButton* buttons, uint
                                              : retro_ui_button(buttons[i].label);
         if (buttons[i].help != nullptr)
         {
-            retro_ui_named_item_tooltip(buttons[i].label, buttons[i].help);
+            retro_ui_item_help(buttons[i].label, buttons[i].help);
         }
         retro_ui_end_disabled();
         if (hit && action->press == MapWindowPress::none)

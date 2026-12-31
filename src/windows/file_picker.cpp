@@ -1000,6 +1000,7 @@ static void open_as(FilePicker* picker, FilePickerMode mode)
     picker->on_page = false;
     picker->core_locked = false;
     picker->title.clear();
+    picker->filter_folder[0] = '\0';   // the filter typed the last time goes, in the same folder too
 }
 
 void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char* directory, const char* core_path,

@@ -55,6 +55,13 @@ bool netplay_link_file_game(const char* path, const char* name, NetGuestGame* ga
         done += read;
     }
     host_fs_file_close(file);
+    uint64_t wanted = size < NETPLAY_GAME_CRC_BYTES ? size : NETPLAY_GAME_CRC_BYTES;
+    if (done < wanted)
+    {
+        // (A drive that went away halfway: its CRC would name another game.)
+        host_log(LogLevel::error, "Netplay: %s can't be read to tell which game it is", path);
+        return false;
+    }
     net_guest_game_set(game, static_cast<uint32_t>(crc), size, name);
     return true;
 }

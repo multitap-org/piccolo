@@ -11,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "app_links.h"
 #include "content_archive.h"
 #include "core_catalog.h"
 #include "host_fs.h"
@@ -169,7 +170,7 @@ static bool open_connection(App* app)
     return true;
 }
 
-// A guest link opened (handle_links): a join starts, connected as a guest
+// A guest link opened (app_join_handle_links): a join starts, connected as a guest
 // through the link's beacon (one that names none, as the join page's for the
 // default beacon, goes through that one), and NETPLAY opens on JOINING. False
 // when the connection can't start.
@@ -342,6 +343,12 @@ static bool cable_room(const App* app)
     return app->join.join.room.mode == NetGuestNetplayMode::link_cable;
 }
 
+// A ROLLBACK or a LINK CABLE room.
+static bool plays_frames(const App* app)
+{
+    return guest_session_mode_plays_frames(guest_session_mode_of(app->join.join.room.mode));
+}
+
 // The game ran long enough for its core to have said what it can do.
 constexpr uint64_t CABLE_KNOWN_FRAMES = 60;
 
@@ -387,7 +394,7 @@ static void take_events(App* app, uint64_t now_ms)
             link_join_core_ok(&join->join, event.netplay_unverified, now_ms);
             char status[256] = {};
             Str text = event.netplay_unverified ? Str::status_join_unverified : Str::status_join_linked;
-            if (rollback_room(app) || cable_room(app))
+            if (plays_frames(app))
             {
                 text = event.netplay_unverified ? Str::status_rollback_linked_unverified : Str::status_rollback_linked;
             }
@@ -690,7 +697,7 @@ void app_join_update(App* app)
     }
     // ROLLBACK over for a reason of its own (the games drifted apart, no
     // answer...): the seat is given back, and our copy runs on alone.
-    if ((rollback_room(app) || cable_room(app)) && link_join_in_game(&join->join) && app->rollback.play.step == RollbackPlayStep::ended)
+    if (plays_frames(app) && link_join_in_game(&join->join) && app->rollback.play.step == RollbackPlayStep::ended)
     {
         const char* text = app_rollback_end_text(app);
         if (text != nullptr)
@@ -757,20 +764,8 @@ void app_join_pick_game(App* app, bool host_game)
     {
         return;
     }
-    FilePicker* picker = &app->settings_state.picker;
-    std::vector<std::string> game_folders;
-    piccolo_settings_game_folders(&app->settings, &game_folders);
-    file_picker_open(picker, &app->game.catalog, "", join->join.core_path.c_str(), &game_folders);
-    if (app->phone_ui)
+    if (!app_open_locked_picker(app, "", join->join.core_path.c_str(), piccolo_text(&app->strings, Str::guests_title)))
     {
-        file_picker_on_page(picker);
-    }
-    char title[128] = {};
-    std::snprintf(title, sizeof(title), "%s · %s", piccolo_text(&app->strings, Str::picker_title),
-                  piccolo_text(&app->strings, Str::guests_title));
-    if (!file_picker_lock_core(picker, &app->game.catalog, join->join.core_path.c_str(), title))
-    {
-        picker->open = false;
         SDL_Log("Join: the room's core isn't in the catalog any more");
         join->join.core = LinkJoinCore::unknown;   // looked for again
         return;
@@ -875,4 +870,54 @@ bool app_join_picked(App* app, const FilePickerChoice* picked)
     }
     open_netplay_window(app);
     return true;
+}
+
+// --- piccolo:// links ------------------------------------------------------
+
+// piccolo:// links (app_links.h; Andrés, 2026-11-22): the window comes forward
+// and a guest link opens. Any other says it isn't known.
+void app_join_handle_links(App* app)
+{
+    std::string link;
+    while (app_links_next(&app->links, &link))
+    {
+        SDL_RaiseWindow(app->shell.window);
+        // A guest link (piccolo://join/..., or the beacon's https:// one):
+        // piccolo joins it (Andrés, 2026-12-28): NETPLAY opens on JOINING;
+        // a STREAM room says so there. Joining needs no
+        // EXPERIMENTAL check, so a link works in the browser too; NETPLAY
+        // only gates making a netplay room.
+        NetGuestLink guest;
+        char beacon[NET_GUEST_MAX_BEACON];
+        if (net_guest_link_parse(link.c_str(), &guest, beacon, sizeof(beacon)))
+        {
+            app_join_link(app, &guest, beacon);
+            net_guest_link_wipe(&guest);
+            continue;
+        }
+        // A join link that didn't parse may still hold a token: of
+        // piccolo://join only its scheme and host are shown and logged, of any
+        // other (the beacon's https:// one too) what comes before the query /
+        // fragment, at a sane length.
+        std::string shown = link;
+        if (link.compare(0, 14, "piccolo://join") == 0)
+        {
+            shown = link.substr(0, 14);   // "piccolo://join"
+        }
+        else
+        {
+            size_t cut = shown.find_first_of("?#");
+            if (cut != std::string::npos)
+            {
+                shown.resize(cut);
+            }
+            if (shown.size() > 200)
+            {
+                shown.resize(200);
+            }
+        }
+        SDL_Log("Link: %s", shown.c_str());
+        std::string text = std::string(piccolo_text(&app->strings, Str::status_link_unknown)) + " " + shown;
+        set_status(app, text.c_str());
+    }
 }

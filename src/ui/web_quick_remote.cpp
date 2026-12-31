@@ -114,7 +114,7 @@ static void write_guest(WebDocument* document, const Localization* strings, cons
     char id[GUEST_ID_SIZE];
     std::snprintf(key, sizeof(key), "remote:guest:%u", peer);
     guest_id(guest->key, id);
-    open_row(document, key, "info", guest->name[0] != '\0' ? guest->name : "?", "");
+    open_row(document, key, "info", guest->name, "");
     web_document_open(document, "buttons", '[');
     write_guest_button(document, "remote:kick", peer, id, piccolo_text(strings, Str::guests_kick),
                        piccolo_text(strings, Str::guests_kick_tip));
@@ -126,14 +126,13 @@ static void write_guest(WebDocument* document, const Localization* strings, cons
 
 static void write_ask(WebDocument* document, const Localization* strings, const NetplayRoomAsk* ask)
 {
-    const char* name = ask->name[0] != '\0' ? ask->name : "?";
     char key[32];
     char id[GUEST_ID_SIZE];
     char accept_help[256];
     std::snprintf(key, sizeof(key), "remote:ask:%u", ask->peer);
-    std::snprintf(accept_help, sizeof(accept_help), piccolo_text(strings, Str::guests_ask_accept_tip), name);
+    std::snprintf(accept_help, sizeof(accept_help), piccolo_text(strings, Str::guests_ask_accept_tip), ask->name);
     guest_id(ask->key, id);
-    open_row(document, key, "info", name, "");
+    open_row(document, key, "info", ask->name, "");
     web_document_open(document, "buttons", '[');
     write_guest_button(document, "remote:accept", ask->peer, id, piccolo_text(strings, Str::guests_ask_accept), accept_help);
     write_guest_button(document, "remote:refuse", ask->peer, id, piccolo_text(strings, Str::guests_ask_refuse),
@@ -269,7 +268,7 @@ static void write_guest_value(WebDocument* document, const WebQuickRemote* remot
 {
     char key[32];
     char role[96];
-    char text[128];
+    char text[144];
     std::snprintf(key, sizeof(key), "remote:guest:%u", peer);
     if (netplay_room_has_seats(remote->session, remote->guest))
     {
@@ -285,7 +284,9 @@ static void write_guest_value(WebDocument* document, const WebQuickRemote* remot
     }
     if (guest->ping_known)
     {
-        std::snprintf(text, sizeof(text), "%s \xC2\xB7 %u ms", role, guest->round_trip_ms);
+        char ping[32];
+        std::snprintf(ping, sizeof(ping), piccolo_text(strings, Str::rooms_ms), guest->round_trip_ms);
+        std::snprintf(text, sizeof(text), "%s \xC2\xB7 %s", role, ping);
     }
     else
     {
@@ -476,10 +477,7 @@ void web_quick_remote_run(const WebQuickRemote* remote, const char* key, int32_t
         guest_id(ask->key, shown);
         if (peer >= 0 && ask->peer == static_cast<uint32_t>(peer) && std::strcmp(shown, id) == 0)
         {
-            action->answer = true;
-            action->answer_accept = accept;
-            action->answer_peer = ask->peer;
-            std::memcpy(action->answer_key, ask->key, sizeof(action->answer_key));
+            netplay_room_action_answer(action, accept, ask->peer, ask->key);
         }
     }
     bool kick = std::strcmp(key, "remote:kick") == 0;
@@ -491,10 +489,7 @@ void web_quick_remote_run(const WebQuickRemote* remote, const char* key, int32_t
         guest_id(guest->key, shown);
         if (std::strcmp(shown, id) == 0)
         {
-            action->kick = kick;
-            action->ban = ban;
-            action->kick_peer = static_cast<uint32_t>(peer);
-            std::memcpy(action->kick_key, guest->key, sizeof(action->kick_key));
+            netplay_room_action_guest(action, ban, static_cast<uint32_t>(peer), guest->key);
         }
     }
 }

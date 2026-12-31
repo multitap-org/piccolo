@@ -26,7 +26,7 @@ void join_asks_take(JoinAsks* asks, const NetAccess* access)
         JoinAsk ask;
         ask.peer = peer;
         std::memcpy(ask.key, asking->key, sizeof(ask.key));
-        std::snprintf(ask.name, sizeof(ask.name), "%s", asking->guest_name);
+        std::snprintf(ask.name, sizeof(ask.name), "%s", asking->guest_name[0] != '\0' ? asking->guest_name : "?");
         std::snprintf(ask.game, sizeof(ask.game), "%s", join_asks_other_game(access, asking));
         ask.since = asking->since;
         // Oldest first: the card answers the one that has waited longest.

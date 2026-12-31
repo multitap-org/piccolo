@@ -30,6 +30,7 @@
 #include "app_menus.h"
 #include "app_net_remote.h"
 #include "app_ui_modes.h"
+#include "app_headless.h"
 
 // It waits for this long with nothing else on the screen: a game given at the
 // start may still be loading, and a game shows its first picture first.
@@ -260,6 +261,7 @@ void app_tour_input(App* app, InputFrame* frame)
         frame->keyboard_pressed[a] = false;
         frame->gamepad_held[a] = false;
     }
+    frame->gamepad_enable_alone = false;   // (it is no action: the loop above leaves it)
     app_tour_apply(app, press);
 }
 

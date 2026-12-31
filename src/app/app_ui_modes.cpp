@@ -39,6 +39,7 @@
 #include "app_tour.h"
 #include "app_web.h"
 #include "app_remapper.h"
+#include "app_headless.h"
 
 // ---------------------------------------------------------------------------
 // UI modes (ui_mode.h): what has the screen and the input

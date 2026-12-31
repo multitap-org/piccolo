@@ -50,6 +50,7 @@
 #include "app_ui.h"
 #include "app_ui_modes.h"
 #include "app_views.h"
+#include "app_stream.h"
 #include "bundled_files.h"
 #include "continue_card.h"
 #include "core_config_editors.h"
@@ -163,7 +164,7 @@ static bool app_frame(App* app)
 {
     uint64_t loop_start_ns = SDL_GetTicksNS();   // SHOW FPS: the loop's own work
     app_handle_events(app);
-    handle_links(app);
+    app_join_handle_links(app);
     net_update(app);
     guest_netplay_follow(app);   // a netplay room's game on the network, or taken back
     app_join_update(app);        // a netplay room joined

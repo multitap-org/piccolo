@@ -143,9 +143,6 @@ static void draw_shelf(const ContinueWindowState* state, float block, ContinueWi
         shown.u_max = tile->u_max;
         shown.v_max = tile->v_max;
         shown.empty = tile->core;
-        // A click or A moves it to the card (and the shelf around): the focus
-        // only browses, or the tile under it would be chosen again each frame.
-        shown.pick_on_focus = false;
         char id[24] = {};
         std::snprintf(id, sizeof(id), "continue_tile%u", i);
         char label[LABEL_MAX] = {};

@@ -335,9 +335,7 @@ static const CoreCatalogEntry* core_for_file(const App* app, const char* path)
 // folder layer, as core_session.cpp names it.
 static std::string content_folder_name(const char* content_path)
 {
-    std::string archive;
-    std::string inside;
-    std::string path = archive_split_path(content_path, &archive, &inside) ? archive : std::string(content_path);
+    std::string path = content_file(content_path);
     size_t end = path.find_last_of('/');
     if (end == std::string::npos || end == 0)
     {
@@ -370,6 +368,26 @@ static std::string start_save_path(const App* app, const FilePickerChoice* choic
         path += "/" + saves_folder;
     }
     return path + "/" + game + ".srm";
+}
+
+bool app_open_locked_picker(App* app, const char* folder, const char* core_path, const char* title_end)
+{
+    FilePicker* picker = &app->settings_state.picker;
+    std::vector<std::string> game_folders;
+    piccolo_settings_game_folders(&app->settings, &game_folders);
+    file_picker_open(picker, &app->game.catalog, folder, core_path, &game_folders);
+    if (app->phone_ui)
+    {
+        file_picker_on_page(picker);
+    }
+    char title[128] = {};
+    std::snprintf(title, sizeof(title), "%s · %s", piccolo_text(&app->strings, Str::picker_title), title_end);
+    if (!file_picker_lock_core(picker, &app->game.catalog, core_path, title))
+    {
+        picker->open = false;
+        return false;
+    }
+    return true;
 }
 
 // A file the page opened (app_loop_on_open, the browser): kept in

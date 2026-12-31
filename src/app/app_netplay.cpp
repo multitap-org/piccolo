@@ -74,15 +74,14 @@ static void stop_lists(App* app)
 static void follow_public_list(App* app)
 {
     PublicRooms* rooms = &app->netplay.public_rooms;
-    std::string beacon = net_internet_now(app) ? guest_beacon_host(app) : std::string();
+    const char* beacon = net_internet_now(app) ? guest_beacon_host(app) : "";
     if (rooms->running && rooms->beacon != beacon)
     {
         public_rooms_stop(rooms);
     }
-    if (!rooms->running && !beacon.empty())
+    if (!rooms->running && beacon[0] != '\0')
     {
-        guest_start_http();
-        public_rooms_start(rooms, beacon.c_str(), app->net.identity.public_key, app->paths.cache.c_str());
+        public_rooms_start(rooms, beacon, app->net.identity.public_key, app->paths.cache.c_str());
     }
     public_rooms_update(rooms, net_seconds());
 }
@@ -455,16 +454,7 @@ void app_netplay_fill(App* app, NetplayWindowState* state)
     state->running_game = game_running(app) ? app->guest.session.title : "";
     state->running_core = running_core(app);
     state->session = &app->guest.session;
-    NetAccess* access = app->net.running ? &app->net_service.access : nullptr;
-    if (access != nullptr)
-    {
-        net_service_lock(&app->net_service);
-    }
-    netplay_room_fill(app, access, &state->room);
-    if (access != nullptr)
-    {
-        net_service_unlock(&app->net_service);
-    }
+    netplay_room_fill(app, &state->room);
     if (state->view == NetplayView::joining)
     {
         fill_join(app, &state->join);

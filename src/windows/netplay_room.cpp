@@ -13,7 +13,7 @@
 #include "hud_action.h"
 #include "net_window.h"
 
-void netplay_room_state(NetplayRoomState* state, const NetAccess* access, const InputNet* input_net,
+void netplay_room_state(NetplayRoomState* state, const NetAccess* access, const JoinAsks* asks, const InputNet* input_net,
                         const InputSystem* input, bool game, bool network_enabled, uint16_t port, bool internet,
                         const Localization* strings)
 {
@@ -34,21 +34,22 @@ void netplay_room_state(NetplayRoomState* state, const NetAccess* access, const 
     net_access_public_state(access, &listed);
     std::snprintf(state->public_name, sizeof(state->public_name), "%.*s", static_cast<int>(sizeof(state->public_name) - 1),
                   listed.name);
+    // The asks as the card over the game has them, the oldest first, with their ping.
     state->ask_count = 0;
+    for (size_t i = 0; i < asks->asks.size() && state->ask_count < NET_ACCESS_MAX_ASKING_TOTAL; i++)
+    {
+        const JoinAsk* asking = &asks->asks[i];
+        NetplayRoomAsk* ask = &state->asks[state->ask_count++];
+        ask->peer = asking->peer;
+        std::memcpy(ask->key, asking->key, sizeof(ask->key));
+        std::snprintf(ask->name, sizeof(ask->name), "%s", asking->name);
+        std::snprintf(ask->game, sizeof(ask->game), "%s", asking->game);
+        NetLinkStats asking_stats;
+        ask->ping_known = net_access_peer_stats(access, asking->peer, &asking_stats);
+        ask->round_trip_ms = ask->ping_known ? asking_stats.round_trip_ms : 0;
+    }
     for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
     {
-        const NetAccessPeer* asking = net_access_guest_asking(access, peer);
-        if (asking != nullptr && state->ask_count < NET_ACCESS_MAX_ASKING_TOTAL)
-        {
-            NetplayRoomAsk* ask = &state->asks[state->ask_count++];
-            ask->peer = peer;
-            std::memcpy(ask->key, asking->key, sizeof(ask->key));
-            std::snprintf(ask->name, sizeof(ask->name), "%s", asking->guest_name);
-            std::snprintf(ask->game, sizeof(ask->game), "%s", join_asks_other_game(access, asking));
-            NetLinkStats asking_stats;
-            ask->ping_known = net_access_peer_stats(access, peer, &asking_stats);
-            ask->round_trip_ms = ask->ping_known ? asking_stats.round_trip_ms : 0;
-        }
         const NetAccessPeer* guest = net_access_guest(access, peer);
         if (guest == nullptr)
         {
@@ -57,7 +58,7 @@ void netplay_room_state(NetplayRoomState* state, const NetAccess* access, const 
         NetplayRoomGuest* row = &state->guests[peer];
         row->present = true;
         std::memcpy(row->key, guest->key, sizeof(row->key));
-        std::snprintf(row->name, sizeof(row->name), "%s", guest->guest_name);
+        std::snprintf(row->name, sizeof(row->name), "%s", guest->guest_name[0] != '\0' ? guest->guest_name : "?");
         row->port = input_net_peer_port(input_net, input, peer);
         NetLinkStats stats;
         row->ping_known = net_access_peer_stats(access, peer, &stats);
@@ -139,8 +140,7 @@ void netplay_room_add_ask_hud(const JoinAsks* asks, const Localization* strings,
     std::snprintf(card.chip, sizeof(card.chip), "%s", piccolo_text(strings, Str::guests_title));
     // (A long name is cut: the card clips its title at its edge anyway.)
     Str wants = ask->game[0] != '\0' ? Str::guests_ask_wants_other : Str::guests_ask_wants;
-    int written = std::snprintf(card.title, sizeof(card.title), "%s %s", ask->name[0] != '\0' ? ask->name : "?",
-                                piccolo_text(strings, wants));
+    int written = std::snprintf(card.title, sizeof(card.title), "%s %s", ask->name, piccolo_text(strings, wants));
     if (written < 0)
     {
         card.title[0] = '\0';

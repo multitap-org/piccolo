@@ -31,11 +31,11 @@
 #include "app_guest.h"
 #include "app_net_remote.h"
 #include "app_share.h"
+#include "app_headless.h"
+#include "app_stream.h"
 
 // --- Starting and stopping --------------------------------------------------
 
-// The listener, when SETTINGS has it on. Started at launch and restarted
-// when ALLOW CONNECTIONS or PORT change (net_update).
 // The network library and this device's key (made once, kept in the
 // settings folder): for the listener and for FILE MANAGER's connection alike.
 bool net_prepare(App* app)
@@ -73,6 +73,8 @@ bool net_prepare(App* app)
     return true;
 }
 
+// The listener, when SETTINGS has it on. Started at launch and restarted
+// when ALLOW CONNECTIONS or PORT change (net_update).
 static void net_start(App* app)
 {
     // Any failure below is remembered with the port it was tried on, so it
@@ -310,6 +312,11 @@ static void net_update_locked(App* app)
         {
             device = app->guest.name[event.peer];   // already reset: the name kept at guest_joined
         }
+        // Before the cards below: PAIRED WITH's looks at whether the pairing window shows it.
+        bool pair_shown = pair_window_shown_for_net(app);
+        // GENERATE PAIRING CODE and PAIR A DEVICE take the events that are theirs (a
+        // request, its end, a code's end, a device paired or what it grants).
+        pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
         switch (event.type)
         {
         case NetAccessEventType::authorized:
@@ -338,7 +345,7 @@ static void net_update_locked(App* app)
             net_service_set_stream(&app->net_service, event.peer, 0);
             // PAIRED WITH: the window says it when it's open; a card only
             // when it's closed (the player went back to the game meanwhile).
-            if (!pair_window_shown_for_net(app))
+            if (!pair_shown)
             {
                 char status[256];
                 std::snprintf(status, sizeof(status), "%s %s", piccolo_text(&app->strings, Str::status_net_paired),
@@ -348,14 +355,9 @@ static void net_update_locked(App* app)
             net_send_game_state(app, event.peer);
             net_send_actions(app, event.peer, 0);
             net_send_controllers(app, event.peer, 0);
-            // GENERATE PAIRING CODE, if it waited for it: PAIRED WITH (named as the list calls it).
-            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;
         }
         case NetAccessEventType::closed:
-            // A request's end: it cancelled, or left (a wait that ran out
-            // said so first: request_expired). An authorized device's isn't one.
-            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             headless_peer_gone(app, event.peer, false);   // the device that had the game left
             net_service_set_stream(&app->net_service, event.peer, 0);   // its stream ends with it
             SDL_Log("Network: \"%s\" disconnected", device);
@@ -371,7 +373,6 @@ static void net_update_locked(App* app)
         case NetAccessEventType::pairing_failed:
             // TOO MANY WRONG PAIRING ATTEMPTS is the pairing window's own notice (its card).
             SDL_Log("Network: pairing failed (too many wrong codes)");
-            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;
         case NetAccessEventType::pairing_requested:
             // A device asks (Andrés, 2026-11-25: the one asked has the code):
@@ -379,23 +380,13 @@ static void net_update_locked(App* app)
             // the permissions to tick; the game pauses while it's up. One at a
             // time: another waits until this one is done (it asks again on its
             // own if refused).
-            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             if (app->pair.pairing.offer.request && app->pair.pairing.offer.request_peer == event.peer)
             {
                 SDL_Log("Network: \"%s\" asks to pair%s", event.info.name, event.retry ? " (new code)" : "");
             }
             break;
-        case NetAccessEventType::request_expired:
-            // The request's 5 minutes ran out on the NetAccess (its `closed`
-            // follows): PAIRING TIMED OUT.
-            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
-            break;
-        case NetAccessEventType::code_expired:
-            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
-            break;
         case NetAccessEventType::code_ended:
             SDL_Log("Network: the shown code was ended (too many wrong codes)");
-            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;
         case NetAccessEventType::guest_joined:
         {
@@ -437,13 +428,12 @@ static void net_update_locked(App* app)
             // A paired device says what we may use on it (stored as granted):
             // the DONE screen shows it, TOOLS > DEVICES too.
             SDL_Log("Network: \"%s\" lets us use: %s", device, net_caps_name(event.caps).c_str());
-            pairing_take_access_event(&app->pair.pairing, &event, device, SDL_GetTicks());
             break;
         case NetAccessEventType::unpaired:
         {
             // The device forgot this piccolo, so it's gone from PAIRED DEVICES
             // too (a card only while the pairing window is closed, as PAIRED WITH).
-            if (!pair_window_shown_for_net(app))
+            if (!pair_shown)
             {
                 char status[256];
                 std::snprintf(status, sizeof(status), "%s %s", piccolo_text(&app->strings, Str::status_net_unpaired),
@@ -499,6 +489,8 @@ static void net_update_locked(App* app)
                 net_remote_message(app, &event, device);
             }
             break;
+        case NetAccessEventType::request_expired:   // the request's 5 minutes ran out (its `closed` follows)
+        case NetAccessEventType::code_expired:      // ...PAIRING TIMED OUT, both the pairing's own
         case NetAccessEventType::none:
             break;
         }

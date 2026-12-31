@@ -8,7 +8,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "archive.h"
 #include "host_fs.h"
 #include "libretro_netpacket.h"
 #include "netplay_link.h"
@@ -95,13 +94,7 @@ bool app_rollback_cable_offered(App* app)
 void app_rollback_search_folders(const App* app, std::vector<std::string>* folders)
 {
     piccolo_settings_game_folders(&app->settings, folders);
-    std::string running = app->files.marker_content_path;
-    std::string archive;
-    std::string member;
-    if (archive_split_path(running.c_str(), &archive, &member))
-    {
-        running = archive;
-    }
+    std::string running = content_file(app->files.marker_content_path.c_str());
     size_t name = running.size() - std::strlen(host_fs_file_name(running.c_str()));
     if (name > 1)
     {

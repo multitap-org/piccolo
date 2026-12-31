@@ -1,8 +1,8 @@
 #pragma once
 
 // What connected devices are told and what they ask for: the game's state,
-// the actions, controllers and devices, the speed test, the stream, the
-// games list.
+// the actions, controllers and devices, the speed test, the games list. The
+// stream is app_stream.*, HEADLESS MODE app_headless.*.
 // (app_net_remote.cpp; each function's comment is at its definition.)
 
 #include <cstdint>
@@ -26,7 +26,8 @@
 
 struct App;
 
-// Connected devices: what app_net_remote.cpp keeps between frames (app->remote).
+// Connected devices: what app_net_remote.cpp, app_stream.cpp and
+// app_headless.cpp keep between frames (app->remote).
 struct AppRemote
 {
     bool       streaming = false;    // a device is streaming (remote play): frames and audio are handed over
@@ -84,32 +85,19 @@ struct AppRemote
 void net_send_game_state(App* app, uint32_t peer);
 void net_follow_game_state(App* app);
 
-// HEADLESS MODE
-void headless_tell(App* app);
-void headless_back(App* app, bool pause);
-// The game is played elsewhere only, with piccolo's window away or on white
-// noise: no sound here, and its menus don't pause the game.
-bool headless_game_away(const App* app);
-// This device no longer sees the game (it left, or, still `connected`, it
-// stopped its stream or lost STREAM): its GO HEADLESS ends. A game alone
-// pauses, since nobody plays it, unless the device goes on with its pad
-// (GAMEPAD, on piccolo's screen).
-void headless_peer_gone(App* app, uint32_t peer, bool connected);
-// Every loop: who plays and who watches from another device (AppRemote::people).
-void net_follow_people(App* app);
-// Every loop, after net_follow_stream_sources: GO HEADLESS takes the asking
-// device's console off piccolo's screen (Andrés, 2026-12-25); once they are
-// all away, the window goes to the tray, or shows white noise with MINIMIZE
-// TO TRAY off (SETTINGS > NETWORK > STREAMING). It comes back when asked
-// here, when a device gives its console back, and, with RESTORE
-// AUTOMATICALLY, when the device that used GO HEADLESS disconnects.
-void headless_follow(App* app);
+// What a connected device may use here now (its grants, what we offer and it uses).
+NetCaps net_peer_caps(const App* app, uint32_t peer);
 
 // Actions
 void net_send_actions(App* app, uint32_t peer, uint32_t id);
 
 // Controllers
 void net_send_controllers(App* app, uint32_t peer, uint32_t id);
+
+// The port a device's pad is on, or -1.
+int32_t net_pad_port(const App* app, uint32_t peer, uint32_t pad);
+// Whose pad an input device is, when it is a connected device's. False: one of this machine.
+bool net_pad_of(const App* app, uint32_t device_id, uint32_t* peer, uint32_t* pad);
 
 // Following changes, and the remote's messages
 void net_follow_remote(App* app);
@@ -119,25 +107,6 @@ void net_remote_message(App* app, const NetAccessEvent* event, const char* devic
 void net_speed_request(App* app, const NetAccessEvent* event);
 void net_speed_result(App* app, const NetAccessEvent* event, int32_t device_now);
 void net_speed_update(App* app);
-
-// The stream
-void net_follow_stream_tuning(App* app);
-void net_stream_message(App* app, const NetAccessEvent* event, const char* device);
-void net_follow_join(App* app);
-// A device silent for NET_SESSION_SILENT_MS (multitap-net's net_timing.h;
-// Andrés, 2026-12-17) keeps its session, pads and ports up to
-// NET_SESSION_HOLD_MS; meanwhile its pads give neutral input. Each frame,
-// under the service's lock.
-void net_follow_silence(App* app);
-void net_follow_stream_sources(App* app);
-// Each loop, after this machine's own cursors: a device's finger or mouse on
-// the picture it is streamed is the cursor of the port its pad plays on (the
-// DS's touch screen), on the console that port plays. One with no port moves
-// nothing.
-void net_apply_pointers(App* app);
-// Each streaming device's ▶ GBA N: the console it may start on its port (console_offer).
-void net_follow_console_offers(App* app);
-void net_stream_frame(App* app);
 
 // Games
 void net_games_message(App* app, const NetAccessEvent* event, const char* device);

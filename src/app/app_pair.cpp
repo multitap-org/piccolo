@@ -1,6 +1,6 @@
 // TOOLS > PAIR and pairing requests: the window's glue (the process itself is
-// net/pairing.*, the window windows/pair_window.*). Its state is app->share's
-// (app_share.h): PAIR A DEVICE runs on FILE MANAGER's connection.
+// net/pairing.*, the window windows/pair_window.*). Its state is app->pair
+// (app_pair.h); PAIR A DEVICE runs on FILE MANAGER's connection (app_share.h).
 
 #include "app_pair.h"
 

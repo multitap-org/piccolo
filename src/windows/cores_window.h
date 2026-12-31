@@ -6,6 +6,7 @@
 // A card per core (Andrés, 2026-12-27: "con tarjetas como otras cosas en lugar
 // de una lista simple"; mockup: piccolo-agents docs/mockups/core-manager, A):
 //
+//   SYSTEM [ALL SYSTEMS                                          v]
 //   +---------------------------------------------------------------+
 //   | [its       ]  SameBoy  (EXPERIMENTAL) (NON-FREE)    INSTALLED |
 //   | [controller]  Game Boy, Game Boy Color, Super...    [REMOVE ] |
@@ -24,6 +25,11 @@
 // the card. An update shows both versions; an installed core says which files
 // it opens (the catalog asked it). The notes (what NON-FREE means, a file put
 // there by hand) are the help of the tags and of the buttons.
+//
+// SYSTEM (Andrés, 2026-12-31) shows only the cores for one system, from the
+// index; its list has the systems of the cores the SHOW switches allow.
+// UPDATE ALL still updates every listed core, whatever SYSTEM says, and CAN'T
+// BE USED shows with ALL SYSTEMS (those files don't say theirs).
 //
 // Opening it gets the list (REFRESH); the list only lives while piccolo
 // runs. The running core can't be updated or removed (the downloader
@@ -55,6 +61,8 @@
 // starts and stops it.
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "core_update_all.h"
 #include "core_updater.h"
@@ -71,6 +79,8 @@ struct CoresWindow
     bool    focus_first = false;      // a refresh just ended: the keys start at the first core
     float   bottom_height = 0.0f;   // what's under the list, measured last frame (the list takes the rest)
     bool    confirm_non_free = false;   // the NON-FREE confirmation is up
+    std::string system;                 // SYSTEM: only its cores are shown ("" ALL SYSTEMS; kept until piccolo closes)
+    std::vector<std::string> systems;   // what SYSTEM's list offers, filled while it is open
 };
 
 struct CoresWindowState

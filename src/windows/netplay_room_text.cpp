@@ -4,6 +4,7 @@
 #include "netplay_room.h"
 
 #include <cstdio>
+#include <cstring>
 
 const GuestSessionMode NETPLAY_ROOM_MODE_ORDER[NETPLAY_ROOM_MODES] = {
     GuestSessionMode::stream,
@@ -11,6 +12,12 @@ const GuestSessionMode NETPLAY_ROOM_MODE_ORDER[NETPLAY_ROOM_MODES] = {
     GuestSessionMode::link_cable,
     GuestSessionMode::link,
 };
+
+// A PUBLIC room is on the beacon's list, and a STREAM one is found only by its link.
+static bool needs_internet(const GuestSession* session, const NetplayRoomState* state)
+{
+    return session->want_public || !netplay_room_has_seats(session, state);
+}
 
 const char* netplay_room_create_blocked(const GuestSession* session, const NetplayRoomState* state)
 {
@@ -24,7 +31,7 @@ const char* netplay_room_create_blocked(const GuestSession* session, const Netpl
     {
         return piccolo_text(strings, Str::guests_no_game);
     }
-    if (!state->internet && (session->want_public || !netplay_room_has_seats(session, state)))
+    if (!state->internet && needs_internet(session, state))
     {
         return piccolo_text(strings, Str::guests_no_internet);
     }
@@ -41,8 +48,7 @@ NetplayRoomPress netplay_room_enable(const GuestSession* session, const NetplayR
     {
         return state->network_enabled ? NetplayRoomPress::none : NetplayRoomPress::enable_network;
     }
-    bool needs_internet = session->want_public || !netplay_room_has_seats(session, state);
-    return !state->internet && needs_internet ? NetplayRoomPress::enable_internet : NetplayRoomPress::none;
+    return !state->internet && needs_internet(session, state) ? NetplayRoomPress::enable_internet : NetplayRoomPress::none;
 }
 
 bool netplay_room_has_link(const GuestSession* session)
@@ -253,4 +259,20 @@ void netplay_room_set_seats(const GuestSession* session, NetplayRoomState* state
     state->players = mode == GuestSessionMode::rollback;
     bool two = state->players || mode == GuestSessionMode::link_cable;
     state->room_seats = two ? GUEST_SESSION_ROLLBACK_SEATS : NET_GUEST_NETPLAY_SEATS;
+}
+
+void netplay_room_action_guest(NetplayRoomAction* action, bool ban, uint32_t peer, const uint8_t* key)
+{
+    action->kick = !ban;
+    action->ban = ban;
+    action->kick_peer = peer;
+    std::memcpy(action->kick_key, key, sizeof(action->kick_key));
+}
+
+void netplay_room_action_answer(NetplayRoomAction* action, bool accept, uint32_t peer, const uint8_t* key)
+{
+    action->answer = true;
+    action->answer_accept = accept;
+    action->answer_peer = peer;
+    std::memcpy(action->answer_key, key, sizeof(action->answer_key));
 }

@@ -1,9 +1,8 @@
 #pragma once
 
 // The room this device hosts: its link, its card on the beacon, its place on
-// the public list, its guests; and piccolo:// links handed to piccolo (an
-// invite link among them). NETPLAY shows it (app_netplay.h). (app_guest.cpp;
-// each function's comment is at its definition.)
+// the public list, its guests. NETPLAY shows it (app_netplay.h).
+// (app_guest.cpp; each function's comment is at its definition.)
 
 #include <string>
 
@@ -26,13 +25,16 @@ struct AppGuest
     // MODE's netplay room has the game on the network: PASSTHROUGH's netpacket or
     // ROLLBACK's frames (app_netplay_on; guest_netplay_follow).
     bool       netpacket_net = false;
+    std::string beacon_setting;        // BEACON SERVER as `beacon_host` was worked out from it
+    std::string beacon_host;
     JoinAsks   asks;                   // the asks to join, copied once a frame (the card over the game)
 };
 
 // The link and its card
-std::string guest_beacon_host(const App* app);
-void guest_start_http();
-void netplay_room_fill(App* app, const NetAccess* access, NetplayRoomState* state);
+// BEACON SERVER's host, the default's when it is empty.
+const char* guest_beacon_host(App* app);
+// (It takes the network lock.)
+void netplay_room_fill(App* app, NetplayRoomState* state);
 void guest_prepare(App* app);
 void guest_load_room(App* app);
 void guest_apply(App* app, const NetplayRoomAction* action);
@@ -48,6 +50,3 @@ GuestSessionOffer guest_offered(App* app);
 void guest_netplay_follow(App* app);
 void guest_netplay_game_ending(App* app);
 void guest_netplay_event(App* app, const NetAccessEvent* event, const char* name);
-
-// piccolo:// links
-void handle_links(App* app);

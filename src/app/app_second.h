@@ -93,8 +93,8 @@ struct AppSecond
     // What the game's core said of its cable, read each loop (app_second_frame).
     LibretroLinkLeaderInfo leader = {};
     bool experimental = false;     // EXPERIMENTAL FEATURES > LINK CABLE, read each loop
-    // NETPLAY's PASSTHROUGH mode has the game's netpacket on the network
-    // (app_second_set_netplay): no consoles of the cable meanwhile.
+    // A netplay room (PASSTHROUGH, ROLLBACK or LINK CABLE) has the game on the
+    // network (app_second_set_netplay): no consoles of the cable meanwhile.
     bool netplay = false;
 
     uint32_t     focus = 1;        // the console in focus (heard; console 1 drives the menus anyway)
@@ -114,7 +114,8 @@ struct AppSecond
 };
 
 // At startup, after core_session_create: the game's host joins the link
-// session as console 0. At shutdown, after the game's core is gone.
+// session as console 0. At shutdown, before the game's core goes (it makes no
+// link call then).
 void app_second_startup(App* app);
 void app_second_shutdown(App* app);
 
@@ -233,10 +234,10 @@ bool app_second_audio_offered(AppLinkAudio audio);
 // while it isn't running.
 LibretroHost* app_second_host(App* app, uint32_t console);
 
-// NETPLAY's PASSTHROUGH mode (a room hosted, or one joined) takes the game's
-// netpacket to the network, or gives it back. While it has it the game is
-// the only console: on stops every other one, and app_second_supported is
-// false (LINK CABLE can't start; the network's seats are the consoles'
+// A netplay room of any mode but STREAM (hosted or joined) takes the game to
+// the network, or gives it back. While it has it the game is the only console:
+// on stops every other one, and app_second_supported is false (the local LINK
+// CABLE can't start; with PASSTHROUGH the network's seats are the consoles'
 // numbers, libretro_netpacket.h).
 void app_second_set_netplay(App* app, bool on);
 
