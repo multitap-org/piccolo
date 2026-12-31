@@ -56,6 +56,10 @@ int main(int argc, char** argv)
     const PadPictureRow* parsed_ds = pad_picture_find(&small, "melondsds", "RetroPad", true);
     check(parsed_ds != nullptr && parsed_ds->kind == PadPictureKind::ds && says(text_by_language(&parsed_ds->name, "es"), "NINTENDO DS"),
           "picture = ds: a DS row with no layout");
+    const PadPictureRow* link_ds = pad_picture_find(&small, "melondsds_link", "RetroPad", true);
+    check(link_ds != nullptr && link_ds->kind == PadPictureKind::ds, "a _link build with no row takes its base core's row, ahead of the any-core row");
+    check(is(pad_picture_find(&small, "snes9x_link", "SNES Joypad", true), "Nintendo/snes"), "a _link build takes the base row that matches the device");
+    check(is(pad_picture_find(&small, "other_link", "RetroPad", true), "Generic/generic"), "a _link build of a core with no rows: the any-core row");
     check(pad_picture_find(&small, "other", "Mouse", false) == nullptr, "no row for a non-joypad: nothing");
     check(pad_picture_find(&small, nullptr, nullptr, false) == nullptr, "no core, no joypad: nothing");
     const PadPictureRow* snes_row = pad_picture_find(&small, "snes9x", "SNES Joypad", true);

@@ -138,10 +138,22 @@ void pad_picture_table_builtin(PadPictureTable* table)
     }
 }
 
-const PadPictureRow* pad_picture_find(const PadPictureTable* table, const char* core, const char* device_name, bool joypad)
+// The cores repo names every link cable build <base>_link (melondsds_link, mgba_link...): the
+// base core's name, or "" when the core isn't one.
+static std::string link_base_core(const char* core)
 {
-    core = core != nullptr ? core : "";
-    device_name = device_name != nullptr ? device_name : "";
+    static const char SUFFIX[] = "_link";
+    size_t length = std::strlen(core);
+    size_t suffix = sizeof(SUFFIX) - 1;
+    if (length <= suffix || !same_text(core + length - suffix, SUFFIX))
+    {
+        return std::string();
+    }
+    return std::string(core, length - suffix);
+}
+
+static const PadPictureRow* find_row(const PadPictureTable* table, const char* core, const char* device_name, bool joypad)
+{
     for (size_t i = 0; i < table->rows.size(); i++)
     {
         const PadPictureRow* row = &table->rows[i];
@@ -153,6 +165,21 @@ const PadPictureRow* pad_picture_find(const PadPictureTable* table, const char* 
         }
     }
     return nullptr;
+}
+
+const PadPictureRow* pad_picture_find(const PadPictureTable* table, const char* core, const char* device_name, bool joypad)
+{
+    core = core != nullptr ? core : "";
+    device_name = device_name != nullptr ? device_name : "";
+    const PadPictureRow* row = find_row(table, core, device_name, joypad);
+    std::string base = link_base_core(core);
+    if (base.empty() || (row != nullptr && !row->core.empty()))
+    {
+        return row;
+    }
+    // A link build with no row of its own takes its base core's rows, ahead of the rows for any core.
+    const PadPictureRow* base_row = find_row(table, base.c_str(), device_name, joypad);
+    return base_row != nullptr ? base_row : row;
 }
 
 static PadPictureChoice choice_of_row(const PadPictureRow* row, const InputLayouts* layouts)
