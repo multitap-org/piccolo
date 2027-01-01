@@ -12,7 +12,7 @@ constexpr uint32_t CHUNKS_PER_UPDATE = 4;    // of the state, at most (the windo
 constexpr uint32_t TUNE_FRAMES = 60;         // frames between two looks at the delay and the depth
 constexpr uint32_t FIRST_TUNE_FRAME = 20;
 constexpr uint32_t SETUP_CHECK_UPDATES = 30; // loops between two looks at the options and ports
-constexpr uint64_t RESYNC_MS = 60 * 1000;    // drifts further apart than this are each the first
+constexpr uint64_t RESYNC_MS = 60 * 1000;    // drifts (or a core's failures) further apart than this are each the first
 constexpr uint64_t ANSWER_MS = 30 * 1000;    // for the other side to load the state, or to send it
 constexpr uint64_t SEARCHING_EVERY_MS = 3000; // between two words to a guest whose game is looked for
 constexpr uint64_t INPUTS_EVERY_MS = 15;     // between two inputs packets while no frame runs
@@ -132,6 +132,14 @@ static void send_inputs(RollbackPlay* play, uint64_t now_ms)
     }
     play->sent_ms = now_ms;
     play->sent_frame = play->engine.frame;
+}
+
+// Guest: our game, and that we wait for the host's state.
+static void send_ready(RollbackPlay* play)
+{
+    NetRollbackReady ready;
+    ready.game = play->game;
+    send_packet(play, net_rollback_write_ready(play->packet.data(), play->packet.size(), &ready));
 }
 
 // ---------------------------------------------------------------------------
@@ -262,6 +270,7 @@ static bool engine_start(RollbackPlay* play)
         return false;
     }
     play->engine_made = true;
+    play->failed = false;
     play->info.depth = config.depth;
     play->sync = RollbackSync{};
     play->acked = 0;
@@ -302,6 +311,7 @@ static void round_over(RollbackPlay* play, NetRollbackEnd reason, uint64_t now_m
     play->reset_asked = false;
     play->clock_heard = 0;
     play->ping_ms = 0.0;
+    play->failed_ms = 0;
     play->info = RollbackPlayInfo{};
     go(play, play->is_host ? RollbackPlayStep::alone : RollbackPlayStep::ended, now_ms);
     host_log(LogLevel::info, "Rollback: over (%d)", static_cast<int>(reason));
@@ -521,7 +531,7 @@ static void on_cable_setup(RollbackPlay* play, const NetRollbackSetup* setup, ui
         setup_apply(play, play->console.host, setup);
         if (play->is_host && (play->step == RollbackPlayStep::playing || play->step == RollbackPlayStep::sending))
         {
-            host_log(LogLevel::info, "Link cable: the guest changed its options or ports, a new round");
+            host_log(LogLevel::info, "Link cable: the guest changed its options or ports, or its core failed: a new round");
             round_begin(play, now_ms);
         }
     }
@@ -596,11 +606,16 @@ static bool hash_differs(const RollbackPlay* play, uint32_t* frame)
     return false;
 }
 
+static bool lately(uint64_t last_ms, uint64_t now_ms)
+{
+    return last_ms != 0 && now_ms - last_ms <= RESYNC_MS;
+}
+
 // Host: the games drifted apart. Again from our state; soon after another, with
 // nothing guessed; and then no more.
 static void drifted(RollbackPlay* play, uint32_t frame, uint64_t now_ms)
 {
-    if (play->resynced_ms == 0 || now_ms - play->resynced_ms > RESYNC_MS)
+    if (!lately(play->resynced_ms, now_ms))
     {
         play->drifts = 0;
     }
@@ -615,6 +630,39 @@ static void drifted(RollbackPlay* play, uint32_t frame, uint64_t now_ms)
     play->delay_mode = play->delay_mode || play->drifts == 2;
     uint32_t resyncs = play->info.resyncs + 1;
     round_begin(play, now_ms);
+    play->info.resyncs = resyncs;
+}
+
+// The core failed here (the engine logged why): waiting won't help. A new round's
+// engine is made for the state as it is now, so that is tried once.
+static void core_failed(RollbackPlay* play, uint64_t now_ms)
+{
+    if (lately(play->failed_ms, now_ms))
+    {
+        host_log(LogLevel::error, "Rollback: the core failed again, it ends");
+        round_end(play, NetRollbackEnd::out_of_sync, now_ms);
+        return;
+    }
+    play->failed_ms = now_ms;
+    uint32_t resyncs = play->info.resyncs + 1;
+    host_log(LogLevel::warning, "Rollback: the core failed at frame %u, a new round", play->engine.frame);
+    if (play->is_host)
+    {
+        round_begin(play, now_ms);
+    }
+    else
+    {
+        // Each of these has the host start a round; our game stands until its state comes.
+        if (play->cable)
+        {
+            send_setup(play);
+        }
+        else
+        {
+            send_ready(play);
+        }
+        go(play, RollbackPlayStep::receiving, now_ms);
+    }
     play->info.resyncs = resyncs;
 }
 
@@ -911,9 +959,7 @@ static void take_inbox(RollbackPlay* play, uint64_t now_ms)
         play->connected = on;
         if (on && !play->is_host && play->step == RollbackPlayStep::waiting)
         {
-            NetRollbackReady ready;
-            ready.game = play->game;
-            send_packet(play, net_rollback_write_ready(play->packet.data(), play->packet.size(), &ready));
+            send_ready(play);
             play->step_ms = now_ms;
         }
     }
@@ -1024,6 +1070,8 @@ static bool turn_on(RollbackPlay* play, LibretroHost* core, NetLinkPipe* pipe, c
     play->delay_mode = false;
     play->drifts = 0;
     play->resynced_ms = 0;
+    play->failed = false;
+    play->failed_ms = 0;
     play->paused = false;
     play->host_paused = false;
     play->reset_asked = false;
@@ -1142,6 +1190,11 @@ void rollback_play_update(RollbackPlay* play, uint64_t now_ms)
     {
         return;
     }
+    if (play->failed)
+    {
+        core_failed(play, now_ms);
+        return;
+    }
     take_hashes(play);
     if (play->is_host)
     {
@@ -1212,6 +1265,10 @@ RollbackPlayFrame rollback_play_frame(RollbackPlay* play, const LibretroInputSta
     case RollbackPlayStep::playing:
         break;
     }
+    if (play->failed)
+    {
+        return RollbackPlayFrame::waited;   // the next update sees to it
+    }
     if (libretro_rollback_sync_wait(&play->sync))
     {
         return RollbackPlayFrame::waited;   // ahead of the other side: it catches up
@@ -1227,8 +1284,14 @@ RollbackPlayFrame rollback_play_frame(RollbackPlay* play, const LibretroInputSta
     }
     uint64_t replayed = play->engine.stats.frames_replayed;
     uint64_t began = clock_ns();
-    if (!libretro_rollback_advance(&play->engine))
+    switch (libretro_rollback_advance(&play->engine))
     {
+    case RollbackAdvance::ran:
+        break;
+    case RollbackAdvance::waits:
+        return RollbackPlayFrame::waited;
+    case RollbackAdvance::failed:
+        play->failed = true;
         return RollbackPlayFrame::waited;
     }
     uint64_t ran = play->engine.stats.frames_replayed - replayed + 1;

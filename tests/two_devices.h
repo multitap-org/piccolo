@@ -59,5 +59,9 @@ bool same_state(World* world);
 // The same once both are at the same frame with every input in.
 bool settle_same(World* world);
 
+// The device's core won't take its next state back: the frame that goes back to
+// it fails.
+void refuse_next_load(Device* device);
+
 // The services' peers: the guest's core taken, or gone.
 void connect(World* world, bool on);

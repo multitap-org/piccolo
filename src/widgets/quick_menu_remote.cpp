@@ -22,7 +22,6 @@ constexpr float STEP = SIDE_PANEL_ROW + SIDE_PANEL_GAP;
 constexpr float CHECK_BOX = 11.0f;          // a permission's box
 constexpr float CODE_HEIGHT = 22.0f;        // a code's boxes
 constexpr uint32_t CODE_GROUPS = 3;         // ... three digits each
-constexpr uint32_t ONLINE_LIGHT = 0xFF3AD46Au;
 
 static bool upright(const TouchUi* ui)
 {
@@ -252,7 +251,7 @@ static float draw_pairing(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
     for (size_t i = 0; i < net->devices.size(); i++)
     {
         const NetWindowDevice* device = &net->devices[i];
-        bool online = device->connected || device->online == 1;
+        uint32_t light = net_caps_ui_device_light(device->connected, device->online);
         char* name = quick_frame_text(menu);
         std::snprintf(name, QUICK_MENU_TEXT_MAX, "   %s", device->record.name.c_str());   // (room for the light)
         SidePanelItem entry;
@@ -262,7 +261,7 @@ static float draw_pairing(const TouchUi* ui, QuickMenu* menu, const QuickMenuSta
         entry.help = piccolo_text(strings, Str::quick_menu_device_row_help);
         float row_y = y;
         bool opened = quick_sub_row(ui, menu, frame, QuickMenuSub::device, static_cast<uint32_t>(i), &entry, false, x, width, &y);
-        touch_ui_rect(ui, x + 7.0f, row_y + 6.0f, 5.0f, 5.0f, online ? ONLINE_LIGHT : ui->palette.field_face);
+        touch_ui_rect(ui, x + 7.0f, row_y + 6.0f, 5.0f, 5.0f, light != 0 ? light : ui->palette.field_face);
         if (opened)
         {
             std::memcpy(menu->device_key, device->record.key, NET_KEY_SIZE);
@@ -356,7 +355,8 @@ static float draw_generate(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
         char off[128];
         net_window_off_text(strings, pair->network_enabled, pair->port, off, sizeof(off));   // LISTEN FAILED ON PORT n
         y = dim(ui, off, x, width, y);
-        if (!pair->network_enabled && button(ui, menu, frame, "##enable", piccolo_text(strings, Str::net_enable_network), nullptr,
+        if (!pair->network_enabled && button(ui, menu, frame, "##enable", piccolo_text(strings, Str::net_enable_network),
+                                             piccolo_text(strings, Str::net_enable_network_help),
                                              true, true, TouchButton::normal, x, width, &y))
         {
             press->press = PairWindowPress::enable_network;
@@ -411,7 +411,8 @@ static float draw_generate(const TouchUi* ui, QuickMenu* menu, const QuickMenuSt
     std::snprintf(waiting, QUICK_MENU_TEXT_MAX, "%s %s \xC2\xB7 %s", piccolo_text(strings, Str::pair_waiting_for),
                   piccolo_text(strings, Str::pair_other_device), piccolo_text(strings, Str::pair_wait_minutes));
     y = dim(ui, waiting, x, width, y);
-    if (!pair->internet && button(ui, menu, frame, "##internet", piccolo_text(strings, Str::net_enable_internet), nullptr, true,
+    if (!pair->internet && button(ui, menu, frame, "##internet", piccolo_text(strings, Str::net_enable_internet),
+                                  piccolo_text(strings, Str::net_enable_internet_help), true,
                                   false, TouchButton::normal, x, width, &y))
     {
         press->press = PairWindowPress::enable_internet;

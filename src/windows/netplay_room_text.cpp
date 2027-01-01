@@ -51,6 +51,17 @@ NetplayRoomPress netplay_room_enable(const GuestSession* session, const NetplayR
     return !state->internet && needs_internet(session, state) ? NetplayRoomPress::enable_internet : NetplayRoomPress::none;
 }
 
+const char* netplay_room_enable_help(const GuestSession* session, const NetplayRoomState* state)
+{
+    NetplayRoomPress press = netplay_room_enable(session, state);
+    if (press == NetplayRoomPress::none)
+    {
+        return nullptr;
+    }
+    return piccolo_text(state->strings, press == NetplayRoomPress::enable_network ? Str::net_enable_network_help
+                                                                                  : Str::net_enable_internet_help);
+}
+
 bool netplay_room_has_link(const GuestSession* session)
 {
     return session->live && !session->preparing && !session->local_only;

@@ -437,8 +437,7 @@ void guest_session_link_ready(GuestSession* session, uint64_t now_ms)
         return;
     }
     session->copy_when_ready = false;
-    // TODO(round1): on Android REFRESH LINK should open the share sheet with
-    // the link; piccolo has no path to it yet, so it's copied there too.
+    // (Android too: SHARE LINK is what opens the share sheet.)
     // In the browser this copy comes too long after the click to be allowed:
     // no card then, and a click on the link field copies it.
     guest_session_copy_link(session, now_ms);

@@ -1,13 +1,7 @@
-// Checks piccolo_settings_upgrade: display_native_panel (Android's separate
-// NATIVE PANEL RESOLUTION row, December 2026) moved into FULLSCREEN TYPE.
-// On the desktop the old key just goes (FULLSCREEN TYPE has no NATIVE PANEL
-// there); Android's mapping to NATIVE PANEL is built by its CI only.
-// show_fps (SHOW FPS, a switch) moved into STATISTICS: on = DETAILED.
-// experimental_features (one switch) became a check per experimental feature:
-// on turns them all on.
-// Also that MENU > DEBUG > SNOW and NETPLAY's MODE and ROOM are kept in the file.
+// Checks what piccolo.cfg keeps and how it is read back: LATENCY's presets,
+// MENU > DEBUG > SNOW, NETPLAY's MODE and ROOM, and where the STATISTICS card sits.
 //
-// Usage: piccolo_settings_upgrade_test <scratch directory>
+// Usage: piccolo_settings_kept_test <scratch directory>
 // Exit code 0 = all checks passed. Each failure is printed.
 
 #include <cstdio>
@@ -101,49 +95,13 @@ static void test_netplay_room(const std::string& path)
     }
 }
 
-int main(int argc, char** argv)
+// The STATISTICS card: its corner, and where it was dragged, each way up.
+static void test_statistics_spot(const std::string& path)
 {
-    if (argc < 2)
-    {
-        std::printf("FAIL usage: piccolo_settings_upgrade_test <scratch directory>\n");
-        return 1;
-    }
-    std::string scratch = argv[1];
-    host_fs_make_directories(scratch.c_str());
-    std::string path = scratch + "/piccolo.cfg";
-
-    test_latency_presets(path);
-    test_debug_snow(path);
-    test_netplay_room(path);
-
     Settings settings;
-    check(load(&settings, path, "display_native_panel = true\n"), "a file with the old key loads");
-    settings.dirty = false;
-    piccolo_settings_upgrade(&settings);
-    check(settings_get_layer(&settings, SettingLayer::global, "display_native_panel") == nullptr, "the old key is gone");
-    check(settings.dirty, "the move marks the file to be saved");
-    check(settings_get_enum(&settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE) == PICCOLO_FULLSCREEN_BORDERLESS,
-          "desktop: FULLSCREEN TYPE stays BORDERLESS");
-
-    check(load(&settings, path, "display_fullscreen_type = exclusive\n"), "a file without it loads");
-    settings.dirty = false;
-    piccolo_settings_upgrade(&settings);
-    check(!settings.dirty, "nothing to move: not marked to be saved");
-    check(settings_get_enum(&settings, PICCOLO_DISPLAY_FULLSCREEN_TYPE) == PICCOLO_FULLSCREEN_EXCLUSIVE,
-          "nothing to move: FULLSCREEN TYPE kept");
-
-    check(load(&settings, path, "show_fps = true\n"), "a file with SHOW FPS on loads");
-    settings.dirty = false;
-    piccolo_settings_upgrade(&settings);
-    check(settings_get_layer(&settings, SettingLayer::global, "show_fps") == nullptr, "show_fps is gone");
-    check(settings.dirty, "the move marks the file to be saved");
-    check(piccolo_settings_statistics(&settings) == PICCOLO_STATISTICS_DETAILED, "SHOW FPS on: STATISTICS DETAILED");
-    check(piccolo_settings_statistics_position(&settings) == PICCOLO_STATISTICS_TOP_RIGHT, "in the corner it had");
-
-    check(load(&settings, path, "show_fps = false\nstatistics_position = bottom_left\n"), "a file with SHOW FPS off loads");
-    piccolo_settings_upgrade(&settings);
-    check(settings_get_layer(&settings, SettingLayer::global, "show_fps") == nullptr, "show_fps off is gone too");
-    check(piccolo_settings_statistics(&settings) == PICCOLO_STATISTICS_OFF, "SHOW FPS off: STATISTICS OFF");
+    check(load(&settings, path, ""), "an empty file loads");
+    check(piccolo_settings_statistics_position(&settings) == PICCOLO_STATISTICS_TOP_RIGHT, "nothing set: TOP RIGHT");
+    check(load(&settings, path, "statistics_position = bottom_left\n"), "a file with POSITION loads");
     check(piccolo_settings_statistics_position(&settings) == PICCOLO_STATISTICS_BOTTOM_LEFT, "POSITION read");
 
     // Dragged on an upright screen: CUSTOM there, the corner kept on a wide one.
@@ -160,24 +118,22 @@ int main(int argc, char** argv)
     piccolo_settings_set_statistics_spot(&settings, false, 1.0f, 0.0f);
     piccolo_settings_statistics_spot(&settings, true, &x, &y);
     check(x > 0.249f && x < 0.251f && y > 0.499f && y < 0.501f, "each way up keeps its own");
+}
 
-    check(load(&settings, path, "experimental_features = true\n"), "a file with EXPERIMENTAL FEATURES on loads");
-    settings.dirty = false;
-    piccolo_settings_upgrade(&settings);
-    check(settings_get_layer(&settings, SettingLayer::global, "experimental_features") == nullptr,
-          "experimental_features is gone");
-    check(settings.dirty, "its move marks the file to be saved");
-    check(settings_get_bool(&settings, PICCOLO_EXPERIMENTAL_LINK_CABLE) &&
-              settings_get_bool(&settings, PICCOLO_EXPERIMENTAL_RUN_AHEAD),
-          "EXPERIMENTAL FEATURES on: every check on");
+int main(int argc, char** argv)
+{
+    if (argc < 2)
+    {
+        std::printf("FAIL usage: piccolo_settings_kept_test <scratch directory>\n");
+        return 1;
+    }
+    std::string scratch = argv[1];
+    host_fs_make_directories(scratch.c_str());
+    std::string path = scratch + "/piccolo.cfg";
 
-    check(load(&settings, path, "experimental_features = false\n"), "a file with EXPERIMENTAL FEATURES off loads");
-    piccolo_settings_upgrade(&settings);
-    check(settings_get_layer(&settings, SettingLayer::global, "experimental_features") == nullptr,
-          "experimental_features off is gone too");
-    check(!settings_get_bool(&settings, PICCOLO_EXPERIMENTAL_LINK_CABLE) &&
-              !settings_get_bool(&settings, PICCOLO_EXPERIMENTAL_RUN_AHEAD),
-          "EXPERIMENTAL FEATURES off: every check off");
-
-    return test_result("settings upgrade");
+    test_latency_presets(path);
+    test_debug_snow(path);
+    test_netplay_room(path);
+    test_statistics_spot(path);
+    return test_result("settings kept");
 }

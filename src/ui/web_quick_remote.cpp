@@ -225,11 +225,13 @@ static void write_invite(WebDocument* document, const Localization* strings, con
     }
     else if (enable == NetplayRoomPress::enable_network)
     {
-        write_action(document, "remote:enable_network", piccolo_text(strings, Str::net_enable_network), "");
+        write_action(document, "remote:enable_network", piccolo_text(strings, Str::net_enable_network),
+                     netplay_room_enable_help(session, guests));
     }
     else if (enable == NetplayRoomPress::enable_internet)
     {
-        write_action(document, "remote:enable_internet", piccolo_text(strings, Str::net_enable_internet), "");
+        write_action(document, "remote:enable_internet", piccolo_text(strings, Str::net_enable_internet),
+                     netplay_room_enable_help(session, guests));
     }
     close_section(document);
 }

@@ -164,6 +164,11 @@ NetCaps net_caps_ui_unsigned(NetCapsUnsignedAsk* ask, const Localization* string
 
 // A light: a square two thirds of the font tall, in the middle of a line
 // `height` tall, then the next item on the same line.
+uint32_t net_caps_ui_device_light(bool connected, int32_t online)
+{
+    return connected || online == 1 ? NET_LIGHT_GOOD : 0;
+}
+
 void net_caps_ui_light(uint32_t argb, float height)
 {
     float size = std::floor(retro_ui_font_size() * 2.0f / 3.0f);

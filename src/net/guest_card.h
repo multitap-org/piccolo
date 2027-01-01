@@ -13,7 +13,7 @@
 // the copy over in guest_card_send. It's
 // tried again for a few seconds while the beacon answers 404 or nothing: the
 // beacon takes a card only once the host has joined the link's room, which
-// happens just after MAKE LINK, on the network thread.
+// happens just after CREATE ROOM, on the network thread.
 //
 // While the link is open the picture is taken again and sent every
 // GUEST_CARD_REFRESH_MS (the beacon allows 4 a minute). Chat apps keep their

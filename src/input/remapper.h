@@ -110,11 +110,11 @@ struct Remapper
     bool          creator_list = false;   // a creator opened on the core's saved ones (r2a064): its editor closes to them
 };
 
-// Opens where it was for that controller, port and core device (`device`),
-// else on the menu (`restored` says which). False: no such controller or port.
 // The core has saved combos (`macros`: macros): a creator opens on their list (r2a064).
 bool remapper_core_has(const InputSystem* input, bool macros);
 
+// Opens where it was for that controller, port and core device (`device`),
+// else on the menu (`restored` says which). False: no such controller or port.
 bool remapper_open(Remapper* remapper, const InputSystem* input, uint32_t controller, uint32_t port, unsigned device);
 // The game closed: every place is forgotten.
 void remapper_forget_places(Remapper* remapper);

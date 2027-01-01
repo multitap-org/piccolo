@@ -7,6 +7,8 @@
 //     the host's pause; the ping, the delay;
 //   - options changed on the host reach the guest, and come back after;
 //   - a desync is repaired, then delay mode, then it ends;
+//   - a core that fails, on either device or on both, gets a new round, and
+//     when it fails again it ends;
 //   - another game, a guest that leaves and another that comes;
 //   - the guest's save file is never the host's.
 //
@@ -183,6 +185,53 @@ static void test_drift(World* world)
     leave(world);
 }
 
+static size_t grown_state_size(void)
+{
+    return 64;
+}
+
+// A core that fails on device `index`.
+static void test_failure(World* world, uint32_t index)
+{
+    Device* host = world->devices[0];
+    Device* guest = world->devices[1];
+    Device* fails = world->devices[index];
+    join(world, 7);
+    check(run_until_playing(world), "failure: they play");
+    run(world, 100);
+    uint32_t epoch = host->play.epoch;
+    refuse_next_load(fails);
+    run(world, 300);
+    check(both_play(world) && host->play.epoch == epoch + 1 && fails->play.info.resyncs == 1 && !host->play.delay_mode,
+          "failure: a new round, and both play on");
+    check(host->play.engine.frame > 150 && settle_same(world), "failure: and end the same");
+    refuse_next_load(fails);
+    run(world, 300);
+    check(host->play.step == RollbackPlayStep::alone && guest->play.step == RollbackPlayStep::ended &&
+              host->play.end == NetRollbackEnd::out_of_sync && guest->play.end == NetRollbackEnd::out_of_sync,
+          "failure: a second one soon after ends it on both");
+    leave(world);
+}
+
+// The game's state outgrows the room it had as the round began, on both.
+static void test_grown_state(World* world)
+{
+    Device* host = world->devices[0];
+    Device* guest = world->devices[1];
+    size_t (*sizes[2])(void) = {host->host.core.retro_serialize_size, guest->host.core.retro_serialize_size};
+    join(world, 7);
+    check(run_until_playing(world), "grown state: they play");
+    run(world, 100);
+    host->host.core.retro_serialize_size = grown_state_size;
+    guest->host.core.retro_serialize_size = grown_state_size;
+    run(world, 300);
+    check(both_play(world) && host->play.engine.frame > 150 && host->play.info.resyncs == 1 && settle_same(world),
+          "grown state: a new round has the room for it");
+    leave(world);
+    host->host.core.retro_serialize_size = sizes[0];
+    guest->host.core.retro_serialize_size = sizes[1];
+}
+
 static void test_refusals(World* world)
 {
     Device* host = world->devices[0];
@@ -304,6 +353,9 @@ int main(int argc, char** argv)
         test_saves(world);   // (first: the guest's saves stay off once the host's game came)
         test_play(world);
         test_drift(world);
+        test_failure(world, 0);
+        test_failure(world, 1);
+        test_grown_state(world);
         test_refusals(world);
     }
     for (uint32_t i = 0; i < 2; i++)

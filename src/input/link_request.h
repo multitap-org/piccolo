@@ -1,6 +1,6 @@
 #pragma once
 
-// The link request card (EXPERIMENTAL, MENU > DEBUG > EXPERIMENTAL FEATURES > LINK CABLE;
+// The link request card (EXPERIMENTAL, MENU > DEBUG > EXPERIMENTAL FEATURES > LOCAL LINK CABLE;
 // Andrés, 2026-12-16; mockup piccolo-agents docs/mockups/link-request):
 //
 //   +-[GBA 1] REQUESTING LINK CABLE ------ 8-+    a HUD card, bottom right,

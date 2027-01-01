@@ -390,7 +390,7 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
         if (!state->network_enabled)
         {
             add_button(buttons, "enable_network", piccolo_text(strings, Str::net_enable_network),
-                       PairWindowPress::enable_network, true, nullptr);
+                       PairWindowPress::enable_network, true, piccolo_text(strings, Str::net_enable_network_help));
         }
         add_button(buttons, "close", piccolo_text(strings, Str::pair_close), PairWindowPress::close, true, nullptr);
         return;
@@ -484,7 +484,7 @@ static void draw_code(PairWindow* window, const Pairing* pairing, const PairWind
     if (!state->internet)
     {
         add_button(buttons, "enable_internet", piccolo_text(strings, Str::net_enable_internet),
-                   PairWindowPress::enable_internet, true, nullptr);
+                   PairWindowPress::enable_internet, true, piccolo_text(strings, Str::net_enable_internet_help));
     }
     add_button(buttons, "cancel", piccolo_text(strings, Str::pair_cancel), PairWindowPress::cancel, true, nullptr);
     std::snprintf(buttons->waiting, sizeof(buttons->waiting), "%s %s · %s", piccolo_text(strings, Str::pair_waiting_for),

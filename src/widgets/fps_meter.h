@@ -5,7 +5,8 @@
 // first test on a phone's browser; in levels since 2026-12-15; piccoletto's HUD
 // card since 2026-12-18, piccolo-agents docs/mockups/piccoletto-hud, 16 to 21).
 // A finger or the mouse drags it anywhere (Andrés, 2026-12-20), as the web page's.
-// The button in its bottom left corner goes to the next level (Andrés, 2026-12-20).
+// The button in its bottom left corner goes to the next level (Andrés, 2026-12-20);
+// it shows a signal's three bars, as many lit as the level (stats_hud.h's, piccoletto's too).
 //
 //   FPS       59.7 FPS          core frames run in the last second
 //   DETAILED  CORE 59.7 / 60.0  the same, against the core's own rate
@@ -154,7 +155,7 @@ struct FpsMeterCard
     bool         trouble     = false;   // a line isn't normal: the edge turns amber
     const char*  button      = nullptr; // a button under the lines (the mouse and fingers only); null: none
     bool         button_held = false;
-    FpsMeterLevel level      = FpsMeterLevel::fps;   // the level button's lines: one, two or three
+    FpsMeterLevel level      = FpsMeterLevel::fps;   // the level button lights a bar for each up to it
     bool         level_held  = false;
 };
 

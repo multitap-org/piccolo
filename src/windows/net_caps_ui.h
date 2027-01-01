@@ -62,6 +62,8 @@ constexpr uint32_t NET_LIGHT_GOOD = 0xFF50D060u;   // green: ready, connected, o
 constexpr uint32_t NET_LIGHT_WAIT = 0xFFE0B040u;   // amber: connecting, or ready with a doubt
 constexpr uint32_t NET_LIGHT_BAD  = 0xFFE05050u;   // red: the beacon doesn't answer
 constexpr uint32_t NET_LIGHT_OFF  = 0xFF707070u;   // grey: off, offline
+// A paired device's (`online`: NetWindowDevice's): green when it can be reached, connected or not; 0 (none) when it can't.
+uint32_t net_caps_ui_device_light(bool connected, int32_t online);
 // One of them, a square in a line `height` tall; the next item goes on the same line.
 void net_caps_ui_light(uint32_t argb, float height);
 

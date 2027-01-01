@@ -19,7 +19,10 @@
 // loads it and says so (loaded); both play from there. The host starts another
 // one when its options or ports change, when the guest's game started over,
 // or when the two games drifted apart (the desync check). A second drift within
-// RESYNC_MS plays on in delay mode, a third one ends it.
+// RESYNC_MS plays on in delay mode, a third one ends it. It is also another
+// round when the core fails on either device (its state outgrew the room it had
+// as the round began, or wasn't taken back): the guest asks for it. A second
+// failure within RESYNC_MS on the same device ends it.
 //
 // How far each side guesses (`depth`) follows how fast its core replays, and
 // how long its own pad waits (`delay`) follows the ping: each side picks its
@@ -90,7 +93,7 @@ struct RollbackPlayInfo
     uint32_t ping_ms = 0;        // the round trip (0 = not known yet)
     uint32_t delay = 1;          // frames our own pad waits
     uint32_t depth = 0;          // frames we guess at most (0 = delay mode)
-    uint32_t resyncs = 0;        // rounds started because the games drifted apart
+    uint32_t resyncs = 0;        // rounds started because the games drifted apart, or the core failed
     uint32_t percent = 0;        // of the state sent or received
 };
 
@@ -142,6 +145,8 @@ struct RollbackPlay
     uint64_t         step_ms = 0;           // when the step began
     uint64_t         resynced_ms = 0;       // the last drift (0 = none lately)
     uint32_t         drifts = 0;            // ...and how many lately
+    bool             failed = false;        // the core failed in this round's last frame: rollback_play_update sees to it
+    uint64_t         failed_ms = 0;         // the last time it did, here (0 = none lately)
     uint64_t         setup_hash = 0;        // the options and ports the round began with
     uint32_t         setup_wait = 0;        // updates until they are looked at again
 

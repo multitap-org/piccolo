@@ -295,7 +295,7 @@ static void draw_device_card(DevicesWindow* window, const DeviceColumns* columns
     const NetTrustedDevice* record = &device->record;
     float width = begin_card(columns, 1, index);
     float x = retro_ui_cursor_x();
-    uint32_t light = device->connected ? NET_LIGHT_GOOD : device->online == 1 ? NET_LIGHT_WAIT : 0;
+    uint32_t light = net_caps_ui_device_light(device->connected, device->online);
     // The name, then its chips: its kind, UNSIGNED BUILD.
     const char* kind = net_caps_ui_kind(strings, record->kind);
     const char* unsigned_chip = piccolo_text(strings, Str::unsigned_build);

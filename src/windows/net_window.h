@@ -9,7 +9,7 @@
 //   |   DEVICE NAME        [LIVING ROOM                           ] |
 //   |   PORT               [- 25601 +]                              |
 //   | v INTERNET                                                    |
-//   |   [x] ENABLE CONNECTIONS OVER INTERNET                        |
+//   |   [x] ENABLE INTERNET DISCOVERY                               |
 //   |   BEACON SERVER      [beacon.get-piccolo.app                ] |
 //   |   DEVICE ID          [3fa2-91c0-7d4e-b815                   ] |
 //   |   STATUS             * READY: PAIRED DEVICES CAN CONNECT      |

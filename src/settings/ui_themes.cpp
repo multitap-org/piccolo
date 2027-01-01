@@ -407,82 +407,6 @@ RetroUiTheme ui_themes_next(Settings* settings)
 
 // --- The theme at start -----------------------------------------------------
 
-// When the global settings set some interface colors but not others (a
-// piccolo.cfg from before those were added), the missing ones come from the
-// theme the saved ones match best, so a new theme color doesn't fall back to
-// BLUE's inside another theme. Does nothing when no interface setting is
-// saved. True if it set anything.
-static bool complete_theme(Settings* settings)
-{
-    // How many saved values each theme agrees with.
-    uint32_t saved = 0;
-    uint32_t best_score = 0;
-    RetroUiTheme best = RetroUiTheme::blue;
-    for (uint32_t t = 0; t < static_cast<uint32_t>(RetroUiTheme::count); t++)
-    {
-        const RetroUiPalette* theme = retro_ui_theme_palette(static_cast<RetroUiTheme>(t));
-        uint32_t score = 0;
-        saved = 0;
-        for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
-        {
-            const char* value = settings_get_layer(settings, SettingLayer::global, retro_ui_palette_color_key(i));
-            uint32_t color = 0;
-            if (value != nullptr && settings_color_from_text(value, &color))
-            {
-                saved++;
-                score += (color | 0xFF000000u) == (retro_ui_palette_color_value(theme, i) | 0xFF000000u) ? 1u : 0u;
-            }
-        }
-        for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-        {
-            const char* key = retro_ui_palette_flag_key(i);
-            if (settings_get_layer(settings, SettingLayer::global, key) != nullptr)
-            {
-                saved++;
-                score += settings_get_bool(settings, key) == retro_ui_palette_flag_value(theme, i) ? 1u : 0u;
-            }
-        }
-        if (score > best_score)
-        {
-            best_score = score;
-            best = static_cast<RetroUiTheme>(t);
-        }
-    }
-    if (saved == 0)
-    {
-        return false;
-    }
-    const RetroUiPalette* palette = retro_ui_theme_palette(best);
-    bool changed = false;
-    for (uint32_t i = 0; i < retro_ui_palette_color_count(); i++)
-    {
-        const char* key = retro_ui_palette_color_key(i);
-        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
-        {
-            changed = settings_set_color(settings, SettingLayer::global, key, retro_ui_palette_color_value(palette, i)) ||
-                      changed;
-        }
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_flag_count(); i++)
-    {
-        const char* key = retro_ui_palette_flag_key(i);
-        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
-        {
-            changed = settings_set_bool(settings, SettingLayer::global, key, retro_ui_palette_flag_value(palette, i)) || changed;
-        }
-    }
-    for (uint32_t i = 0; i < retro_ui_palette_level_count(); i++)
-    {
-        const char* key = retro_ui_palette_level_key(i);
-        if (settings_get_layer(settings, SettingLayer::global, key) == nullptr)
-        {
-            changed = settings_set_int(settings, SettingLayer::global, key,
-                                       static_cast<int32_t>(retro_ui_palette_level_value(palette, i))) || changed;
-        }
-    }
-    return changed;
-}
-
 // The palette of theme `id` (ui_theme's value). False, and BLUE, when no
 // such theme is there (a file deleted since).
 static bool theme_palette(const char* id, const std::vector<UiThemeFile>* themes, RetroUiPalette* palette)
@@ -495,7 +419,7 @@ static bool theme_palette(const char* id, const std::vector<UiThemeFile>* themes
             return true;
         }
     }
-    for (size_t i = 0; themes != nullptr && i < themes->size(); i++)
+    for (size_t i = 0; i < themes->size(); i++)
     {
         if (ui_themes_file_id(&(*themes)[i]) == id)
         {
@@ -507,75 +431,8 @@ static bool theme_palette(const char* id, const std::vector<UiThemeFile>* themes
     return false;
 }
 
-// Whether piccolo.cfg itself sets any of the interface's colors, switches or levels.
-static bool ui_keys_saved(const Settings* settings)
+void ui_themes_start(Settings* settings, const std::vector<UiThemeFile>* themes)
 {
-    std::vector<const char*> keys;
-    piccolo_settings_ui_keys(&keys);
-    for (size_t i = 0; i < keys.size(); i++)
-    {
-        if (settings_get_layer(settings, SettingLayer::global, keys[i]) != nullptr)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-// The theme the colors piccolo.cfg kept (before ui_theme) are: a built-in
-// one (BLUE and PURPLE also as they were before buttons got a face of
-// their own: today's), a theme file's, or "" for none.
-static std::string kept_colors_theme(const Settings* settings, const std::vector<UiThemeFile>* themes)
-{
-    for (uint32_t t = 0; t < static_cast<uint32_t>(RetroUiTheme::count); t++)
-    {
-        RetroUiTheme theme = static_cast<RetroUiTheme>(t);
-        RetroUiPalette before = *retro_ui_theme_palette(theme);
-        before.button_face = before.background;
-        before.button_bottom = before.background;
-        before.button_light = before.background;
-        before.button_dark = before.background;
-        bool old = (theme == RetroUiTheme::blue || theme == RetroUiTheme::purple) &&
-                   ui_themes_palette_is(settings, &before);
-        if (old || ui_themes_palette_is(settings, retro_ui_theme_palette(theme)))
-        {
-            return ui_themes_id(theme);
-        }
-    }
-    for (size_t i = 0; i < themes->size(); i++)
-    {
-        if (ui_themes_palette_is(settings, &(*themes)[i].palette))
-        {
-            return ui_themes_file_id(&(*themes)[i]);
-        }
-    }
-    return std::string();
-}
-
-void ui_themes_start(Settings* settings, std::vector<UiThemeFile>* themes, const char* themes_directory)
-{
-    if (settings_get_layer(settings, SettingLayer::global, PICCOLO_UI_THEME) == nullptr && ui_keys_saved(settings))
-    {
-        complete_theme(settings);
-        std::string id = kept_colors_theme(settings, themes);
-        const char* saved_name = "SAVED THEME";
-        if (id.empty() && themes_directory != nullptr && themes_directory[0] != '\0' &&
-            ui_themes_save(settings, saved_name, themes_directory, themes))
-        {
-            for (size_t i = 0; i < themes->size(); i++)
-            {
-                if ((*themes)[i].custom && (*themes)[i].name == saved_name)
-                {
-                    id = ui_themes_file_id(&(*themes)[i]);
-                }
-            }
-        }
-        if (!id.empty())
-        {
-            settings_set(settings, SettingLayer::global, PICCOLO_UI_THEME, id.c_str());
-            SDL_Log("Interface: piccolo.cfg's colors are the theme %s from now on", id.c_str());
-        }
-    }
     const char* id = settings_get_text(settings, PICCOLO_UI_THEME);
     RetroUiPalette palette = {};
     if (!theme_palette(id, themes, &palette))

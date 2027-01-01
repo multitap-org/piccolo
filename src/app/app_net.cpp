@@ -378,8 +378,7 @@ static void net_update_locked(App* app)
             // A device asks (Andrés, 2026-11-25: the one asked has the code):
             // TOOLS > PAIR... opens on GENERATE PAIRING CODE showing it, with
             // the permissions to tick; the game pauses while it's up. One at a
-            // time: another waits until this one is done (it asks again on its
-            // own if refused).
+            // time: another one waits until this one is done (NetPairOffer).
             if (app->pair.pairing.offer.request && app->pair.pairing.offer.request_peer == event.peer)
             {
                 SDL_Log("Network: \"%s\" asks to pair%s", event.info.name, event.retry ? " (new code)" : "");
