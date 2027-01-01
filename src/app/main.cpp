@@ -604,7 +604,6 @@ static bool app_startup(App* app, const AppOptions* options)
         {
             // Before anything reads the game folders (apply_folders, the share paths).
             piccolo_settings_compact_game_folders(&app->settings);
-            piccolo_settings_upgrade(&app->settings);
         }
         else
         {
@@ -717,8 +716,8 @@ static bool app_startup(App* app, const AppOptions* options)
     }
     input_layouts_ensure_generic(&app->files.layouts);
     // Which drawing shows a core's device: the user's own file in piccolo's
-    // folder if there is one, else the one next to the program, else the rows
-    // built in (logged once: the remapper then still works).
+    // folder if there is one, else the one next to the program. Without it a core
+    // has the layout of its name, else the RetroPad.
     {
         std::string user_table = app->paths.root.empty() ? "" : app->paths.root + "/layouts/pad_pictures.cfg";
         // (The copy in piccolo's folder is optional: only read when it's there, so its absence logs nothing.)
@@ -726,10 +725,9 @@ static bool app_startup(App* app, const AppOptions* options)
              !pad_picture_table_load(&app->files.pad_pictures, user_table.c_str())) &&
             !pad_picture_table_load(&app->files.pad_pictures, (bundled_layouts + "/pad_pictures.cfg").c_str()))
         {
-            host_log(LogLevel::warning, "layouts/pad_pictures.cfg is missing or unreadable: using the built-in pad pictures");
-            pad_picture_table_builtin(&app->files.pad_pictures);
+            host_log(LogLevel::warning, "layouts/pad_pictures.cfg is missing or unreadable: no pad picture table");
         }
-        // The remapper's presets, the same way; none built in (PRESETS is then greyed).
+        // The remapper's presets, the same way (without them PRESETS is greyed).
         std::string user_presets = app->paths.root.empty() ? "" : app->paths.root + "/layouts/remap_presets.cfg";
         if ((user_presets.empty() || !host_fs_exists(user_presets.c_str()) ||
              !remap_presets_load(&app->files.remap_presets, user_presets.c_str())) &&
@@ -750,16 +748,10 @@ static bool app_startup(App* app, const AppOptions* options)
     // The interface's colors from the theme piccolo.cfg names (never its own colors).
     // It applies the theme's colors with settings_set, which marks the settings dirty although
     // those colors are never written (piccolo_settings_save strips them): that alone must not
-    // save at every start. Dirty stays only when it changed ui_theme itself (an old file's colors
-    // became a saved theme). The text is copied: the setting's pointer may move.
+    // save at every start.
     bool settings_dirty_before_theme = app->settings.dirty;
-    std::string ui_theme_before = settings_get_text(&app->settings, PICCOLO_UI_THEME);
-    ui_themes_start(&app->settings, &app->files.themes,
-                    app->paths.root.empty() ? "" : (app->paths.root + "/themes").c_str());
-    if (ui_theme_before == settings_get_text(&app->settings, PICCOLO_UI_THEME))
-    {
-        app->settings.dirty = settings_dirty_before_theme;
-    }
+    ui_themes_start(&app->settings, &app->files.themes);
+    app->settings.dirty = settings_dirty_before_theme;
     // settings/input.cfg first: controllers are made from its profiles as their devices appear.
     app->files.input_config_path = app->paths.settings.empty() ? "" : app->paths.settings + "/input.cfg";
     if (!app->files.input_config_path.empty())

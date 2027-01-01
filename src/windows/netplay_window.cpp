@@ -538,7 +538,8 @@ static void draw_host_game(NetplayWindow* window, const NetplayWindowState* stat
     create.id = "host_create";
     create.label = tr(state, Str::guests_make);
     create.enabled = blocked == nullptr || press != NetplayRoomPress::none;
-    create.help = netplay_room_create_help(session, &state->room);
+    const char* enable_help = netplay_room_enable_help(session, &state->room);
+    create.help = enable_help != nullptr ? enable_help : netplay_room_create_help(session, &state->room);
     if (press == NetplayRoomPress::enable_network)
     {
         create.label = tr(state, Str::net_enable_network);

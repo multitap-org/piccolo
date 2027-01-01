@@ -736,6 +736,7 @@ static void draw_file_row(const FilePicker* picker, uint32_t file, FilePickerAct
     {
         action->select_file = index;   // (a double click whose first one opened this folder only selects)
     }
+    // (a second ACCEPT loads it too, as in START CORE; a second single click of the mouse does nothing)
     else if (click == RetroUiClick::twice)
     {
         action->press = FilePickerPress::load;

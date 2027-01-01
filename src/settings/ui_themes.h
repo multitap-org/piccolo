@@ -76,12 +76,8 @@ std::string ui_themes_id(RetroUiTheme theme);
 std::string ui_themes_file_id(const UiThemeFile* theme);
 
 // At start, after the theme files are read: the interface settings from the
-// theme ui_theme names. A piccolo.cfg from before ui_theme kept the colors
-// themselves: they name the theme they match (BLUE and PURPLE as they were
-// before buttons got a face of their own count as today's), else they are
-// saved in `themes_directory` as a custom theme, SAVED THEME, and that is
-// the theme from then on.
-void ui_themes_start(Settings* settings, std::vector<UiThemeFile>* themes, const char* themes_directory);
+// theme ui_theme names (BLUE when that one is gone).
+void ui_themes_start(Settings* settings, const std::vector<UiThemeFile>* themes);
 
 // What was picked last. Two themes may have the same colors: the one picked
 // is the one shown.

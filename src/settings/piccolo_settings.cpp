@@ -1311,69 +1311,6 @@ bool piccolo_settings_remove_game_folder(Settings* settings, uint32_t index)
     return true;
 }
 
-// display_native_panel -> FULLSCREEN TYPE (see piccolo_settings_upgrade).
-static void upgrade_native_panel(Settings* settings)
-{
-    constexpr const char* OLD_NATIVE_PANEL = "display_native_panel";
-    const char* native_panel = settings_get_layer(settings, SettingLayer::global, OLD_NATIVE_PANEL);
-    if (native_panel == nullptr)
-    {
-        return;
-    }
-    bool on = std::strcmp(native_panel, "true") == 0;
-    if (on && PICCOLO_MOBILE)
-    {
-        settings_set_enum(settings, SettingLayer::global, PICCOLO_DISPLAY_FULLSCREEN_TYPE, PICCOLO_FULLSCREEN_NATIVE_PANEL);
-    }
-    settings_reset(settings, SettingLayer::global, OLD_NATIVE_PANEL);
-    SDL_Log("Settings: %s = %s moved to FULLSCREEN TYPE", OLD_NATIVE_PANEL, on ? "true" : "false");
-}
-
-// show_fps -> STATISTICS: on was the detailed line (see piccolo_settings_upgrade).
-static void upgrade_show_fps(Settings* settings)
-{
-    constexpr const char* OLD_SHOW_FPS = "show_fps";
-    const char* show_fps = settings_get_layer(settings, SettingLayer::global, OLD_SHOW_FPS);
-    if (show_fps == nullptr)
-    {
-        return;
-    }
-    bool on = std::strcmp(show_fps, "true") == 0;
-    if (on)
-    {
-        settings_set_enum(settings, SettingLayer::global, PICCOLO_STATISTICS, PICCOLO_STATISTICS_DETAILED);
-    }
-    settings_reset(settings, SettingLayer::global, OLD_SHOW_FPS);
-    SDL_Log("Settings: %s = %s moved to STATISTICS", OLD_SHOW_FPS, on ? "true" : "false");
-}
-
-// experimental_features -> a check per feature: on turned them all on (see
-// piccolo_settings_upgrade).
-static void upgrade_experimental_features(Settings* settings)
-{
-    constexpr const char* OLD_EXPERIMENTAL = "experimental_features";
-    const char* experimental = settings_get_layer(settings, SettingLayer::global, OLD_EXPERIMENTAL);
-    if (experimental == nullptr)
-    {
-        return;
-    }
-    bool on = std::strcmp(experimental, "true") == 0;
-    if (on)
-    {
-        settings_set_bool(settings, SettingLayer::global, PICCOLO_EXPERIMENTAL_LINK_CABLE, true);
-        settings_set_bool(settings, SettingLayer::global, PICCOLO_EXPERIMENTAL_RUN_AHEAD, true);
-    }
-    settings_reset(settings, SettingLayer::global, OLD_EXPERIMENTAL);
-    SDL_Log("Settings: %s = %s moved to a check per experimental feature", OLD_EXPERIMENTAL, on ? "true" : "false");
-}
-
-void piccolo_settings_upgrade(Settings* settings)
-{
-    upgrade_native_panel(settings);
-    upgrade_show_fps(settings);
-    upgrade_experimental_features(settings);
-}
-
 uint32_t piccolo_settings_statistics(const Settings* settings)
 {
     uint32_t value = settings_get_enum(settings, PICCOLO_STATISTICS);

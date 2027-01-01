@@ -40,7 +40,7 @@ constexpr const char* PICCOLO_SAVES_SCOPE = "saves_scope";
 constexpr const char* PICCOLO_GAME_MODE = "game_mode";
 // STATISTICS (fps_meter.h; Andrés, 2026-12-15, was SHOW FPS, a switch):
 // OFF, FPS, or DETAILED (CORE x/y, SCREEN, MS), and the corner it sits in.
-// Global only. The old show_fps = true becomes DETAILED (piccolo_settings_upgrade).
+// Global only.
 constexpr const char* PICCOLO_STATISTICS = "statistics";
 constexpr const char* PICCOLO_STATISTICS_POSITION = "statistics_position";
 // CUSTOM's place: thousandths of the room the card can move in, from the left
@@ -76,7 +76,7 @@ constexpr const char* PICCOLO_INPUT_CLOSE_TIME = "input_close_seconds";   // BAC
 constexpr const char* PICCOLO_INPUT_OSK = "input_osk";
 // INPUT > OVERLAY > ON-SCREEN GAMEPAD (onscreen_pad.h): SHOW auto / on / off (auto = a
 // touch screen, hidden while a real gamepad plays), OPACITY (percent, the
-// layouts not changed in EDIT LAYOUT), VIBRATE ON PRESS. Global only.
+// layouts not changed in EDIT LAYOUT), VIBRATE ON PRESS. Each also per core and game.
 constexpr const char* PICCOLO_TOUCH_PAD = "touch_pad";
 constexpr const char* PICCOLO_TOUCH_PAD_STYLE = "touch_pad_style";   // a layout's name ("" = the RetroPad)
 // The touch gamepad's opacities, percent, the same upright and sideways
@@ -461,15 +461,6 @@ bool piccolo_settings_remove_game_folder(Settings* settings, uint32_t index);
 // their order (a file edited by hand may have gaps). Writes only when
 // something moves: a file that is already compact is not marked dirty.
 void piccolo_settings_compact_game_folders(Settings* settings);
-
-// After loading: settings kept under an older key moved to their place.
-// display_native_panel (Android, December 2026) became FULLSCREEN TYPE's
-// NATIVE PANEL: "true" sets it on Android; the old key goes everywhere.
-// show_fps (SHOW FPS, a switch) became STATISTICS: "true" sets DETAILED
-// (what it showed). experimental_features (one switch for every experimental
-// feature) became a check per feature: "true" turns them all on. Writes only
-// when there was something to move.
-void piccolo_settings_upgrade(Settings* settings);
 
 // STATISTICS (PICCOLO_STATISTICS_OFF / _FPS / _DETAILED) and its corner
 // (PICCOLO_STATISTICS_TOP_LEFT...).

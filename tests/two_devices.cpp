@@ -123,6 +123,24 @@ bool same_state(World* world)
     return state_of(world->devices[0], &a) && state_of(world->devices[1], &b) && a == b;
 }
 
+static Device* g_refuses = nullptr;
+static bool (*g_own_load)(const void* data, size_t size) = nullptr;
+
+static bool refuse_once(const void* data, size_t size)
+{
+    (void)data;
+    (void)size;
+    g_refuses->host.core.retro_unserialize = g_own_load;
+    return false;
+}
+
+void refuse_next_load(Device* device)
+{
+    g_refuses = device;
+    g_own_load = device->host.core.retro_unserialize;
+    device->host.core.retro_unserialize = refuse_once;
+}
+
 // Both at the same frame with every input in: the same game?
 bool settle_same(World* world)
 {
@@ -135,7 +153,7 @@ bool settle_same(World* world)
     for (uint32_t i = 0; i < 64 && both_play(world) && a->engine.frame != b->engine.frame; i++)
     {
         bool first = a->engine.frame < b->engine.frame;
-        if (!libretro_rollback_advance(first ? &a->engine : &b->engine))
+        if (libretro_rollback_advance(first ? &a->engine : &b->engine) != RollbackAdvance::ran)
         {
             break;
         }

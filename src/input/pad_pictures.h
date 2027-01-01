@@ -3,7 +3,7 @@
 // Which drawing shows a core's emulated controller (piccolo-agents
 // docs/pad-pictures.md; Andrés, 2026-12-04: "poco a poco, con lo que vamos
 // probando, vamos haciendo una tabla de qué control mostrar para qué control
-// de cores"). One table, PAD_PICTURES in pad_pictures.cpp: a core (its short
+// de cores"). One table, layouts/pad_pictures.cfg: a core (its short
 // name, "" any) and the device it has on the port (as SET_CONTROLLER_INFO
 // names it, "" any joypad) give a layout from layouts/ (its parts only: the
 // SNES pad has no sticks or triggers). Not listed: the layout the touch pad's
@@ -54,9 +54,6 @@ size_t pad_picture_table_parse(PadPictureTable* table, const char* text, size_t 
 // Reads `path`. False if it can't be read or has no rows: `table` is then
 // left as it was.
 bool pad_picture_table_load(PadPictureTable* table, const char* path);
-
-// The rows piccolo ships built in: the table when the file is missing.
-void pad_picture_table_builtin(PadPictureTable* table);
 
 // The row for that core's device, or nullptr (the RetroPad drawing: every
 // part). `joypad`: the device is a joypad (rows that name no device take only

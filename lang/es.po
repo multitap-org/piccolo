@@ -192,7 +192,7 @@ msgstr "SLOT %u ELEGIDO"
 
 msgctxt "status_game_focus_off"
 msgid "GAME FOCUS IS OFF. HOTKEYS WORK AGAIN."
-msgstr "EL FOCO EN EL JUEGO ESTÁ APAGADO. LOS ATAJOS VUELVEN A FUNCIONAR."
+msgstr "EL FOCO EN EL JUEGO ESTÁ APAGADO. LOS HOTKEYS VUELVEN A FUNCIONAR."
 
 msgctxt "status_resumed"
 msgid "RESUMED WHERE YOU LEFT OFF"
@@ -784,15 +784,15 @@ msgstr "ESCALA"
 
 msgctxt "setting_scaling_help"
 msgid "Integer sizes keep every pixel the same size. Integer (auto): one size up if it goes past the window by at most the % below."
-msgstr "Los tamaños enteros dejan todos los píxeles del mismo tamaño. Entero (auto): un tamaño más si se sale de la ventana como mucho el porcentaje de abajo."
+msgstr "Los tamaños enteros dejan todos los píxeles del mismo tamaño. Entera (auto): un tamaño más si se sale de la ventana como mucho el porcentaje de abajo."
 
 msgctxt "setting_max_offscreen"
 msgid "INTEGER (AUTO): MAX OFFSCREEN"
-msgstr "ENTERO (AUTO): MÁXIMO FUERA DE PANTALLA"
+msgstr "ENTERA (AUTO): MÁXIMO FUERA DE PANTALLA"
 
 msgctxt "setting_max_offscreen_help"
 msgid "How much of the picture Integer (auto) may push past the window edges."
-msgstr "Cuánto de la imagen puede sacar Entero (auto) fuera de los bordes de la ventana."
+msgstr "Cuánto de la imagen puede sacar Entera (auto) fuera de los bordes de la ventana."
 
 msgctxt "setting_filter"
 msgid "FILTER"
@@ -1056,7 +1056,7 @@ msgstr "PANTALLA COMPLETA"
 
 msgctxt "setting_fullscreen_help"
 msgid "The FULLSCREEN hotkey (F11) and Alt+Enter switch it too."
-msgstr "La tecla rápida PANTALLA COMPLETA (F11) y Alt+Enter también la activan."
+msgstr "El hotkey PANTALLA COMPLETA (F11) y Alt+Enter también la activan."
 
 msgctxt "setting_fullscreen_type"
 msgid "FULLSCREEN TYPE"
@@ -1136,7 +1136,7 @@ msgstr "ENTERA (POR ENCIMA)"
 
 msgctxt "value_scaling_auto"
 msgid "INTEGER (AUTO)"
-msgstr "ENTERO (AUTO)"
+msgstr "ENTERA (AUTO)"
 
 msgctxt "value_osk_auto"
 msgid "AUTO"
@@ -1356,7 +1356,7 @@ msgstr "ESTADÍSTICAS"
 
 msgctxt "setting_statistics_help"
 msgid "A card in a corner of the screen with numbers to judge speed. FPS shows the core's frames per second. DETAILED adds the core's own rate, the screen's rate, how long the work of each frame takes and the renderer. TIMING adds a graph of the last second's frames, the sound's delay and the frame delay, and it says when frames were late or the sound ran out. The small button in the card's corner changes to the next level."
-msgstr "Una tarjeta en una esquina de la pantalla con números para juzgar la velocidad. FPS muestra los cuadros por segundo del núcleo. DETALLADO agrega el ritmo propio del núcleo, el de la pantalla, cuánto tarda el trabajo de cada cuadro y el renderer. TIEMPOS agrega un gráfico de los cuadros del último segundo, el retraso del sonido y el de los cuadros, y dice cuándo hubo cuadros tarde o se acabó el sonido. El botón pequeño de la esquina de la tarjeta pasa al siguiente nivel."
+msgstr "Una tarjeta en una esquina de la pantalla con números para juzgar la velocidad. FPS muestra los cuadros por segundo del core. DETALLADO agrega el ritmo propio del core, el de la pantalla, cuánto tarda el trabajo de cada cuadro y el renderer. TIEMPOS agrega un gráfico de los cuadros del último segundo, el retraso del sonido y el de los cuadros, y dice cuándo hubo cuadros tarde o se acabó el sonido. El botón pequeño de la esquina de la tarjeta pasa al siguiente nivel."
 
 msgctxt "setting_log_level"
 msgid "LOG LEVEL"
@@ -1368,11 +1368,11 @@ msgstr "Cuánto escribe piccolo en su registro: solo ERRORES, también AVISOS, I
 
 msgctxt "setting_core_log_level"
 msgid "CORE LOG LEVEL"
-msgstr "NIVEL DE REGISTRO DEL NÚCLEO"
+msgstr "NIVEL DE REGISTRO DEL CORE"
 
 msgctxt "setting_core_log_level_help"
 msgid "How much of what the core says goes to the log ([core] lines): OFF, ERRORS, WARNINGS, INFO or DEBUG. Some cores write a line every frame at INFO. Applied at once."
-msgstr "Cuánto de lo que dice el núcleo va al registro (líneas [core]): NO, ERRORES, AVISOS, INFO o DEPURACIÓN. Algunos núcleos escriben una línea cada cuadro en INFO. Se aplica al momento."
+msgstr "Cuánto de lo que dice el core va al registro (líneas [core]): NO, ERRORES, AVISOS, INFO o DEPURACIÓN. Algunos cores escriben una línea cada cuadro en INFO. Se aplica al momento."
 
 msgctxt "setting_log_to_file"
 msgid "LOG TO FILE"
@@ -1424,7 +1424,7 @@ msgstr "TIEMPOS"
 
 msgctxt "hud_core"
 msgid "CORE"
-msgstr "NÚCLEO"
+msgstr "CORE"
 
 msgctxt "hud_screen"
 msgid "SCREEN"
@@ -1720,11 +1720,11 @@ msgstr "DESHACER CARGA"
 
 msgctxt "quick_menu_quick_save"
 msgid "QUICK SAVE"
-msgstr "GUARDAR YA"
+msgstr "GUARDADO RÁPIDO"
 
 msgctxt "quick_menu_quick_load"
 msgid "QUICK LOAD"
-msgstr "CARGAR YA"
+msgstr "CARGA RÁPIDA"
 
 msgctxt "quick_menu_screenshot"
 msgid "SCREENSHOT"
@@ -1744,7 +1744,7 @@ msgstr "CERRAR JUEGO"
 
 msgctxt "status_no_core_for_file"
 msgid "NO CORE FOUND FOR THIS FILE TYPE"
-msgstr "NO HAY NÚCLEO PARA ESTE TIPO DE ARCHIVO"
+msgstr "NO HAY CORE PARA ESTE TIPO DE ARCHIVO"
 
 msgctxt "core_options_section"
 msgid "SECTION"
@@ -1948,7 +1948,7 @@ msgstr "El borde en relieve de la barra, abajo."
 
 msgctxt "setting_ui_color_menu_box"
 msgid "MENU TITLE BOXES"
-msgstr "CAJAS DE LOS MENÚS"
+msgstr "CAJAS EN LOS MENÚS"
 
 msgctxt "setting_ui_color_menu_box_help"
 msgid "The boxes behind the menu titles (with MENU TITLE BOXES on)."
@@ -2255,8 +2255,8 @@ msgid "PAD D-PAD HELD"
 msgstr "CONTROL D-PAD PRESIONADO"
 
 msgctxt "setting_ui_color_pad_dpad_held_help"
-msgid "The touch gamepad's d-pad while a finger holds them."
-msgstr "Color de la cruceta del control táctil mientras un dedo los presiona."
+msgid "The touch gamepad's d-pad while a finger holds it."
+msgstr "Color de la cruceta del control táctil mientras un dedo la presiona."
 
 msgctxt "setting_ui_color_pad_dpad_text"
 msgid "PAD D-PAD TEXT"
@@ -2272,15 +2272,15 @@ msgstr "CONTROL A"
 
 msgctxt "setting_ui_color_pad_a_help"
 msgid "The touch gamepad's A button (PAD FILL OPACITY: how solid)."
-msgstr "Color de el botón A del control táctil (OPACIDAD DEL RELLENO DEL CONTROL: qué tan sólido)."
+msgstr "Color del botón A del control táctil (OPACIDAD DEL RELLENO DEL CONTROL: qué tan sólido)."
 
 msgctxt "setting_ui_color_pad_a_held"
 msgid "PAD A HELD"
 msgstr "CONTROL A PRESIONADO"
 
 msgctxt "setting_ui_color_pad_a_held_help"
-msgid "The touch gamepad's A button while a finger holds them."
-msgstr "Color de el botón A del control táctil mientras un dedo los presiona."
+msgid "The touch gamepad's A button while a finger holds it."
+msgstr "Color del botón A del control táctil mientras un dedo lo presiona."
 
 msgctxt "setting_ui_color_pad_a_text"
 msgid "PAD A TEXT"
@@ -2288,7 +2288,7 @@ msgstr "TEXTO A DEL CONTROL"
 
 msgctxt "setting_ui_color_pad_a_text_help"
 msgid "The labels of the touch gamepad's A button (PAD LABEL OPACITY)."
-msgstr "Color de los textos de el botón A del control táctil (OPACIDAD DE LOS TEXTOS DEL CONTROL)."
+msgstr "Color de los textos del botón A del control táctil (OPACIDAD DE LOS TEXTOS DEL CONTROL)."
 
 msgctxt "setting_ui_color_pad_b"
 msgid "PAD B"
@@ -2296,15 +2296,15 @@ msgstr "CONTROL B"
 
 msgctxt "setting_ui_color_pad_b_help"
 msgid "The touch gamepad's B button (PAD FILL OPACITY: how solid)."
-msgstr "Color de el botón B del control táctil (OPACIDAD DEL RELLENO DEL CONTROL: qué tan sólido)."
+msgstr "Color del botón B del control táctil (OPACIDAD DEL RELLENO DEL CONTROL: qué tan sólido)."
 
 msgctxt "setting_ui_color_pad_b_held"
 msgid "PAD B HELD"
 msgstr "CONTROL B PRESIONADO"
 
 msgctxt "setting_ui_color_pad_b_held_help"
-msgid "The touch gamepad's B button while a finger holds them."
-msgstr "Color de el botón B del control táctil mientras un dedo los presiona."
+msgid "The touch gamepad's B button while a finger holds it."
+msgstr "Color del botón B del control táctil mientras un dedo lo presiona."
 
 msgctxt "setting_ui_color_pad_b_text"
 msgid "PAD B TEXT"
@@ -2312,7 +2312,7 @@ msgstr "TEXTO B DEL CONTROL"
 
 msgctxt "setting_ui_color_pad_b_text_help"
 msgid "The labels of the touch gamepad's B button (PAD LABEL OPACITY)."
-msgstr "Color de los textos de el botón B del control táctil (OPACIDAD DE LOS TEXTOS DEL CONTROL)."
+msgstr "Color de los textos del botón B del control táctil (OPACIDAD DE LOS TEXTOS DEL CONTROL)."
 
 msgctxt "setting_ui_color_pad_x"
 msgid "PAD X"
@@ -2320,15 +2320,15 @@ msgstr "CONTROL X"
 
 msgctxt "setting_ui_color_pad_x_help"
 msgid "The touch gamepad's X button (PAD FILL OPACITY: how solid)."
-msgstr "Color de el botón X del control táctil (OPACIDAD DEL RELLENO DEL CONTROL: qué tan sólido)."
+msgstr "Color del botón X del control táctil (OPACIDAD DEL RELLENO DEL CONTROL: qué tan sólido)."
 
 msgctxt "setting_ui_color_pad_x_held"
 msgid "PAD X HELD"
 msgstr "CONTROL X PRESIONADO"
 
 msgctxt "setting_ui_color_pad_x_held_help"
-msgid "The touch gamepad's X button while a finger holds them."
-msgstr "Color de el botón X del control táctil mientras un dedo los presiona."
+msgid "The touch gamepad's X button while a finger holds it."
+msgstr "Color del botón X del control táctil mientras un dedo lo presiona."
 
 msgctxt "setting_ui_color_pad_x_text"
 msgid "PAD X TEXT"
@@ -2336,7 +2336,7 @@ msgstr "TEXTO X DEL CONTROL"
 
 msgctxt "setting_ui_color_pad_x_text_help"
 msgid "The labels of the touch gamepad's X button (PAD LABEL OPACITY)."
-msgstr "Color de los textos de el botón X del control táctil (OPACIDAD DE LOS TEXTOS DEL CONTROL)."
+msgstr "Color de los textos del botón X del control táctil (OPACIDAD DE LOS TEXTOS DEL CONTROL)."
 
 msgctxt "setting_ui_color_pad_y"
 msgid "PAD Y"
@@ -2344,15 +2344,15 @@ msgstr "CONTROL Y"
 
 msgctxt "setting_ui_color_pad_y_help"
 msgid "The touch gamepad's Y button (PAD FILL OPACITY: how solid)."
-msgstr "Color de el botón Y del control táctil (OPACIDAD DEL RELLENO DEL CONTROL: qué tan sólido)."
+msgstr "Color del botón Y del control táctil (OPACIDAD DEL RELLENO DEL CONTROL: qué tan sólido)."
 
 msgctxt "setting_ui_color_pad_y_held"
 msgid "PAD Y HELD"
 msgstr "CONTROL Y PRESIONADO"
 
 msgctxt "setting_ui_color_pad_y_held_help"
-msgid "The touch gamepad's Y button while a finger holds them."
-msgstr "Color de el botón Y del control táctil mientras un dedo los presiona."
+msgid "The touch gamepad's Y button while a finger holds it."
+msgstr "Color del botón Y del control táctil mientras un dedo lo presiona."
 
 msgctxt "setting_ui_color_pad_y_text"
 msgid "PAD Y TEXT"
@@ -2360,7 +2360,7 @@ msgstr "TEXTO Y DEL CONTROL"
 
 msgctxt "setting_ui_color_pad_y_text_help"
 msgid "The labels of the touch gamepad's Y button (PAD LABEL OPACITY)."
-msgstr "Color de los textos de el botón Y del control táctil (OPACIDAD DE LOS TEXTOS DEL CONTROL)."
+msgstr "Color de los textos del botón Y del control táctil (OPACIDAD DE LOS TEXTOS DEL CONTROL)."
 
 msgctxt "setting_ui_color_pad_shoulder"
 msgid "PAD SHOULDER"
@@ -3744,11 +3744,11 @@ msgstr "RESTAURAR AL DESCONECTARSE TODOS LOS JUGADORES REMOTOS"
 
 msgctxt "setting_tray_restore_help"
 msgid "piccolo's window comes back from the tray when every remote player is gone, or when the paired device that used GO HEADLESS disconnects. When this is off, it stays in the tray until you choose SHOW PICCOLO."
-msgstr "La ventana de piccolo vuelve de la bandeja cuando ya no queda ningún jugador remoto, o cuando se desconecta el dispositivo emparejado que usó GO HEADLESS. Si está apagado, se queda en la bandeja hasta que elijas MOSTRAR PICCOLO."
+msgstr "La ventana de piccolo vuelve de la bandeja cuando ya no queda ningún jugador remoto, o cuando se desconecta el dispositivo vinculado que usó GO HEADLESS. Si está apagado, se queda en la bandeja hasta que elijas MOSTRAR PICCOLO."
 
 msgctxt "setting_net_internet"
-msgid "ENABLE CONNECTIONS OVER INTERNET"
-msgstr "ACTIVAR CONEXIONES POR INTERNET"
+msgid "ENABLE INTERNET DISCOVERY"
+msgstr "ACTIVAR BÚSQUEDA POR INTERNET"
 
 msgctxt "setting_net_internet_help"
 msgid "Lets paired devices connect from outside this network, through the BEACON SERVER. It only introduces the two devices: the game never goes through it. Some networks don't let the connection through."
@@ -3894,6 +3894,14 @@ msgctxt "net_enable_internet"
 msgid "ENABLE INTERNET DISCOVERY"
 msgstr "ACTIVAR BÚSQUEDA POR INTERNET"
 
+msgctxt "net_enable_network_help"
+msgid "TURNS THE NETWORK ON UNTIL PICCOLO CLOSES. TO KEEP IT ON, USE SETTINGS > NETWORK."
+msgstr "ENCIENDE LA RED HASTA QUE PICCOLO SE CIERRE. PARA DEJARLA ENCENDIDA, USA AJUSTES > RED."
+
+msgctxt "net_enable_internet_help"
+msgid "LETS PLAYERS OUTSIDE THIS NETWORK FIND THIS DEVICE UNTIL PICCOLO CLOSES. TO KEEP IT ON, USE SETTINGS > NETWORK."
+msgstr "DEJA QUE LOS JUGADORES DE FUERA DE ESTA RED ENCUENTREN ESTE DISPOSITIVO HASTA QUE PICCOLO SE CIERRE. PARA DEJAR LA BÚSQUEDA ENCENDIDA, USA AJUSTES > RED."
+
 msgctxt "net_listen_failed"
 msgid "LISTEN FAILED ON PORT"
 msgstr "NO SE PUDO ESCUCHAR EN EL PUERTO"
@@ -3934,7 +3942,7 @@ msgstr "¿OLVIDAR ESTE DISPOSITIVO?"
 
 msgctxt "net_forget_text"
 msgid "It is unpaired: if it can be reached now it forgets this piccolo too; either way it has to pair again to connect."
-msgstr "Se desempareja: si se puede contactar ahora, también olvida este piccolo; en cualquier caso tendrá que emparejarse de nuevo para conectarse."
+msgstr "Se desvincula: si se puede contactar ahora, también olvida este piccolo; en cualquier caso tendrá que vincularse de nuevo para conectarse."
 
 msgctxt "net_forget_no"
 msgid "NO"
@@ -4078,7 +4086,7 @@ msgstr "Estas funciones todavía no están terminadas. Cada una se activa por se
 
 msgctxt "experimental_link_cable_setting"
 msgid "LOCAL LINK CABLE"
-msgstr "CABLE LINK LOCAL"
+msgstr "LINK CABLE LOCAL"
 
 msgctxt "experimental_link_cable_help"
 msgid "Plays a second console of the same game, joined to the first one by cable. Turning it off stops the second console."
@@ -4406,7 +4414,7 @@ msgstr "CON SU PARTIDA Y %u ESTADOS"
 
 msgctxt "share_with_help"
 msgid "Also copies this game's save and states (SAVES and STATES, in the core's folder), so it goes on where it was on the other piccolo."
-msgstr "También copia la partida y los estados de este juego (SAVES y STATES, en la carpeta del núcleo), para seguir donde quedó en el otro piccolo."
+msgstr "También copia la partida y los estados de este juego (SAVES y STATES, en la carpeta del core), para seguir donde quedó en el otro piccolo."
 
 msgctxt "share_replace_title"
 msgid "ALREADY THERE"
@@ -4967,7 +4975,7 @@ msgstr "MODO DE REBOBINADO"
 
 msgctxt "setting_rewind_help"
 msgid "How the recent past is kept, for REWIND (hold its hotkey) and the GAME DVR. CONTINUOUS: a state every frame. SNAPSHOTS: one every few seconds. AUTO: measures the core and picks."
-msgstr "Cómo se guarda el pasado reciente, para REBOBINAR (mantener su atajo) y el GAME DVR. CONTINUO: un estado por fotograma. SNAPSHOTS: uno cada pocos segundos. AUTO: mide el core y elige."
+msgstr "Cómo se guarda el pasado reciente, para REBOBINAR (mantener su hotkey) y el GAME DVR. CONTINUO: un estado por fotograma. SNAPSHOTS: uno cada pocos segundos. AUTO: mide el core y elige."
 
 msgctxt "value_rewind_off"
 msgid "OFF"
@@ -5063,7 +5071,7 @@ msgstr "SIN CONTROLES"
 
 msgctxt "quick_menu_dvr"
 msgid "GAME DVR"
-msgstr "DVR DEL JUEGO"
+msgstr "GAME DVR"
 
 msgctxt "dvr_title"
 msgid "DVR"
@@ -5502,7 +5510,7 @@ msgstr "MODO DE CAPTURA"
 
 msgctxt "setting_screenshot_mode_help"
 msgid "What a screenshot saves. RAW: the core's own frame, unchanged. GPU: the picture as you see it (shader, crop, size; no menus). BOTH: one file of each."
-msgstr "Qué guarda una captura. RAW: el cuadro del núcleo, sin cambios. GPU: la imagen como se ve (shader, recorte, tamaño; sin menús). AMBAS: un archivo de cada una."
+msgstr "Qué guarda una captura. RAW: el cuadro del core, sin cambios. GPU: la imagen como se ve (shader, recorte, tamaño; sin menús). AMBAS: un archivo de cada una."
 
 msgctxt "value_screenshot_raw"
 msgid "RAW"
@@ -5606,7 +5614,7 @@ msgstr "DISPOSITIVOS..."
 
 msgctxt "menu_game_dvr"
 msgid "GAME DVR..."
-msgstr "DVR DEL JUEGO..."
+msgstr "GAME DVR..."
 
 msgctxt "menu_start_core"
 msgid "START CORE..."
@@ -5622,7 +5630,7 @@ msgstr "ADMINISTRADOR DE PANTALLAS..."
 
 msgctxt "second_no_rewind"
 msgid "DISABLED WITH CORE LINKING"
-msgstr "DESACTIVADO AL ENLAZAR NÚCLEOS"
+msgstr "DESACTIVADO AL ENLAZAR CORES"
 
 msgctxt "ports_start"
 msgid "START"
@@ -5634,11 +5642,11 @@ msgstr "PARAR"
 
 msgctxt "link_cable_title"
 msgid "LINK CABLE"
-msgstr "CABLE LINK"
+msgstr "LINK CABLE"
 
 msgctxt "link_cable_lead"
 msgid "THE GAME IS TRYING TO START A LINK CABLE SESSION."
-msgstr "EL JUEGO INTENTA INICIAR UNA SESIÓN POR CABLE LINK."
+msgstr "EL JUEGO INTENTA INICIAR UNA SESIÓN POR LINK CABLE."
 
 msgctxt "link_cable_lead_pressed"
 msgid "PRESSED START ON PORT"
@@ -5646,7 +5654,7 @@ msgstr "PULSÓ START EN EL PUERTO"
 
 msgctxt "link_cable_lead_manual"
 msgid "MORE CONSOLES ON THE LINK CABLE."
-msgstr "MÁS CONSOLAS EN EL CABLE LINK."
+msgstr "MÁS CONSOLAS EN EL LINK CABLE."
 
 msgctxt "link_cable_count"
 msgid "HOW MANY PLAYERS WILL JOIN?"
@@ -5738,7 +5746,7 @@ msgstr "NO SE INICIA NADA, Y NO VUELVE A PREGUNTAR HASTA QUE CORRA OTRO JUEGO."
 
 msgctxt "link_card_title"
 msgid "REQUESTING LINK CABLE"
-msgstr "PIDE CABLE LINK"
+msgstr "PIDE LINK CABLE"
 
 msgctxt "link_stopped"
 msgid "STOPPED"
@@ -5746,7 +5754,7 @@ msgstr "DETENIDA"
 
 msgctxt "link_failed_core_copy"
 msgid "COULD NOT START: THE CORE COULDN'T BE COPIED (IS THE DISK FULL?)"
-msgstr "NO PUDO INICIAR: NO SE PUDO COPIAR EL NÚCLEO (¿DISCO LLENO?)"
+msgstr "NO PUDO INICIAR: NO SE PUDO COPIAR EL CORE (¿DISCO LLENO?)"
 
 msgctxt "link_failed_no_console"
 msgid "COULD NOT START: THE CABLE HAS NO CONSOLE LEFT (RESTART PICCOLO)"
@@ -5754,11 +5762,11 @@ msgstr "NO PUDO INICIAR: NO QUEDAN CONSOLAS EN EL CABLE (REINICIA PICCOLO)"
 
 msgctxt "link_failed_core_load"
 msgid "COULD NOT START: ITS CORE DIDN'T LOAD"
-msgstr "NO PUDO INICIAR: SU NÚCLEO NO CARGÓ"
+msgstr "NO PUDO INICIAR: SU CORE NO CARGÓ"
 
 msgctxt "link_failed_game_load"
 msgid "COULD NOT START: THE CORE REFUSED THAT GAME"
-msgstr "NO PUDO INICIAR: EL NÚCLEO RECHAZÓ ESE JUEGO"
+msgstr "NO PUDO INICIAR: EL CORE RECHAZÓ ESE JUEGO"
 
 msgctxt "guests_title"
 msgid "NETPLAY"
@@ -5789,8 +5797,8 @@ msgid "LOAD A GAME FIRST. THE ROOM IS FOR THE GAME THAT RUNS."
 msgstr "CARGA UN JUEGO PRIMERO. LA SALA ES PARA EL JUEGO QUE ESTÁ ABIERTO."
 
 msgctxt "guests_no_internet"
-msgid "TURN ON INTERNET IN SETTINGS > NETWORK FIRST."
-msgstr "ACTIVA INTERNET EN AJUSTES > RED PRIMERO."
+msgid "INTERNET DISCOVERY IS OFF"
+msgstr "LA BÚSQUEDA POR INTERNET ESTÁ APAGADA"
 
 msgctxt "guests_make"
 msgid "CREATE ROOM"
@@ -6062,7 +6070,7 @@ msgstr "EL ANFITRIÓN ESTÁ BUSCANDO TU JUEGO EN SU DISPOSITIVO..."
 
 msgctxt "status_cable_on"
 msgid "THE LINK CABLE IS CONNECTED"
-msgstr "EL CABLE LINK ESTÁ CONECTADO"
+msgstr "EL LINK CABLE ESTÁ CONECTADO"
 
 msgctxt "status_cable_missing_here"
 msgid "THE OTHER PLAYER'S GAME ISN'T ON THIS DEVICE, AND BOTH DEVICES NEED BOTH GAMES"
@@ -6891,7 +6899,7 @@ msgstr "Puedes usar el teclado o un mando. Presiona un botón del mando para act
 
 msgctxt "web_licenses"
 msgid "piccolo uses the MIT license, and each core has its own license"
-msgstr "piccolo usa la licencia MIT y cada núcleo tiene su propia licencia"
+msgstr "piccolo usa la licencia MIT y cada core tiene su propia licencia"
 
 msgctxt "web_choose_emulator"
 msgid "Choose another emulator"
@@ -6923,7 +6931,7 @@ msgstr "Menú rápido"
 
 msgctxt "web_pad_game_dvr"
 msgid "Game DVR"
-msgstr "DVR del juego"
+msgstr "Game DVR"
 
 msgctxt "web_pad_controllers"
 msgid "Devices"
@@ -7331,11 +7339,11 @@ msgstr "PRESET"
 
 msgctxt "quick_menu_tab_game_help"
 msgid "RESUME, THE QUICK SLOT, SCREENSHOT, RESET, RELOAD, CLOSE GAME, AND THE WIDGETS: PORT MANAGER, SCREEN MANAGER, GAME DVR."
-msgstr "VOLVER, LA RANURA RÁPIDA, CAPTURA, REINICIAR, RECARGAR, CERRAR JUEGO, Y LOS WIDGETS: ADMINISTRADOR DE PUERTOS, ADMINISTRADOR DE PANTALLAS, DVR DEL JUEGO."
+msgstr "VOLVER, LA RANURA RÁPIDA, CAPTURA, REINICIAR, RECARGAR, CERRAR JUEGO, Y LOS WIDGETS: ADMINISTRADOR DE PUERTOS, ADMINISTRADOR DE PANTALLAS, GAME DVR."
 
 msgctxt "quick_menu_port_manager_help"
 msgid "WHO PLAYS ON EACH PORT, WITH WHICH CONTROLLER (AND THE LINK CABLE'S CONSOLES)."
-msgstr "QUIÉN JUEGA EN CADA PUERTO, CON QUÉ CONTROL (Y LAS CONSOLAS DEL CABLE LINK)."
+msgstr "QUIÉN JUEGA EN CADA PUERTO, CON QUÉ CONTROL (Y LAS CONSOLAS DEL LINK CABLE)."
 
 msgctxt "quick_menu_screen_manager_help"
 msgid "HOW THE GAME'S SCREENS SHARE YOURS."
@@ -7647,7 +7655,7 @@ msgstr "Salas de juego y tus propios dispositivos."
 
 msgctxt "quick_menu_pairing"
 msgid "Pairing"
-msgstr "Emparejar"
+msgstr "Vincular"
 
 msgctxt "quick_menu_pairing_help"
 msgid "Your own devices. They stay linked."
@@ -7667,7 +7675,7 @@ msgstr "Crea una sala para este juego y muestra quién está en ella."
 
 msgctxt "quick_menu_pair_busy"
 msgid "Pairing is open in its own window."
-msgstr "El emparejamiento está abierto en su propia ventana."
+msgstr "La vinculación está abierta en su propia ventana."
 
 msgctxt "quick_menu_code_help"
 msgid "Shows a code to type on the other device."
@@ -7675,11 +7683,11 @@ msgstr "Muestra un código para escribir en el otro dispositivo."
 
 msgctxt "quick_menu_pair_help"
 msgid "Looks for devices to pair with, or takes a code."
-msgstr "Busca dispositivos con los que emparejarse, o recibe un código."
+msgstr "Busca dispositivos con los que vincularse, o recibe un código."
 
 msgctxt "quick_menu_pair_with_help"
 msgid "Pairs with this device."
-msgstr "Se empareja con este dispositivo."
+msgstr "Se vincula con este dispositivo."
 
 msgctxt "quick_menu_enter_code_help"
 msgid "For a device that is not on this network."
@@ -8050,8 +8058,8 @@ msgid "TURBO"
 msgstr "TURBO"
 
 msgctxt "overlay_kind_hotkey"
-msgid "ACTION"
-msgstr "ACCIÓN"
+msgid "HOTKEY"
+msgstr "HOTKEY"
 
 msgctxt "overlay_kind_key"
 msgid "KEY"
@@ -8143,7 +8151,7 @@ msgstr "LA PANTALLA"
 
 msgctxt "help_section_hotkeys"
 msgid "HOTKEYS"
-msgstr "TECLAS RÁPIDAS"
+msgstr "HOTKEYS"
 
 msgctxt "help_section_menu_keys"
 msgid "MENU KEYS"
@@ -8403,7 +8411,7 @@ msgstr "El dispositivo todavía no se ha unido. Se une con START o ENTER."
 
 msgctxt "help_no_hotkeys_title"
 msgid "THE HOTKEYS DO NOTHING"
-msgstr "LAS TECLAS RÁPIDAS NO HACEN NADA"
+msgstr "LOS HOTKEYS NO HACEN NADA"
 
 msgctxt "help_no_hotkeys"
 msgid "GAME FOCUS gives every key to the game."
@@ -8447,7 +8455,7 @@ msgstr "VER EL RECORRIDO OTRA VEZ"
 
 msgctxt "help_change_hotkeys"
 msgid "CHANGE THE HOTKEYS"
-msgstr "CAMBIAR LAS TECLAS RÁPIDAS"
+msgstr "CAMBIAR LOS HOTKEYS"
 
 msgctxt "help_change_menu_keys"
 msgid "CHANGE THE MENU KEYS"

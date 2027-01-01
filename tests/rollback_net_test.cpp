@@ -261,7 +261,7 @@ static void test_play(Room* room)
     bool runs = both_play(room);
     while (runs && a->frame != b->frame)
     {
-        runs = libretro_rollback_advance(a->frame < b->frame ? a : b);
+        runs = libretro_rollback_advance(a->frame < b->frame ? a : b) == RollbackAdvance::ran;
     }
     std::vector<uint8_t> states[2];
     check(runs && libretro_rollback_correct(a) && libretro_rollback_correct(b) &&

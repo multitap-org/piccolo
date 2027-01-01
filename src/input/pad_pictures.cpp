@@ -7,36 +7,6 @@
 #include "host_log.h"
 #include "settings_file.h"
 
-// The rows built in (the file's contents, docs/pad-pictures.md): first match
-// wins. Confirmed rows first, then the safe defaults still "to try". Used only
-// when layouts/pad_pictures.cfg can't be read.
-struct BuiltinRow
-{
-    const char* core;
-    const char* device;
-    const char* layout;
-    PadPictureKind kind;
-};
-
-static const BuiltinRow BUILTIN_ROWS[] = {
-    {"snes9x", "SNES Joypad", "Nintendo/snes", PadPictureKind::pad},
-    {"snes9x", "SNES Mouse", "", PadPictureKind::mouse},
-    {"fceumm", "", "Nintendo/nes", PadPictureKind::pad},
-    {"nestopia", "", "Nintendo/nes", PadPictureKind::pad},
-    {"mesen", "", "Nintendo/nes", PadPictureKind::pad},
-    {"gambatte", "", "Nintendo/gameboy", PadPictureKind::pad},
-    {"sameboy", "", "Nintendo/gameboy", PadPictureKind::pad},
-    {"genesis plus gx", "MD Joypad 6 Button", "Sega/genesis6", PadPictureKind::pad},
-    {"genesis plus gx wide", "MD Joypad 6 Button", "Sega/genesis6", PadPictureKind::pad},
-    {"genesis plus gx", "MD Joypad 3 Button", "Sega/genesis3", PadPictureKind::pad},
-    {"genesis plus gx wide", "MD Joypad 3 Button", "Sega/genesis3", PadPictureKind::pad},
-    {"melondsds", "", "", PadPictureKind::ds},
-    {"melonds", "", "", PadPictureKind::ds},
-    {"desmume", "", "", PadPictureKind::ds},
-    {"dosbox_pure", "Gravis Gamepad (4 Buttons)", "PC/gravis", PadPictureKind::pad},
-    {"geardox", "PC Joystick", "PC/gravis", PadPictureKind::pad},
-};
-
 static char lower_char(char c)
 {
     return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -122,20 +92,6 @@ bool pad_picture_table_load(PadPictureTable* table, const char* path)
     }
     *table = parsed;
     return true;
-}
-
-void pad_picture_table_builtin(PadPictureTable* table)
-{
-    table->rows.clear();
-    for (size_t i = 0; i < sizeof(BUILTIN_ROWS) / sizeof(BUILTIN_ROWS[0]); i++)
-    {
-        PadPictureRow row;
-        row.core = BUILTIN_ROWS[i].core;
-        row.device = BUILTIN_ROWS[i].device;
-        row.layout = BUILTIN_ROWS[i].layout;
-        row.kind = BUILTIN_ROWS[i].kind;
-        table->rows.push_back(row);
-    }
 }
 
 // The cores repo names every link cable build <base>_link (melondsds_link, mgba_link...): the

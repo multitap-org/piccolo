@@ -6,7 +6,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "host_fs.h"
 #include "input_devices.h"
 #include "pad_layout.h"
 #include "pixel_font_imgui.h"
@@ -46,17 +45,6 @@ static void remember_loaded(OnscreenPad* pad)
     pad->loaded = layout_text(&layout);
 }
 
-// A hotkey under its name before (hotkey.quick_menu: MENU's since
-// 2026-12-21) gets today's, so the editor finds its choice, label and glyph.
-static void current_hotkey_name(PadExtraAction* action)
-{
-    InputAction hotkey = InputAction::count;
-    if (action->kind == PadExtraKind::hotkey && input_action_parse(action->id.c_str(), &hotkey))
-    {
-        action->id = input_action_name(hotkey);
-    }
-}
-
 // The layout `layer` sees: its own, or the most specific one under it.
 static void load_layout(OnscreenPad* pad, SettingLayer layer)
 {
@@ -64,15 +52,6 @@ static void load_layout(OnscreenPad* pad, SettingLayer layer)
     pad_layouts_load_file(&pad->layouts, &pad->file);
     hud_squares_load(&pad->squares.place, &pad->file);
     pad_extras_load(&pad->extras, &pad->file, EXTRAS_SECTION);
-    for (size_t e = 0; e < pad->extras.extras.size(); e++)
-    {
-        PadExtra* extra = &pad->extras.extras[e];
-        current_hotkey_name(&extra->action);
-        for (size_t n = 0; n < extra->entries.size(); n++)
-        {
-            current_hotkey_name(&extra->entries[n]);
-        }
-    }
     onscreen_pad_place_extras(pad, false);
     pad->extras_play = PadExtrasPlay{};
     overlay_run_clear(&pad->run);
@@ -254,50 +233,6 @@ bool onscreen_pad_scope_own(const OnscreenPad* pad, const Settings* settings, Se
     return own;
 }
 
-// The loose buttons were in a file of their own, by core and game, until
-// EDIT LAYOUT had its SCOPE (2026-12-26): each set goes into a layout of that
-// scope, a copy of GLOBAL's with it. Once: the old file gets another name.
-static void take_old_buttons(OnscreenPad* pad, const char* settings_dir)
-{
-    constexpr const char* OLD = "buttons:";
-    std::string path = std::string(settings_dir) + "/overlay_buttons.cfg";
-    SettingsFile old;
-    if (!host_fs_exists(path.c_str()) || !settings_file_load(&old, path.c_str()))
-    {
-        return;
-    }
-    for (size_t s = 0; s < old.sections.size(); s++)
-    {
-        const std::string* name = &old.sections[s].name;
-        if (name->compare(0, std::strlen(OLD), OLD) != 0)
-        {
-            continue;
-        }
-        TouchScopes scopes;
-        scopes.core = name->substr(std::strlen(OLD));
-        size_t slash = scopes.core.find('/');
-        SettingLayer layer = SettingLayer::core;
-        if (slash != std::string::npos)
-        {
-            layer = SettingLayer::game;
-            scopes.game = scopes.core.substr(slash + 1);
-            scopes.core.erase(slash);
-        }
-        SettingsFile layout;
-        touch_scope_read(&pad->store, &scopes, SettingLayer::global, &layout);
-        PadExtras extras;
-        pad_extras_load(&extras, &old, name->c_str());
-        pad_extras_save(&extras, &layout, EXTRAS_SECTION);
-        touch_scope_write(&pad->store, &scopes, layer, &layout);
-        pad->unsaved = true;
-    }
-    if (!pad->unsaved || settings_file_save(&pad->store, pad->path.c_str(), FILE_COMMENT))
-    {
-        pad->unsaved = false;
-        host_fs_rename(path.c_str(), (path + ".old").c_str());
-    }
-}
-
 // ---------------------------------------------------------------------------
 // State
 
@@ -308,7 +243,6 @@ void onscreen_pad_init(OnscreenPad* pad, const char* settings_dir)
     {
         pad->path = std::string(settings_dir) + "/touch_layouts.cfg";
         settings_file_load(&pad->store, pad->path.c_str());   // (none yet: the defaults)
-        take_old_buttons(pad, settings_dir);
         pad_extras_load(&pad->elements, &pad->store, TOUCH_ELEMENTS_SECTION);
         load_layout(pad, SettingLayer::global);
     }
@@ -527,7 +461,6 @@ void onscreen_pad_set_style(OnscreenPad* pad, const InputLayout* layout, const c
         pad->style.labels[static_cast<int32_t>(RetroPadButton::right)] = "";
     }
     pad->style.sticks = layout->sticks > 0;
-    pad->style.six_face = layout->six_face;
 }
 
 void onscreen_pad_place(OnscreenPad* pad, const TouchDevice* touch, bool playing, float aspect, float width, float height)

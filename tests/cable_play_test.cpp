@@ -9,6 +9,7 @@
 //   - RESET is each player's own console's; an option changed by either player
 //     starts a new round;
 //   - a desync is repaired, then delay mode, then it ends and each plays on alone;
+//   - a core that fails gets a new round, and when it fails again it ends;
 //   - a guest gone in the middle of the start leaves the host's game as it was;
 //   - nothing of the other player stays in this device's files.
 //
@@ -250,6 +251,27 @@ static void test_drift(World* world)
     leave(world);
 }
 
+// A core that fails on device `index`.
+static void test_failure(World* world, uint32_t index)
+{
+    Device* host = world->devices[0];
+    Device* guest = world->devices[1];
+    Device* fails = world->devices[index];
+    check(start(world), "failure: they play");
+    run(world, 100);
+    uint32_t epoch = host->play.epoch;
+    refuse_next_load(fails);
+    run(world, 300);
+    check(both_play(world) && host->play.epoch == epoch + 1 && fails->play.info.resyncs == 1 && settle_same(world),
+          "failure: a new round, and both play on the same");
+    refuse_next_load(fails);
+    run(world, 300);
+    check(host->play.step == RollbackPlayStep::alone && guest->play.step == RollbackPlayStep::ended &&
+              guest->play.end == NetRollbackEnd::out_of_sync && plays_alone(world, 0) && plays_alone(world, 1),
+          "failure: a second one soon after ends it, and each plays on alone");
+    leave(world);
+}
+
 static void test_cut_start(World* world)
 {
     Device* host = world->devices[0];
@@ -342,6 +364,8 @@ int main(int argc, char** argv)
         test_missing(world);
         test_play(world);
         test_drift(world);
+        test_failure(world, 0);
+        test_failure(world, 1);
         test_cut_start(world);
     }
     for (uint32_t i = 0; i < 2; i++)

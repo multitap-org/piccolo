@@ -10,15 +10,9 @@
 constexpr float MARGIN       = 4.0f;    // from the screen's edges
 constexpr float LINE         = 7.0f;    // a line's letters (they start one under its y)
 constexpr float LABEL_GAP    = 8.0f;    // between the labels and their values
-constexpr float GRAPH_WIDTH  = 90.0f;
-constexpr float GRAPH_HEIGHT = 18.0f;   // three periods
-constexpr float GRAPH_PERIODS = 3.0f;
-constexpr float DASH         = 3.0f;
 
 constexpr uint32_t FACE_ALPHA = 0xE6000000u;
 constexpr uint32_t LINE_ALPHA = 0x99000000u;
-constexpr uint32_t GRAPH_WARN = 0xFFF0B840u;
-constexpr uint32_t GRAPH_BAD  = 0xFFF06060u;
 
 // The card's colors: the theme's (Andrés, 2026-12-20: it was blue in every theme).
 struct CardColors
@@ -50,8 +44,6 @@ static CardColors card_colors()
 
 constexpr uint64_t NS_PER_SECOND = 1000000000u;
 
-constexpr float  LATE       = 1.3f;   // periods
-constexpr float  VERY_LATE  = 2.5f;
 constexpr double SLOW_CORE  = 0.97;   // CORE under this share of its rate is said in amber (the web page's four bars)
 constexpr double LONG_WORK  = 0.85;   // WORK over this share of a period too
 
@@ -152,12 +144,18 @@ double fps_meter_period_ms(bool vsync, double core_fps, double display_hz)
 
 FpsMeterTone fps_meter_frame_tone(float ms, double period_ms)
 {
-    float period = static_cast<float>(period_ms);
-    if (period <= 0.0f || ms <= LATE * period)
+    // (The one rule for every HUD card's graph.)
+    switch (stats_hud_graph_tone(ms, static_cast<float>(period_ms)))
     {
+    case StatsHudTone::off:
+    case StatsHudTone::good:
         return FpsMeterTone::normal;
+    case StatsHudTone::worse:
+        return FpsMeterTone::warning;
+    case StatsHudTone::bad:
+        return FpsMeterTone::bad;
     }
-    return ms > VERY_LATE * period ? FpsMeterTone::bad : FpsMeterTone::warning;
+    return FpsMeterTone::normal;
 }
 
 // The next line, its text still to be written.
@@ -291,24 +289,25 @@ static float wider(float width, const char* text)
 // The graph and the line under it: what it covers, and the dashed line's time.
 static void draw_graph(const FpsMeterCard* card, const CardColors* colors, float x, float y, float width, float block)
 {
-    float height = GRAPH_HEIGHT * block;
-    float top_ms = GRAPH_PERIODS * static_cast<float>(card->period_ms > 0.0 ? card->period_ms : 1000.0 / 60.0);
+    float height = STATS_HUD_GRAPH_HEIGHT * block;
+    float usual_ms = static_cast<float>(card->period_ms > 0.0 ? card->period_ms : 1000.0 / 60.0);
     for (uint32_t i = 0; i < card->columns; i++)
     {
         float left = std::floor(width * static_cast<float>(i) / static_cast<float>(card->columns));
         float right = std::floor(width * static_cast<float>(i + 1) / static_cast<float>(card->columns));
-        float bar = std::floor(height * std::fmin(card->column_ms[i] / top_ms, 1.0f));
-        uint32_t color = tone_color(fps_meter_frame_tone(card->column_ms[i], card->period_ms), colors->bar, GRAPH_WARN, GRAPH_BAD);
+        float bar = std::floor(height * stats_hud_graph_height(card->column_ms[i], usual_ms));
+        uint32_t color = tone_color(fps_meter_frame_tone(card->column_ms[i], card->period_ms), colors->bar, STATS_HUD_AMBER,
+                                    STATS_HUD_RED);
         retro_ui_layer_rect(x + left, y + height - bar, std::fmax(right - left - 1.0f, 1.0f), bar, color);
     }
     retro_ui_layer_rect(x, y + height, width, block, colors->base);
     char period[24] = {};
     if (card->period_ms > 0.0)
     {
-        float line_y = y + height - std::floor(height / GRAPH_PERIODS);
-        for (float dash = 0.0f; dash < width; dash += 2.0f * DASH * block)
+        float line_y = y + height - std::floor(height / STATS_HUD_GRAPH_USUALS);
+        for (float dash = 0.0f; dash < width; dash += 2.0f * STATS_HUD_GRAPH_DASH * block)
         {
-            retro_ui_layer_rect(x + dash, line_y, std::fmin(DASH * block, width - dash), block,
+            retro_ui_layer_rect(x + dash, line_y, std::fmin(STATS_HUD_GRAPH_DASH * block, width - dash), block,
                                 retro_ui_color_set_alpha(colors->text, LINE_ALPHA));
         }
         std::snprintf(period, sizeof(period), "- - %.1f MS", card->period_ms);
@@ -318,20 +317,19 @@ static void draw_graph(const FpsMeterCard* card, const CardColors* colors, float
     retro_ui_layer_text(x + width - std::ceil(retro_ui_layer_text_width(period)), text_y, period, colors->extra);
 }
 
-// The level's button, its top left at (x, y): the card in small, with more lines at each level.
-static void draw_level_button(const FpsMeterCard* card, const CardColors* colors, float x, float y, float block)
+// The level's button lights as many bars as its number.
+static uint32_t level_number(FpsMeterLevel level)
 {
-    float size = STATS_HUD_BUTTON * block;
-    retro_ui_layer_rect(x, y, size, size, card->level_held ? colors->button_held : colors->button);
-    uint32_t lines = card->level == FpsMeterLevel::fps ? 1u : card->level == FpsMeterLevel::timing ? 3u : 2u;
-    float left = (STATS_HUD_BUTTON - STATS_HUD_BUTTON_WIDTHS[0]) / 2.0f;
-    float height = STATS_HUD_BUTTON_LINE_STEP * static_cast<float>(lines - 1) + 1.0f;
-    float top = std::floor((STATS_HUD_BUTTON - height) / 2.0f);
-    for (uint32_t i = 0; i < lines; i++)
+    switch (level)
     {
-        retro_ui_layer_rect(x + left * block, y + (top + STATS_HUD_BUTTON_LINE_STEP * static_cast<float>(i)) * block,
-                            STATS_HUD_BUTTON_WIDTHS[i] * block, block, colors->text);
+    case FpsMeterLevel::fps:
+        return 1;
+    case FpsMeterLevel::detailed:
+        return 2;
+    case FpsMeterLevel::timing:
+        return 3;
     }
+    return 1;
 }
 
 void fps_meter_draw(const FpsMeterCard* card, const FpsMeterSpot* spot, RetroUiFont* pixel_font, int32_t scale,
@@ -355,7 +353,7 @@ void fps_meter_draw(const FpsMeterCard* card, const FpsMeterSpot* spot, RetroUiF
     {
         float under = std::ceil(retro_ui_layer_text_width(card->graph_label)) + LABEL_GAP * block +
                       std::ceil(retro_ui_layer_text_width("- - 00.0 MS"));
-        width = std::fmax(width, std::fmax(GRAPH_WIDTH * block, under));
+        width = std::fmax(width, std::fmax(STATS_HUD_GRAPH_WIDTH * block, under));
     }
     if (card->button != nullptr)
     {
@@ -365,7 +363,7 @@ void fps_meter_draw(const FpsMeterCard* card, const FpsMeterSpot* spot, RetroUiF
     bool one_line = card->line_count == 0;
     float beside = one_line ? (STATS_HUD_BUTTON + STATS_HUD_BUTTON_GAP) * block : 0.0f;
     float step = (LINE + STATS_HUD_CARD_LINE_GAP) * block;
-    float graph = card->columns > 0 ? (GRAPH_HEIGHT + 2.0f) * block + step : 0.0f;
+    float graph = card->columns > 0 ? (STATS_HUD_GRAPH_HEIGHT + 2.0f) * block + step : 0.0f;
     float pad = STATS_HUD_CARD_PAD * block;
     float card_width = beside + width + 2.0f * pad;
     float lines = LINE * block + static_cast<float>(card->line_count) * step + graph + (STATS_HUD_CARD_LINE_GAP + STATS_HUD_BUTTON) * block;
@@ -386,7 +384,7 @@ void fps_meter_draw(const FpsMeterCard* card, const FpsMeterSpot* spot, RetroUiF
     float y = fps_meter_card_top(room, spot->y, card_height);
     places->card = FpsMeterRect{x, y, card_width, card_height};
     retro_ui_layer_rect(x, y, card_width, card_height, colors.face);
-    retro_ui_layer_outline(x, y, card_width, card_height, block, card->trouble ? GRAPH_WARN : colors.edge);
+    retro_ui_layer_outline(x, y, card_width, card_height, block, card->trouble ? STATS_HUD_CARD_EDGE_WARN : colors.edge);
 
     float text_x = x + pad + beside;
     float text_y = y + pad - block + (one_line ? std::floor((STATS_HUD_BUTTON - LINE) / 2.0f) * block : 0.0f);   // (the letters start one under it)
@@ -410,7 +408,8 @@ void fps_meter_draw(const FpsMeterCard* card, const FpsMeterSpot* spot, RetroUiF
         }
     }
     float row_y = y + card_height - pad - STATS_HUD_BUTTON * block;
-    draw_level_button(card, &colors, x + pad, row_y, block);
+    stats_hud_level_button_draw(x + pad, row_y, block, level_number(card->level), card->level_held ? colors.button_held : colors.button,
+                                colors.text);
     // Its area is the card's whole corner: the button alone is small for a finger.
     float gap = std::floor(STATS_HUD_BUTTON_GAP / 2.0f) * block;
     places->level = FpsMeterRect{x, row_y - gap, pad + STATS_HUD_BUTTON * block + gap, STATS_HUD_BUTTON * block + gap + pad};

@@ -155,6 +155,8 @@ const char* netplay_room_create_blocked(const GuestSession* session, const Netpl
 // With no room live, what stands in the way and one press fixes, for this run
 // only (nothing saved): enable_network, enable_internet, or none.
 NetplayRoomPress netplay_room_enable(const GuestSession* session, const NetplayRoomState* state);
+// What that press does; nullptr when there is none.
+const char* netplay_room_enable_help(const GuestSession* session, const NetplayRoomState* state);
 // The live room's link can be shared: its preparation is over, and it isn't local only.
 bool netplay_room_has_link(const GuestSession* session);
 // Why it can't (netplay_room_has_link is false), or what to do with it.
