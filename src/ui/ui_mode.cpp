@@ -279,7 +279,7 @@ UiDerived ui_derive(const UiState* state, const UiFacts* facts)
         {
             derived.pause |= ui_pause_bit(UiPause::user);
         }
-        if (facts->background)
+        if (facts->background && !facts->headless)
         {
             derived.pause |= ui_pause_bit(UiPause::background);
         }

@@ -214,6 +214,9 @@ static void test_derive()
     d = ui_derive(&state, &facts);
     check(d.pause == (ui_pause_bit(UiPause::user) | ui_pause_bit(UiPause::background)) && d.frame_delay_interrupt,
           "derive: causes add up (USER + BACKGROUND)");
+    facts.headless = true;
+    check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::user), "derive: headless: no BACKGROUND cause, the player's stays");
+    facts.headless = false;
     ui_game_stopped(&state);
     check(!state.user_paused && ui_derive(&state, &facts).pause == 0, "derive: nothing runs: no pause, USER forgotten");
 }

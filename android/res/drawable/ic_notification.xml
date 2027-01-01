@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification's icon (KeepAliveService): the D-pad and buttons of
+     assets/branding/piccolo-icon-small.svg in one color, which Android tints. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M5,8h4v3h3v4h-3v3h-4v-3h-3v-4h3z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M13.3,15a2.7,2.7 0,1 0,5.4 0a2.7,2.7 0,1 0,-5.4 0z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M17.3,9a2.7,2.7 0,1 0,5.4 0a2.7,2.7 0,1 0,-5.4 0z" />
+</vector>

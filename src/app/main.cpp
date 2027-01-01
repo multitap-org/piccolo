@@ -21,6 +21,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "app_background.h"
 #include "app_debug.h"
 #include "app_files.h"
 #include "app_game.h"
@@ -194,6 +195,7 @@ static bool app_frame(App* app)
         net_answer_load_refused(app);
     }
     update_pause(app);
+    background_follow(app);
     android_activity_gamepad_back(ui_takes_gamepad_back(&app->ui));
     save_changed_settings(app);
     savestates_update(app);
@@ -255,7 +257,7 @@ static bool app_frame(App* app)
     // The DVR's window the same: the game waits (no pause cause), so a
     // LEFT let go stayed "held" and the cursor kept stepping (Andrés,
     // 2026-11-22). It reads its keys in app_update_input, earlier this loop.
-    bool minimized = (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_MINIMIZED) != 0;
+    bool minimized = !app->session.run_minimized && (SDL_GetWindowFlags(app->shell.window) & SDL_WINDOW_MINIMIZED) != 0;
     bool frame_coming = game_running(app) && !app->session.paused && !app->game.dvr.open && !app->game.dvr.rewinding && !minimized;
     if (ran != CoreSessionFrame::skipped || !frame_coming)
     {
@@ -277,7 +279,7 @@ static bool app_frame(App* app)
         app_game_ended(app);
     }
 
-    if (!app->remote.headless.on && app_shell_begin_frame(&app->shell))
+    if (!background_game_unseen(app) && app_shell_begin_frame(&app->shell))
     {
         float screen_width = 0.0f;
         float screen_height = 0.0f;
@@ -475,6 +477,9 @@ static int parse_options(int argc, char** argv, AppOptions* options)
 static bool app_startup(App* app, const AppOptions* options)
 {
     app->startup_began_ns = SDL_GetTicksNS();
+    // Android: SDL would stop our loop whenever piccolo is behind another app.
+    // We do that ourselves, when nothing needs it (app_background.h).
+    SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0");
     app->tour.skipped = options->skip_tutorial;
     // A launch with a piccolo:// link hands it to the copy already running
     // and quits before any window; otherwise this copy takes the links.

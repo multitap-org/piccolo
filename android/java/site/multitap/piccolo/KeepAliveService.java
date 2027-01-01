@@ -1,0 +1,202 @@
+package site.multitap.piccolo;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+import android.util.Log;
+
+// piccolo behind the other apps (piccolo's app_background.h says when): a
+// foreground service, so Android is less likely to end the process, and its
+// notification, which brings piccolo back when tapped and has QUIT. While the
+// game goes on for other devices it also keeps the processor and the Wi-Fi on
+// with the screen off. The service does nothing else: the game and the network
+// are piccolo's own threads, in the same process.
+//
+// Everything here runs on the UI thread. Denied notifications change nothing
+// but what shows: the service holds the process all the same (Android 13+
+// lists it under "Active apps").
+public class KeepAliveService extends Service {
+    private static final String TAG = "piccolo";
+    private static final String CHANNEL = "background";
+    private static final int NOTIFICATION = 1;
+    private static final String ACTION_QUIT = "site.multitap.piccolo.QUIT";
+    private static final String ICON = "site.multitap.piccolo.NOTIFICATION_ICON";
+
+    // What piccolo asked for last. Stopping waits for the service to have
+    // shown its notification: Android ends an app whose foreground service is
+    // stopped before that.
+    private static boolean wanted = false;
+    private static String title = "";
+    private static String text = "";
+    private static String quit = "";
+    private static boolean awake = false;
+    private static KeepAliveService running = null;
+
+    private PowerManager.WakeLock wake_lock = null;
+    private WifiManager.WifiLock wifi_lock = null;
+
+    // Android 8+: where the user silences or hides the notification. Low: no
+    // sound and nothing pops up. Made while the activity shows: on Android 13+
+    // that is when the system asks whether notifications may show.
+    static void createChannel(Context context) {
+        if (Build.VERSION.SDK_INT < 26) {
+            return;
+        }
+        NotificationChannel channel = new NotificationChannel(
+            CHANNEL, context.getString(context.getApplicationInfo().labelRes), NotificationManager.IMPORTANCE_LOW);
+        channel.setShowBadge(false);
+        ((NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(channel);
+    }
+
+    static void keep(Context context, String new_title, String new_text, String new_quit, boolean new_awake) {
+        wanted = true;
+        title = new_title;
+        text = new_text;
+        quit = new_quit;
+        awake = new_awake;
+        if (running != null) {
+            running.show();
+            return;
+        }
+        Intent start = new Intent(context, KeepAliveService.class);
+        try {
+            // (targetSdk 31+ would have to start it before piccolo leaves the screen.)
+            if (Build.VERSION.SDK_INT >= 26) {
+                context.startForegroundService(start);
+            } else {
+                context.startService(start);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "background: the service didn't start: " + e);
+        }
+    }
+
+    static void letGo() {
+        wanted = false;
+        if (running != null) {
+            running.end();
+        }
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_QUIT.equals(intent.getAction())) {
+            PiccoloActivity.quitFromNotification();
+            return START_NOT_STICKY;
+        }
+        running = this;
+        show();
+        if (!wanted) {
+            end();   // piccolo came back before the service started
+        }
+        return START_NOT_STICKY;   // without piccolo's process there is nothing to hold
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    @Override
+    public void onDestroy() {
+        if (running == this) {
+            running = null;
+        }
+        hold(false);
+        super.onDestroy();
+    }
+
+    private void end() {
+        hold(false);
+        stopForeground(true);
+        stopSelf();
+        running = null;
+    }
+
+    private void show() {
+        // FLAG_IMMUTABLE is Android 6's.
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        Intent back = new Intent(this, PiccoloActivity.class);
+        Intent end = new Intent(this, KeepAliveService.class);
+        end.setAction(ACTION_QUIT);
+        PendingIntent on_tap = PendingIntent.getActivity(this, 0, back, flags);
+        PendingIntent on_quit = PendingIntent.getService(this, 0, end, flags);
+
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL)
+                                                                   : new Notification.Builder(this);
+        int icon = icon();
+        builder.setSmallIcon(icon)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(on_tap)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .addAction(icon, quit, on_quit);
+        if (Build.VERSION.SDK_INT < 26) {
+            builder.setPriority(Notification.PRIORITY_LOW);   // Android 8+: the channel's
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            // Android 12+ may wait 10 seconds otherwise, and it is the way back.
+            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        }
+        startForeground(NOTIFICATION, builder.build());
+        hold(awake);
+    }
+
+    // The icon's resource as the manifest names it: a debug or legacy build
+    // renames the package, so it can't be looked up by name.
+    private int icon() {
+        try {
+            ServiceInfo info = getPackageManager().getServiceInfo(new ComponentName(this, KeepAliveService.class),
+                                                                  PackageManager.GET_META_DATA);
+            int icon = info.metaData != null ? info.metaData.getInt(ICON) : 0;
+            if (icon != 0) {
+                return icon;
+            }
+        } catch (PackageManager.NameNotFoundException e) {
+            Log.w(TAG, "background: no notification icon: " + e);
+        }
+        return getApplicationInfo().icon;   // never 0: Android refuses a notification without one
+    }
+
+    // The processor and the Wi-Fi with the screen off. On Android 14+ no lock
+    // keeps the Wi-Fi at full speed then, and Android's Doze (a device left
+    // alone, unplugged) still cuts the network after a while.
+    private void hold(boolean on) {
+        try {
+            if (on && wake_lock == null) {
+                PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                wake_lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "piccolo:game");
+                wake_lock.acquire();
+                WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (wifi != null) {
+                    wifi_lock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "piccolo:game");
+                    wifi_lock.acquire();
+                }
+            } else if (!on) {
+                if (wifi_lock != null && wifi_lock.isHeld()) {
+                    wifi_lock.release();
+                }
+                if (wake_lock != null && wake_lock.isHeld()) {
+                    wake_lock.release();
+                }
+                wifi_lock = null;
+                wake_lock = null;
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "background: wake locks: " + e);
+        }
+    }
+}

@@ -40,6 +40,7 @@
 #include "text_input.h"
 #include "ui_mode.h"
 
+#include "app_background.h"
 #include "app_button_guide.h"
 #include "app_continue.h"
 #include "app_files.h"
@@ -1305,13 +1306,14 @@ static bool space_is_alternate(const App* app, const SDL_Event* event)
 
 void app_handle_events(App* app)
 {
+    background_wait(app);
     SDL_Event event;
     if (app->phone_ui && SDL_GetTicks() >= app->input_state.keyboard_asked_ms)
     {
         app->input_state.keyboard_asked_ms = SDL_GetTicks() + GUIDE_KEYBOARD_MS;
         app->input_state.keyboard_there = android_activity_has_keyboard();
     }
-    while (SDL_PollEvent(&event))
+    while (background_next_event(app, &event))
     {
         debug_ui_zoom_event(&event);   // --resolution: the pointer in the zoomed screen's pixels
         if (is_input(&event))
@@ -1391,8 +1393,6 @@ void app_handle_events(App* app)
         {
             app->running = false;
         }
-        // Android: the BACKGROUND pause cause (SDL keeps running a little while
-        // the app is behind another one).
         // The device turned (Android's sensor; no such event on the
         // desktop): on the phone UI in a game, a ROTATE chip for a few
         // seconds if the window no longer matches.
@@ -1406,6 +1406,8 @@ void app_handle_events(App* app)
             rotate_widget_device_turned(&app->input_state.rotate_widget, upright, height > width,
                                         app->phone_ui && game_has_keyboard(app), SDL_GetTicks());
         }
+        // Android: behind another app. The BACKGROUND pause cause, and what
+        // goes on meanwhile (app_background.h).
         if (event.type == SDL_EVENT_DID_ENTER_BACKGROUND)
         {
             app->game.android_background = true;

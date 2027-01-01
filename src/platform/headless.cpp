@@ -4,6 +4,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "android_activity.h"
+
 // The tray's entries call back on the main thread (while SDL pumps events):
 // they only ask, headless_follow (app_net_remote.cpp) brings the window back.
 static void SDLCALL on_back(void* userdata, SDL_TrayEntry* entry)
@@ -63,7 +65,13 @@ void headless_enter(Headless* headless, SDL_Window* window, const AppShellIcon* 
     if (headless->minimized)
     {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Headless: no tray (%s): minimizing instead", SDL_GetError());
-        SDL_MinimizeWindow(window);
+        // Android: behind the other apps, unless it is there already (a
+        // device took the game meanwhile). Its notification brings it back.
+        bool away = (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0 || android_activity_to_background();
+        if (!away)
+        {
+            SDL_MinimizeWindow(window);
+        }
     }
     else
     {

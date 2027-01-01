@@ -3,7 +3,8 @@
 // What piccolo asks of Android's own activity (PiccoloActivity, through JNI:
 // SDL has no call for these): going behind the other apps, whether a real
 // keyboard is there, the share sheet, who gets a gamepad's BACK and the size
-// piccolo draws at (FULLSCREEN TYPE). Every platform can call them; elsewhere
+// piccolo draws at (FULLSCREEN TYPE), its notification while it is behind
+// them. Every platform can call them; elsewhere
 // they answer as each one says. On the main thread, after SDL_Init.
 
 // Android's back button at the root: the app goes behind the others, as
@@ -33,6 +34,23 @@ void android_activity_gamepad_back(bool menus);
 // FULLSCREEN TYPE's NATIVE PANEL: the activity sizes the surface and logs both
 // sizes. True when it was told. False elsewhere.
 bool android_activity_set_native_panel(bool native);
+
+// piccolo behind the other apps (app_background.h): a notification with
+// `title` and `text`, which brings piccolo back when tapped, and a `quit`
+// button; its service keeps Android from ending the process so soon. `awake`:
+// the processor and the Wi-Fi stay on with the screen off. Called again, it
+// changes them. False elsewhere, or if it couldn't be asked for.
+bool android_activity_keep_alive(const char* title, const char* text, const char* quit, bool awake);
+// The notification and its service go. Nothing elsewhere.
+void android_activity_let_go();
+
+// Android paused the activity and has nothing new to say: SDL's events bring
+// nothing, and asking for them waits. False elsewhere.
+bool android_activity_asleep();
+
+// piccolo in front of the other apps. Android 10 and later allow it only when
+// the user asks (the notification), and then nothing happens. Nothing elsewhere.
+void android_activity_to_front();
 
 // Android lays out at another size than the panel's
 // (PiccoloActivity.panelDiffers). False elsewhere.

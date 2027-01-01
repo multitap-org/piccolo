@@ -16,6 +16,7 @@ import android.view.KeyEvent;
 import android.view.View;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 
 import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLSurface;
@@ -187,6 +188,108 @@ public class PiccoloActivity extends SDLActivity {
         return super.dispatchKeyEvent(event);
     }
 
+    // --- Behind the other apps (piccolo's app_background.h) ---
+
+    private static volatile boolean ending = false;   // a quit is on its way to piccolo (SDL's thread reads it)
+    // What the notification says, while piccolo wants one. SDL pauses for the
+    // notification shade or a dialog too, with piccolo still on the screen:
+    // it shows only once the activity is paused as well (onPause).
+    private Runnable notice = null;
+    private boolean resumed = false;
+
+    // From piccolo (android_activity_keep_alive, SDL's thread): the notification
+    // and its service (KeepAliveService), or what they say now. UTF-8 bytes: a
+    // game's name may have characters JNI's own strings can't carry.
+    public boolean keepAlive(byte[] title, byte[] text, byte[] quit, final boolean awake) {
+        final String new_title = new String(title, StandardCharsets.UTF_8);
+        final String new_text = new String(text, StandardCharsets.UTF_8);
+        final String new_quit = new String(quit, StandardCharsets.UTF_8);
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                notice = new Runnable() {
+                    @Override
+                    public void run() {
+                        KeepAliveService.keep(PiccoloActivity.this, new_title, new_text, new_quit, awake);
+                    }
+                };
+                if (!resumed && !isDestroyed()) {
+                    notice.run();
+                }
+            }
+        });
+        return true;
+    }
+
+    // From piccolo (android_activity_let_go).
+    public boolean letGo() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                notice = null;
+                KeepAliveService.letGo();
+            }
+        });
+        return true;
+    }
+
+    @Override
+    protected void onResume() {
+        resumed = true;
+        super.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        super.onPause();
+        if (notice != null) {
+            notice.run();
+        }
+    }
+
+    // From piccolo (android_activity_asleep): SDL was told of the pause and there
+    // is nothing newer for it, so its events bring nothing.
+    public boolean asleep() {
+        return !ending && mCurrentNativeState == NativeState.PAUSED;
+    }
+
+    // From piccolo (android_activity_to_front).
+    public boolean toFront() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Intent front = new Intent(PiccoloActivity.this, PiccoloActivity.class);
+                    front.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getApplicationContext().startActivity(front);
+                } catch (Exception e) {
+                    Log.w(TAG, "background: can't come back by itself: " + e);
+                }
+            }
+        });
+        return true;
+    }
+
+    // The notification's QUIT: piccolo ends as with its own QUIT (the game's
+    // state saved), and SDL then finishes the activity.
+    static void quitFromNotification() {
+        if (mSingleton == null || mSDLThread == null) {
+            KeepAliveService.letGo();
+            return;
+        }
+        ending = true;
+        nativeSendQuit();
+    }
+
+    @Override
+    protected void onDestroy() {
+        ending = true;
+        notice = null;
+        super.onDestroy();   // waits for piccolo to end
+        KeepAliveService.letGo();
+    }
+
     @Override
     protected String[] getLibraries() {
         return new String[] { "main" };
@@ -318,9 +421,11 @@ public class PiccoloActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);   // loads libmain.so: nativeSetenv works from here on
+        ending = false;
         if (mBrokenLibraries) {
             return;
         }
+        KeepAliveService.createChannel(this);
         // Where browsing for games starts (app_paths_home_folder): SDL has no
         // user folders on Android.
         String sdcard = Environment.getExternalStorageDirectory().getAbsolutePath();

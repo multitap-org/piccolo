@@ -290,6 +290,13 @@ constexpr const char* FULLSCREEN_TYPE_DEFAULT = PICCOLO_MOBILE ? "standard" : "b
 constexpr Str FULLSCREEN_TYPE_HELP =
     PICCOLO_MOBILE ? Str::setting_fullscreen_type_help_android : Str::setting_fullscreen_type_help;
 
+// Android has no tray: piccolo goes behind the other apps, and its notification brings it back.
+constexpr Str TRAY_LABEL = PICCOLO_MOBILE ? Str::setting_minimize_to_tray_android : Str::setting_minimize_to_tray;
+constexpr Str TRAY_HELP = PICCOLO_MOBILE ? Str::setting_minimize_to_tray_help_android : Str::setting_minimize_to_tray_help;
+constexpr Str TRAY_MUTE_LABEL = PICCOLO_MOBILE ? Str::setting_tray_mute_android : Str::setting_tray_mute;
+constexpr Str TRAY_MUTE_HELP = PICCOLO_MOBILE ? Str::setting_tray_mute_help_android : Str::setting_tray_mute_help;
+constexpr Str TRAY_RESTORE_HELP = PICCOLO_MOBILE ? Str::setting_tray_restore_help_android : Str::setting_tray_restore_help;
+
 static const SettingEnumValue WINDOW_MODE_VALUES[] = {
     {"fixed", text_id(Str::value_window_fixed)},
     {"dynamic", text_id(Str::value_window_dynamic)},
@@ -495,11 +502,11 @@ static const SettingDescriptor SETTINGS[] = {
      .max = static_cast<int32_t>(NET_DEVICE_NAME_TYPED_MAX),
      .label = text_id(Str::setting_net_user_name), .help = text_id(Str::setting_net_user_name_help)},
     {.key = PICCOLO_MINIMIZE_TO_TRAY, .type = SettingType::boolean, .default_value = "true",
-     .label = text_id(Str::setting_minimize_to_tray), .help = text_id(Str::setting_minimize_to_tray_help)},
+     .label = text_id(TRAY_LABEL), .help = text_id(TRAY_HELP)},
     {.key = PICCOLO_TRAY_MUTE, .type = SettingType::boolean, .default_value = "true",
-     .label = text_id(Str::setting_tray_mute), .help = text_id(Str::setting_tray_mute_help)},
+     .label = text_id(TRAY_MUTE_LABEL), .help = text_id(TRAY_MUTE_HELP)},
     {.key = PICCOLO_TRAY_RESTORE, .type = SettingType::boolean, .default_value = "true",
-     .label = text_id(Str::setting_tray_restore), .help = text_id(Str::setting_tray_restore_help)},
+     .label = text_id(Str::setting_tray_restore), .help = text_id(TRAY_RESTORE_HELP)},
     {.key = PICCOLO_GUEST_MODE, .type = SettingType::enumeration, .default_value = "stream", .values = GUEST_MODE_VALUES,
      .value_count = sizeof(GUEST_MODE_VALUES) / sizeof(GUEST_MODE_VALUES[0])},
     {.key = PICCOLO_GUEST_PUBLIC, .type = SettingType::boolean, .default_value = "false"},

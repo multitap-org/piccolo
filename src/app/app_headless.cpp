@@ -10,6 +10,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "android_activity.h"
 #include "app_icon.h"
 #include "input_net.h"
 #include "net_access.h"
@@ -103,6 +104,12 @@ void headless_back(App* app, bool pause)
         return;
     }
     headless_leave(&app->remote.headless, app->shell.window);
+    if (app->game.android_background)
+    {
+        // Android 10 and later refuse this without a tap: the game then waits
+        // paused, and the notification says so (app_background.h).
+        android_activity_to_front();
+    }
     say_back(app, pause);
 }
 

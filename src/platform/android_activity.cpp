@@ -116,6 +116,63 @@ bool android_activity_panel_differs()
     return call_bool("panelDiffers", "()Z", nullptr);
 }
 
+// `text` as Java bytes: NewStringUTF takes only Java's own UTF-8, and a
+// game's name may have characters outside it. nullptr: no memory.
+static jbyteArray java_bytes(JNIEnv* env, const char* text)
+{
+    jsize size = static_cast<jsize>(SDL_strlen(text));
+    jbyteArray bytes = env->NewByteArray(size);
+    if (bytes == nullptr)
+    {
+        env->ExceptionClear();
+        return nullptr;
+    }
+    env->SetByteArrayRegion(bytes, 0, size, static_cast<const jbyte*>(static_cast<const void*>(text)));
+    return bytes;
+}
+
+bool android_activity_keep_alive(const char* title, const char* text, const char* quit, bool awake)
+{
+    JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    if (env == nullptr)
+    {
+        return false;
+    }
+    const char* texts[3] = {title, text, quit};
+    jvalue arguments[4] = {};
+    bool ready = true;
+    for (uint32_t i = 0; i < 3; i++)
+    {
+        arguments[i].l = java_bytes(env, texts[i]);
+        ready = ready && arguments[i].l != nullptr;
+    }
+    arguments[3].z = awake ? JNI_TRUE : JNI_FALSE;
+    bool asked = ready && call_bool("keepAlive", "([B[B[BZ)Z", arguments);
+    for (uint32_t i = 0; i < 3; i++)
+    {
+        if (arguments[i].l != nullptr)
+        {
+            env->DeleteLocalRef(arguments[i].l);
+        }
+    }
+    return asked;
+}
+
+void android_activity_let_go()
+{
+    call_bool("letGo", "()Z", nullptr);
+}
+
+bool android_activity_asleep()
+{
+    return call_bool("asleep", "()Z", nullptr);
+}
+
+void android_activity_to_front()
+{
+    call_bool("toFront", "()Z", nullptr);
+}
+
 #else
 
 bool android_activity_to_background()
@@ -153,6 +210,28 @@ bool android_activity_set_native_panel(bool native)
 bool android_activity_panel_differs()
 {
     return false;
+}
+
+bool android_activity_keep_alive(const char* title, const char* text, const char* quit, bool awake)
+{
+    (void)title;
+    (void)text;
+    (void)quit;
+    (void)awake;
+    return false;
+}
+
+void android_activity_let_go()
+{
+}
+
+bool android_activity_asleep()
+{
+    return false;
+}
+
+void android_activity_to_front()
+{
 }
 
 #endif

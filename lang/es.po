@@ -3746,6 +3746,26 @@ msgctxt "setting_tray_restore_help"
 msgid "piccolo's window comes back from the tray when every remote player is gone, or when the paired device that used GO HEADLESS disconnects. When this is off, it stays in the tray until you choose SHOW PICCOLO."
 msgstr "La ventana de piccolo vuelve de la bandeja cuando ya no queda ningún jugador remoto, o cuando se desconecta el dispositivo emparejado que usó GO HEADLESS. Si está apagado, se queda en la bandeja hasta que elijas MOSTRAR PICCOLO."
 
+msgctxt "setting_minimize_to_tray_android"
+msgid "GO TO THE BACKGROUND WHEN ALL PLAYERS ARE REMOTE"
+msgstr "PASAR A SEGUNDO PLANO CUANDO TODOS LOS JUGADORES SON REMOTOS"
+
+msgctxt "setting_minimize_to_tray_help_android"
+msgid "When every console is being played on another device and one of them used GO HEADLESS, piccolo leaves the screen and the game keeps running. Its notification brings it back. When this is off, piccolo stays on the screen and shows white noise. MENU brings the game back here."
+msgstr "Cuando todas las consolas se juegan en otros dispositivos y alguno usó GO HEADLESS, piccolo deja la pantalla y el juego sigue corriendo. Su notificación lo trae de vuelta. Si está apagado, piccolo se queda en la pantalla y muestra ruido blanco. MENU trae el juego de vuelta aquí."
+
+msgctxt "setting_tray_mute_android"
+msgid "MUTE SOUND IN THE BACKGROUND"
+msgstr "SILENCIAR EL SONIDO EN SEGUNDO PLANO"
+
+msgctxt "setting_tray_mute_help_android"
+msgid "The game makes no sound on this device while piccolo is in the background. The other devices always hear it."
+msgstr "El juego no suena en este dispositivo mientras piccolo está en segundo plano. Los otros dispositivos siempre lo oyen."
+
+msgctxt "setting_tray_restore_help_android"
+msgid "piccolo comes back to the screen when every remote player is gone, or when the paired device that used GO HEADLESS disconnects. Android 10 and later don't let it come back by itself, so the game waits paused until its notification is tapped. When this is off, piccolo always waits for the notification."
+msgstr "piccolo vuelve a la pantalla cuando ya no queda ningún jugador remoto, o cuando se desconecta el dispositivo emparejado que usó GO HEADLESS. Android 10 y posteriores no lo dejan volver solo, así que el juego espera en pausa hasta que se toque su notificación. Si está apagado, piccolo siempre espera la notificación."
+
 msgctxt "setting_net_internet"
 msgid "ENABLE CONNECTIONS OVER INTERNET"
 msgstr "ACTIVAR CONEXIONES POR INTERNET"
@@ -3857,6 +3877,22 @@ msgstr "DE VUELTA EN PICCOLO"
 msgctxt "status_headless_paused"
 msgid "THE DEVICE WITH THE GAME LEFT: PAUSED"
 msgstr "EL DISPOSITIVO CON EL JUEGO SE FUE: EN PAUSA"
+
+msgctxt "background_away"
+msgid "The game is being played on another device."
+msgstr "El juego se está jugando en otro dispositivo."
+
+msgctxt "background_running"
+msgid "The game is still running."
+msgstr "El juego sigue corriendo."
+
+msgctxt "background_paused"
+msgid "The game is paused. Tap to go back to it."
+msgstr "El juego está en pausa. Toca para volver."
+
+msgctxt "background_connected"
+msgid "Another device is connected."
+msgstr "Hay otro dispositivo conectado."
 
 msgctxt "net_this_device"
 msgid "DEVICE ID"

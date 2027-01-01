@@ -23,6 +23,7 @@
 #include "settings.h"
 #include "ui_mode.h"
 
+#include "app_background.h"
 #include "app_continue.h"
 #include "app_debug.h"
 #include "app_files.h"
@@ -121,6 +122,7 @@ struct App
     AppRemote        remote;
     AppSecond        second;          // the link cable's consoles (app_second.h)
     AppLinkUi        link_ui;         // ...their UI: PORT MANAGER's console card, the choice
+    AppBackground    background;      // Android: behind the other apps (app_background.h)
     AppLog           log;             // SETTINGS > GENERAL > LOGGING (app_log.h)
     AppWeb           web;             // SETTINGS in the browser's page (app_web.h)
 };

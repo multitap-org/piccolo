@@ -204,6 +204,7 @@ set(PICCOLO_SOURCES
     src/app/app_net.cpp
     src/app/app_net_remote.cpp
     src/app/app_headless.cpp
+    src/app/app_background.cpp
     src/app/app_stream.cpp
     src/app/app_netplay.cpp
     src/app/app_web.cpp
@@ -423,6 +424,7 @@ add_library(piccolo_logic STATIC
     src/settings/touch_scopes.cpp
     src/ui/piccolo_text.cpp
     src/ui/ui_mode.cpp
+    src/ui/background_plan.cpp
     src/ui/menus.cpp
     src/ui/tour.cpp
     src/ui/panel_levels.cpp
@@ -712,6 +714,8 @@ if(MULTITAP_BUILD_TESTS)
 
     # The UI modes' pure core (ui_mode.h): modes, windows and widgets opening and closing, no GUI.
     piccolo_add_test(ui_mode SOURCES tests/ui_mode_test.cpp LIBS piccolo_logic)
+    # Android: what goes on behind the other apps, and what the notification says (background_plan.h), no GUI.
+    piccolo_add_test(background_plan SOURCES tests/background_plan_test.cpp LIBS piccolo_logic)
     # The first start's tour (tour.h): its texts with their keys, and the card always whole and clear of its target.
     piccolo_add_test(tour SOURCES tests/tour_test.cpp LIBS piccolo_logic ARGS "${CMAKE_CURRENT_SOURCE_DIR}"
                      PASS "tour: all checks passed")

@@ -6,6 +6,8 @@
 // the window is hidden and a tray icon (SHOW PICCOLO, PLAY HERE AGAIN) brings
 // it back. Where there's no tray (GNOME without the AppIndicator extension,
 // for one) the window is minimized instead, so the taskbar brings it back.
+// On Android piccolo goes behind the other apps and its notification brings it
+// back (app_background.h).
 //
 // Only the window and the tray here. The app (src/app/) does the rest while
 // `on`: the loop runs off the Exact timer and doesn't present (a hidden window

@@ -40,8 +40,10 @@
 #include "video_output.h"
 #include "video_texture.h"
 
+#include "app_background.h"
 #include "app_files.h"
 #include "app_game.h"
+#include "app_headless.h"
 #include "app_net.h"
 #include "app_pair.h"
 #include "app_picture.h"
@@ -460,7 +462,8 @@ void app_next_theme(App* app)
 void session_update_settings(App* app)
 {
     app->session.timing.mode = piccolo_settings_timing(&app->settings);
-    if (app->remote.headless.on)
+    app->session.run_minimized = background_game_unseen(app);
+    if (background_game_unseen(app))
     {
         // No presents (a hidden window gets no frame callbacks): the
         // Exact timer paces the core, frames only go to the stream.
@@ -498,5 +501,10 @@ void session_update_settings(App* app)
     {
         app->session.audio_config.muted = true;   // the devices play it
     }
+    if (app->background.plan.runs && !headless_game_away(app))
+    {
+        app->session.audio_config.muted = true;   // a netplay guest's, behind another app
+    }
+    background_follow_sound(app);
     apply_learned_latency(app);
 }

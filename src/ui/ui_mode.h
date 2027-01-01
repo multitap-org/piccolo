@@ -149,7 +149,7 @@ enum class UiPause
     focus,         // the window lost focus, with PAUSE ON FOCUS LOSS
     controllers,   // every controller gone, with PAUSE WHEN CONTROLLERS DISCONNECT
     user,          // the PAUSE hotkey / button / menu item, a device's PAUSE
-    background,    // Android: the app is in the background
+    background,    // Android: the app is in the background, and the game isn't played elsewhere only (HEADLESS MODE)
     pairing,       // a device asks to pair: its dialog is up (Andrés, 2026-11-22)
     count,
 };

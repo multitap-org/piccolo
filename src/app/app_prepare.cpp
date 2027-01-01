@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "android_activity.h"
 #include "app_assets.h"
 #include "app_loop.h"
 #include "app_picture.h"
@@ -57,8 +58,7 @@ static int prepare_thread(void* data)
 }
 
 // One frame of PREPARING FILES. Events are only pumped, not taken: the loop
-// handles them once piccolo is up (a link dropped, a quit). On Android the
-// pump also blocks while the app is in the background.
+// handles them once piccolo is up (a link dropped, a quit).
 static void draw_loading_frame(App* app, PrepareJob* job)
 {
     if (!app_shell_begin_frame(&app->shell))
@@ -96,6 +96,10 @@ std::string app_prepare_files(App* app, const char* cores_directory, const char*
     while (SDL_GetAtomicInt(&job.finished) == 0)
     {
         SDL_PumpEvents();
+        if (android_activity_asleep())
+        {
+            continue;   // behind another app: nothing to draw on (the pump waits a little there)
+        }
         if (SDL_GetTicks() - began_ms >= LOADING_SHOW_AFTER_MS)
         {
             if (!shown)
