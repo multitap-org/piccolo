@@ -17,9 +17,10 @@
 #include "piccolo_text.h"
 
 #include "app_game.h"
-#include "app_headless.h"
 #include "app_net.h"
 #include "app_net_remote.h"
+#include "app_rollback.h"
+#include "app_ui_modes.h"
 
 static bool any_device_connected(App* app)
 {
@@ -50,6 +51,20 @@ static Str notice_text(BackgroundNotice notice)
     return Str::background_paused;
 }
 
+void background_take_pause(App* app)
+{
+    if (app->background.told_button == BackgroundPause::none)
+    {
+        return;
+    }
+    AndroidPauseAsked asked = android_activity_pause_asked();
+    // (Asked by name: a device may have paused or resumed it meanwhile.)
+    if (asked != AndroidPauseAsked::none && (asked == AndroidPauseAsked::pause) != app->ui.user_paused)
+    {
+        toggle_user_pause(app);
+    }
+}
+
 void background_follow(App* app)
 {
     AppBackground* state = &app->background;
@@ -57,7 +72,9 @@ void background_follow(App* app)
     facts.background = app->game.android_background;
     facts.game = game_running(app);
     facts.paused = app->session.paused;
-    facts.away = headless_game_away(app);
+    facts.held = (app->ui_derived.pause & ~ui_pause_bit(UiPause::user)) != 0;
+    facts.not_ours = app_rollback_host_decides(app, false);
+    facts.played = app_played_away(app);
     facts.connected = facts.background && any_device_connected(app);
     facts.listening = app->net.running;
     state->plan = background_plan(&facts);
@@ -69,22 +86,35 @@ void background_follow(App* app)
         {
             android_activity_let_go();
             state->told = BackgroundNotice::none;
+            state->told_button = BackgroundPause::none;
         }
         return;
     }
     const char* title = facts.game && app->game.game_name[0] != '\0' ? app->game.game_name : "piccolo";
-    if (notice == state->told && state->plan.runs == state->told_awake && state->told_title == title)
+    if (notice == state->told && state->plan.button == state->told_button && state->plan.awake == state->told_awake &&
+        state->told_title == title)
     {
         return;
     }
     // (Told once even if it fails: it would fail every loop.)
-    if (!android_activity_keep_alive(title, piccolo_text(&app->strings, notice_text(notice)),
-                                     piccolo_text(&app->strings, Str::menu_quit), state->plan.runs))
+    AndroidNotice shown;
+    shown.title = title;
+    shown.text = piccolo_text(&app->strings, notice_text(notice));
+    shown.show = piccolo_text(&app->strings, Str::headless_show);
+    shown.quit = piccolo_text(&app->strings, Str::menu_quit);
+    shown.awake = state->plan.awake;
+    if (state->plan.button != BackgroundPause::none)
+    {
+        shown.resumes = state->plan.button == BackgroundPause::resume;
+        shown.pause = piccolo_text(&app->strings, shown.resumes ? Str::quick_menu_resume : Str::action_pause);
+    }
+    if (!android_activity_keep_alive(&shown))
     {
         SDL_Log("Background: Android refused the notification's service");
     }
     state->told = notice;
-    state->told_awake = state->plan.runs;
+    state->told_button = state->plan.button;
+    state->told_awake = state->plan.awake;
     state->told_title = title;
 }
 

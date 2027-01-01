@@ -6,17 +6,19 @@
 // when it is tapped (Andrés, 2027-01-01). Everywhere else piccolo is never in
 // the background and nothing here happens.
 //
-// A game runs on only while it is played elsewhere (HEADLESS MODE, or a
-// netplay guest, whom its host's pause decides for). Any other game waits
-// paused. With a device connected, or able to come for the game, the loop goes
-// on for the network; with nobody, it sleeps until piccolo is back.
+// A game runs on only while somebody plays it from another device (Andrés,
+// 2027-01-01) or in HEADLESS MODE: ui_mode.h's pause causes say so. Any other
+// game waits paused. With a device connected, or able to come for the game, the
+// loop goes on for the network; with nobody, it sleeps until piccolo is back.
 
 struct BackgroundFacts
 {
     bool background = false;   // piccolo is behind the other apps
     bool game = false;         // a game is open...
     bool paused = false;       // ...and paused, for any cause
-    bool away = false;         // HEADLESS MODE: it is played on other devices only
+    bool held = false;         // ...for one that isn't the player's PAUSE: RESUME can't lift it
+    bool not_ours = false;     // ...PAUSE is the netplay host's, and this is a guest
+    bool played = false;       // somebody plays it from another device
     bool connected = false;    // a device is connected
     bool listening = false;    // NETWORK is on: a device may connect
 };
@@ -26,15 +28,25 @@ enum class BackgroundNotice
 {
     none,
     away,        // the game is played on another device
-    running,     // the game runs, nobody took it
+    running,     // the game runs, and nobody plays it now
     paused,
     connected,   // no game, but a device is connected
+};
+
+// The notification's PAUSE button: the same pause as the PAUSE hotkey's.
+enum class BackgroundPause
+{
+    none,     // pressing it would change nothing
+    pause,
+    resume,
 };
 
 struct BackgroundPlan
 {
     BackgroundNotice notice = BackgroundNotice::none;
+    BackgroundPause  button = BackgroundPause::none;
     bool runs = false;     // the game goes on, at its own pace and with nothing drawn
+    bool awake = false;    // the processor and the network stay on with the screen off: others play, or wait for RESUME
     bool sleeps = false;   // the loop waits for piccolo to come back
 };
 

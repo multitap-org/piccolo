@@ -131,24 +131,26 @@ static jbyteArray java_bytes(JNIEnv* env, const char* text)
     return bytes;
 }
 
-bool android_activity_keep_alive(const char* title, const char* text, const char* quit, bool awake)
+bool android_activity_keep_alive(const AndroidNotice* notice)
 {
     JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
     if (env == nullptr)
     {
         return false;
     }
-    const char* texts[3] = {title, text, quit};
-    jvalue arguments[4] = {};
+    constexpr uint32_t TEXTS = 5;
+    const char* texts[TEXTS] = {notice->title, notice->text, notice->show, notice->pause, notice->quit};
+    jvalue arguments[TEXTS + 2] = {};
     bool ready = true;
-    for (uint32_t i = 0; i < 3; i++)
+    for (uint32_t i = 0; i < TEXTS; i++)
     {
         arguments[i].l = java_bytes(env, texts[i]);
         ready = ready && arguments[i].l != nullptr;
     }
-    arguments[3].z = awake ? JNI_TRUE : JNI_FALSE;
-    bool asked = ready && call_bool("keepAlive", "([B[B[BZ)Z", arguments);
-    for (uint32_t i = 0; i < 3; i++)
+    arguments[TEXTS].z = notice->resumes ? JNI_TRUE : JNI_FALSE;
+    arguments[TEXTS + 1].z = notice->awake ? JNI_TRUE : JNI_FALSE;
+    bool asked = ready && call_bool("keepAlive", "([B[B[B[B[BZZ)Z", arguments);
+    for (uint32_t i = 0; i < TEXTS; i++)
     {
         if (arguments[i].l != nullptr)
         {
@@ -156,6 +158,15 @@ bool android_activity_keep_alive(const char* title, const char* text, const char
         }
     }
     return asked;
+}
+
+AndroidPauseAsked android_activity_pause_asked()
+{
+    if (call_bool("takePauseAsked", "()Z", nullptr))
+    {
+        return AndroidPauseAsked::pause;
+    }
+    return call_bool("takeResumeAsked", "()Z", nullptr) ? AndroidPauseAsked::resume : AndroidPauseAsked::none;
 }
 
 void android_activity_let_go()
@@ -212,13 +223,15 @@ bool android_activity_panel_differs()
     return false;
 }
 
-bool android_activity_keep_alive(const char* title, const char* text, const char* quit, bool awake)
+bool android_activity_keep_alive(const AndroidNotice* notice)
 {
-    (void)title;
-    (void)text;
-    (void)quit;
-    (void)awake;
+    (void)notice;
     return false;
+}
+
+AndroidPauseAsked android_activity_pause_asked()
+{
+    return AndroidPauseAsked::none;
 }
 
 void android_activity_let_go()

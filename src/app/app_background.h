@@ -17,10 +17,13 @@ struct AppBackground
     BackgroundPlan plan;    // this loop's
     // The notification as Android was last told.
     BackgroundNotice told = BackgroundNotice::none;
+    BackgroundPause  told_button = BackgroundPause::none;
     bool             told_awake = false;
     std::string      told_title;
 };
 
+// Every loop, before update_pause: what the notification's PAUSE button asked for.
+void background_take_pause(App* app);
 // Every loop, after update_pause: the plan, and the notification that follows it.
 void background_follow(App* app);
 // Nothing of piccolo is on a screen, and the game runs for others: no

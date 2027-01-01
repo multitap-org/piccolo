@@ -17,6 +17,7 @@ import android.view.View;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLSurface;
@@ -200,17 +201,25 @@ public class PiccoloActivity extends SDLActivity {
     // From piccolo (android_activity_keep_alive, SDL's thread): the notification
     // and its service (KeepAliveService), or what they say now. UTF-8 bytes: a
     // game's name may have characters JNI's own strings can't carry.
-    public boolean keepAlive(byte[] title, byte[] text, byte[] quit, final boolean awake) {
-        final String new_title = new String(title, StandardCharsets.UTF_8);
-        final String new_text = new String(text, StandardCharsets.UTF_8);
-        final String new_quit = new String(quit, StandardCharsets.UTF_8);
+    public boolean keepAlive(byte[] title, byte[] text, byte[] show, byte[] pause, byte[] quit, boolean resumes, boolean awake) {
+        final KeepAliveService.Notice shown = new KeepAliveService.Notice();
+        shown.title = new String(title, StandardCharsets.UTF_8);
+        shown.text = new String(text, StandardCharsets.UTF_8);
+        shown.show = new String(show, StandardCharsets.UTF_8);
+        shown.pause = new String(pause, StandardCharsets.UTF_8);
+        shown.quit = new String(quit, StandardCharsets.UTF_8);
+        shown.resumes = resumes;
+        shown.awake = awake;
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                if (shown.pause.isEmpty()) {
+                    pause_asked.set(ASKED_NOTHING);
+                }
                 notice = new Runnable() {
                     @Override
                     public void run() {
-                        KeepAliveService.keep(PiccoloActivity.this, new_title, new_text, new_quit, awake);
+                        KeepAliveService.keep(PiccoloActivity.this, shown);
                     }
                 };
                 if (!resumed && !isDestroyed()) {
@@ -227,10 +236,30 @@ public class PiccoloActivity extends SDLActivity {
             @Override
             public void run() {
                 notice = null;
+                pause_asked.set(ASKED_NOTHING);   // pressed as piccolo came back: not for the next time
                 KeepAliveService.letGo();
             }
         });
         return true;
+    }
+
+    // The notification's PAUSE or RESUME, until piccolo's loop takes it (SDL's
+    // thread): the last one pressed counts.
+    private static final int ASKED_NOTHING = 0;
+    private static final int ASKED_PAUSE = 1;
+    private static final int ASKED_RESUME = 2;
+    private static final AtomicInteger pause_asked = new AtomicInteger(ASKED_NOTHING);
+
+    static void pauseFromNotification(boolean resume) {
+        pause_asked.set(resume ? ASKED_RESUME : ASKED_PAUSE);
+    }
+
+    public boolean takePauseAsked() {
+        return pause_asked.compareAndSet(ASKED_PAUSE, ASKED_NOTHING);
+    }
+
+    public boolean takeResumeAsked() {
+        return pause_asked.compareAndSet(ASKED_RESUME, ASKED_NOTHING);
     }
 
     @Override

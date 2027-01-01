@@ -35,12 +35,33 @@ void android_activity_gamepad_back(bool menus);
 // sizes. True when it was told. False elsewhere.
 bool android_activity_set_native_panel(bool native);
 
-// piccolo behind the other apps (app_background.h): a notification with
-// `title` and `text`, which brings piccolo back when tapped, and a `quit`
-// button; its service keeps Android from ending the process so soon. `awake`:
-// the processor and the Wi-Fi stay on with the screen off. Called again, it
-// changes them. False elsewhere, or if it couldn't be asked for.
-bool android_activity_keep_alive(const char* title, const char* text, const char* quit, bool awake);
+// The notification while piccolo is behind the other apps (app_background.h):
+// tapped, it brings piccolo back, as its first button does.
+struct AndroidNotice
+{
+    const char* title = "";
+    const char* text = "";
+    const char* show = "";    // the buttons' labels
+    const char* pause = "";   // "": no such button
+    const char* quit = "";
+    bool        resumes = false;   // `pause` asks to go on
+    bool        awake = false;     // the processor and the Wi-Fi stay on with the screen off
+};
+
+// Shows it, or changes it; its service keeps Android from ending the process
+// so soon. False elsewhere, or if it couldn't be asked for.
+bool android_activity_keep_alive(const AndroidNotice* notice);
+
+// Its `pause` button was pressed since the last call, and what it asked for.
+// None elsewhere.
+enum class AndroidPauseAsked
+{
+    none,
+    pause,
+    resume,
+};
+AndroidPauseAsked android_activity_pause_asked();
+
 // The notification and its service go. Nothing elsewhere.
 void android_activity_let_go();
 
