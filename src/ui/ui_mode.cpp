@@ -261,8 +261,12 @@ UiDerived ui_derive(const UiState* state, const UiFacts* facts)
 
     if (state->game_running)
     {
+        // Behind Android's other apps with somebody playing elsewhere, the game goes on
+        // for them as in HEADLESS MODE (Andrés, 2027-01-01: "que siga"): what was left
+        // open here doesn't stop it, nor a controller here that went to sleep.
+        bool for_others = facts->background && facts->played_away;
         bool waits = facts->pause_in_menu || ui_top(state) == UiLayer::tour;
-        bool menu = !in_game && waits && !facts->headless && !keeps_game_running(context);
+        bool menu = !in_game && waits && !facts->headless && !for_others && !keeps_game_running(context);
         if (menu)
         {
             derived.pause |= ui_pause_bit(UiPause::menu);
@@ -271,7 +275,7 @@ UiDerived ui_derive(const UiState* state, const UiFacts* facts)
         {
             derived.pause |= ui_pause_bit(UiPause::focus);
         }
-        if (facts->pause_on_disconnect && facts->played_with_gamepad && !facts->gamepad_on_port)
+        if (facts->pause_on_disconnect && facts->played_with_gamepad && !facts->gamepad_on_port && !for_others)
         {
             derived.pause |= ui_pause_bit(UiPause::controllers);
         }
@@ -279,7 +283,7 @@ UiDerived ui_derive(const UiState* state, const UiFacts* facts)
         {
             derived.pause |= ui_pause_bit(UiPause::user);
         }
-        if (facts->background && !facts->headless)
+        if (facts->background && !facts->headless && !for_others)
         {
             derived.pause |= ui_pause_bit(UiPause::background);
         }

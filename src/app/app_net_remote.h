@@ -31,6 +31,7 @@ struct App;
 struct AppRemote
 {
     bool       streaming = false;    // a device is streaming (remote play): frames and audio are handed over
+    bool       netplay_playing = false;   // others play in the netplay room, hosted or joined (as of the last loop)
     // stream_tuning (net_stream.h): what streaming devices asked for, kept only
     // here (never in the settings or the files: a crash leaves nothing changed).
     bool            stream_tuning_set[NET_MAX_PEERS] = {};

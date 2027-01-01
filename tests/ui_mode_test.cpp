@@ -217,6 +217,25 @@ static void test_derive()
     facts.headless = true;
     check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::user), "derive: headless: no BACKGROUND cause, the player's stays");
     facts.headless = false;
+    facts.played_away = true;
+    check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::user), "derive: behind, somebody plays elsewhere: only the player's pause");
+    state.user_paused = false;
+    facts.pause_on_focus_loss = true;
+    facts.focused = false;
+    facts.played_with_gamepad = true;
+    ui_open(&state, UiLayer::main_menu);
+    check(ui_derive(&state, &facts).pause == 0, "derive: behind, somebody plays elsewhere: a menu left open or a pad asleep don't pause");
+    facts.background = false;
+    check(ui_derive(&state, &facts).pause == (ui_pause_bit(UiPause::menu) | ui_pause_bit(UiPause::controllers)),
+          "derive: on the screen they do, whoever plays");
+    facts.background = true;
+    facts.played_away = false;
+    ui_to_game(&state);
+    check((ui_derive(&state, &facts).pause & ui_pause_bit(UiPause::background)) != 0, "derive: behind, the last one left: BACKGROUND");
+    facts.pause_on_focus_loss = false;
+    facts.focused = true;
+    facts.played_with_gamepad = false;
+    state.user_paused = true;
     ui_game_stopped(&state);
     check(!state.user_paused && ui_derive(&state, &facts).pause == 0, "derive: nothing runs: no pause, USER forgotten");
 }

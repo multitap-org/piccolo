@@ -792,6 +792,15 @@ void ui_follow_grabs(App* app)
     }
 }
 
+// Somebody plays the game from another device: one that streams it, one whose pad
+// is on a port (GAMEPAD too: from REMOTE PLAY to GAMEPAD the stream stops and the
+// game paused with piccolo's window behind: Andrés, 2026-12-25), or the other
+// players of a netplay room. One only connected (FILE MANAGER) doesn't count.
+bool app_played_away(const App* app)
+{
+    return app->remote.streaming || app->remote.people.playing || app->remote.netplay_playing;
+}
+
 // The facts ui_derive() needs, and what it says for this loop.
 UiDerived app_derive(const App* app)
 {
@@ -799,9 +808,7 @@ UiDerived app_derive(const App* app)
     facts.pause_in_menu = settings_get_bool(&app->settings, PICCOLO_PAUSE_IN_MENU);
     facts.pause_on_focus_loss = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_FOCUS_LOSS);
     facts.focused = app->window_focused;
-    // (GAMEPAD too: from REMOTE PLAY to GAMEPAD the stream stops and the game
-    // paused with piccolo's window behind: Andrés, 2026-12-25.)
-    facts.played_away = app->remote.streaming || app->remote.people.playing;
+    facts.played_away = app_played_away(app);
     facts.headless = headless_game_away(app);
     facts.pause_on_disconnect = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT);
     facts.played_with_gamepad = app->game.played_with_gamepad;

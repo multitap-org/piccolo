@@ -149,7 +149,7 @@ enum class UiPause
     focus,         // the window lost focus, with PAUSE ON FOCUS LOSS
     controllers,   // every controller gone, with PAUSE WHEN CONTROLLERS DISCONNECT
     user,          // the PAUSE hotkey / button / menu item, a device's PAUSE
-    background,    // Android: the app is in the background, and the game isn't played elsewhere only (HEADLESS MODE)
+    background,    // Android: piccolo is behind the other apps and nobody plays from another device
     pairing,       // a device asks to pair: its dialog is up (Andrés, 2026-11-22)
     count,
 };
@@ -163,11 +163,11 @@ struct UiFacts
     bool pause_on_focus_loss = false;   // PAUSE ON FOCUS LOSS
     bool pause_on_disconnect = false;   // PAUSE WHEN CONTROLLERS DISCONNECT
     bool focused = true;
-    bool played_away = false;           // a device streams the game, or its pad is on a port (GAMEPAD): whoever plays isn't at this window
+    bool played_away = false;           // somebody plays from another device (app_played_away): they aren't at this window
     bool headless = false;              // HEADLESS MODE: nobody sees this window's menus
     bool played_with_gamepad = false;   // the last game input came from a local gamepad
     bool gamepad_on_port = false;       // a local gamepad is on a port now
-    bool background = false;            // Android: in the background
+    bool background = false;            // Android: behind the other apps
     bool measuring = false;             // MEASURE AGAIN: the game alone, no input taken
     bool pairing_request = false;       // a device asks to pair (TOOLS > PAIR... shows it)
 };
