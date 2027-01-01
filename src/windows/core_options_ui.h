@@ -125,8 +125,8 @@ const char* core_options_ui_value_label(const LibretroOption* option, uint32_t i
 // The value as it resolves at the edited layer (or the core's default).
 uint32_t core_options_ui_current(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option);
 bool core_options_ui_stored_here(const CoreOptionsUi* ui, const CoreOptionsUiState* state, const LibretroOption* option);
-// "C" / "F" / "G": the layer that stores it for what runs ("": none).
-const char* core_options_ui_marker(const CoreOptionsUiState* state, const char* key);
+// Its override squares: which of the core, the folder and the game store a value (`set`: 3).
+void core_options_ui_layers_set(const CoreOptionsUiState* state, const char* key, bool* set);
 
 // The running core's option changed or reset, live.
 void core_options_ui_apply(const CoreOptionsUi* ui, const CoreOptionsUiAction* action, CoreSession* session);

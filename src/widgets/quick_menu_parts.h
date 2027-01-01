@@ -32,10 +32,11 @@ bool quick_item(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, const
 float quick_text(const TouchUi* ui, const char* text, uint32_t color, float x, float width, float y);
 // A text that lasts the frame (the help bar reads it after the rows): QUICK_MENU_TEXT_MAX.
 char* quick_frame_text(QuickMenu* menu);
-// A row with its value, on one line or two: pressed, its list comes. Returns the y under it.
+// A row with its value, on one line or two: pressed, its list comes. `layers`:
+// the override squares before it, on two lines (SidePanelItem::layers; nullptr: none). Returns the y under it.
 float quick_choice_row(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, QuickMenuPicker picker, uint32_t index,
-                       const char* label, const char* value, const char* help, bool first, bool one_line, float x, float width,
-                       float y);
+                       const char* label, const char* value, const char* help, const bool* layers, bool first, bool one_line,
+                       float x, float width, float y);
 // One value of the list up. True when it was chosen.
 bool quick_choice_item(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, uint32_t index, const char* label,
                        const char* help, bool current, float x, float width, float* y);

@@ -561,8 +561,8 @@ char* quick_frame_text(QuickMenu* menu)
 
 // A row with its value: pressed, its list comes. Returns the y under it.
 float quick_choice_row(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, QuickMenuPicker picker, uint32_t index,
-                           const char* label, const char* value, const char* help, bool first, bool one_line, float x,
-                           float width, float y)
+                           const char* label, const char* value, const char* help, const bool* layers, bool first,
+                           bool one_line, float x, float width, float y)
 {
     float height = one_line ? SIDE_PANEL_ROW : SIDE_PANEL_VALUE_ROW;
     char id[32];
@@ -571,6 +571,7 @@ float quick_choice_row(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame
     entry.label = label;
     entry.value = value;
     entry.value_beside = one_line;
+    entry.layers = layers;
     entry.help = help;
     entry.focus_now = menu->back_to != QuickMenuPicker::none ? menu->back_to == picker && menu->back_to_index == index
                                                              : first && menu->sub_from == QuickMenuSub::none;
@@ -584,7 +585,7 @@ float quick_choice_row(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame
 static float choice_row(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, QuickMenuPicker picker, uint32_t index,
                         const char* label, const char* value, const char* help, bool first, float x, float width, float y)
 {
-    return quick_choice_row(ui, menu, frame, picker, index, label, value, help, first, false, x, width, y);
+    return quick_choice_row(ui, menu, frame, picker, index, label, value, help, nullptr, first, false, x, width, y);
 }
 
 // One value of the list up. True when it was chosen.
@@ -762,13 +763,11 @@ static float draw_options(const TouchUi* ui, QuickMenu* menu, CoreOptionsUi* opt
         {
             continue;
         }
-        // Its value, after the mark of the layer that stores it (C / D / G).
-        char value[QUICK_MENU_TEXT_MAX];
-        const char* marker = core_options_ui_marker(state, option->key.c_str());
-        std::snprintf(value, sizeof(value), "%s%s%s", marker, marker[0] != '\0' ? " \xC2\xB7 " : "",
-                      core_options_ui_value_label(option, core_options_ui_current(options_ui, state, option)));
-        y = choice_row(ui, menu, frame, QuickMenuPicker::option, i, core_options_ui_option_label(option, categorized), value,
-                       option->info.c_str(), false, x, width, y);
+        bool layers[3] = {};
+        core_options_ui_layers_set(state, option->key.c_str(), layers);
+        y = quick_choice_row(ui, menu, frame, QuickMenuPicker::option, i, core_options_ui_option_label(option, categorized),
+                             core_options_ui_value_label(option, core_options_ui_current(options_ui, state, option)),
+                             option->info.c_str(), layers, false, false, x, width, y);
         // RESET on the row: it leaves SAVE TO's layer (a core option has that one; CORE
         // SETTINGS' own RESET ALL asks first, in OPTIONS MANAGER).
         if (menu->reset_row && frame->item_focused && core_options_ui_stored_here(options_ui, state, option))
@@ -891,7 +890,7 @@ static float picture_row(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* fra
                          const char* label, const char* value, const char* help, bool first, float x, float width, float y)
 {
     bool upright = touch_ui_height(ui) > touch_ui_width(ui);
-    return quick_choice_row(ui, menu, frame, picker, 0, label, value, help, first, !upright, x, width, y);
+    return quick_choice_row(ui, menu, frame, picker, 0, label, value, help, nullptr, first, !upright, x, width, y);
 }
 
 // GEOMETRY SETTINGS or COLOR SETTINGS: a selector, ENABLED or DISABLED at PICTURE's scope (Andrés, 2026-12-04).

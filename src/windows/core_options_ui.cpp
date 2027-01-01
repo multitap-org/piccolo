@@ -92,9 +92,9 @@ static void set_marker(const CoreOptionsUiState* state, const char* key, RetroUi
                                  Str::core_options_marker_game_help};
     row->marker_boxes = true;
     settings_ui_note_overridable(true);   // a core option: SCOPE stays
+    core_options_ui_layers_set(state, key, row->box_set);
     for (int i = 0; i < 3; i++)
     {
-        row->box_set[i] = core_options_store_get_layer(state->store, LAYERS[i], key) != nullptr;
         row->box_help[i] = piccolo_text(state->strings, HELPS[i]);
     }
 }

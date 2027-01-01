@@ -220,6 +220,14 @@ static void ring(const Screen* s, float x, float y, float progress, uint32_t arg
 // The widget had the keys' focus last frame.
 static bool g_focused = false;
 
+// Room for the pads' column beside the page.
+static bool has_split(int32_t scale)
+{
+    TouchUi ui;
+    ui.scale = scale;
+    return touch_ui_width(&ui) >= NARROW;
+}
+
 static void begin_screen(Screen* s, const char* title, RetroUiFont* font, int32_t scale)
 {
     s->ui.font = font;
@@ -253,7 +261,7 @@ static void begin_screen(Screen* s, const char* title, RetroUiFont* font, int32_
     text_in(s, SIDE, 0.0f, s->width - 2.0f * SIDE, TITLE, title, p->text_highlight);
     s->top = TITLE + BODY_TOP;
     s->bottom = s->height - 6.0f;
-    s->split = s->width >= NARROW;
+    s->split = has_split(scale);
     g_help = nullptr;
 }
 
@@ -2183,9 +2191,10 @@ static void draw_presets(const Screen* s, const RemapperWidgetState* state, bool
 // --- The widget ----------------------------------------------------------------
 
 // The title (r2a051): INPUT REMAPPING (menu, REMAP ALL, EDIT MAPPING); a
-// creator's name and the core's device. No port. A creator
-// (no SCOPE row of its own) has the scope being edited at its end (Andrés, 2026-12-17).
-static void title_of(const Remapper* remapper, const RemapperWidgetState* state, char* out, size_t size)
+// creator's name and the core's device. No port. A page with no SCOPE row of
+// its own (a creator, and EDIT MAPPING where there is no room for the pads'
+// column, `split`) has the scope being edited at its end (Andrés, 2026-12-17).
+static void title_of(const Remapper* remapper, const RemapperWidgetState* state, bool split, char* out, size_t size)
 {
     const Localization* strings = state->strings;
     char base[160] = {};
@@ -2205,7 +2214,7 @@ static void title_of(const Remapper* remapper, const RemapperWidgetState* state,
         // INPUT REMAPPING alone (Andrés, 2026-12-21): the controller is in the page's CONTROLLER row.
         std::snprintf(base, sizeof(base), "%s", piccolo_text(strings, Str::remapper_heading));
     }
-    if (remapper->page == RemapperPage::menu || remapper->page == RemapperPage::edit)
+    if (remapper->page == RemapperPage::menu || (remapper->page == RemapperPage::edit && split))
     {
         std::snprintf(out, size, "%s", base);   // (SCOPE is on the page)
         return;
@@ -2241,7 +2250,7 @@ void remapper_widget_draw(Remapper* remapper, const RemapperWidgetParts* parts, 
     remapper->select_tab = false;
     retro_ui_push_theme(pixel_font, scale);
     char title[200] = {};
-    title_of(remapper, state, title, sizeof(title));
+    title_of(remapper, state, has_split(scale), title, sizeof(title));
     Screen s;
     begin_screen(&s, title, pixel_font, scale);
     s.touch = state->touch;
