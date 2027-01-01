@@ -310,8 +310,8 @@ bool start_game(App* app, const FilePickerChoice* choice)
         remember_recent(app, choice->core_path, choice->content_path);
         // Files extracted from archives: keep the cache bounded, never
         // touching the game that just started.
-        content_cache_trim(app->session.cache_directory, PICCOLO_CONTENT_CACHE_MAX_BYTES,
-                           app->session.host->content_path);
+        std::vector<std::string> open_games = {app->session.host->content_path};
+        content_cache_trim(app->session.cache_directory, PICCOLO_CONTENT_CACHE_MAX_BYTES, &open_games);
     }
     report_session(app, started, false);   // "Running ..." isn't news: the game shows
     return started;
