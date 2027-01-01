@@ -2,6 +2,7 @@ package site.multitap.piccolo;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -260,6 +261,38 @@ public class PiccoloActivity extends SDLActivity {
 
     public boolean takeResumeAsked() {
         return pause_asked.compareAndSet(ASKED_RESUME, ASKED_NOTHING);
+    }
+
+    // The small window on a TV (SmallWindow): the picture's shape while leaving
+    // piccolo should leave one, 0 while it shouldn't.
+    private volatile int small_shape = 0;
+    private volatile boolean small_shown = false;
+
+    // From piccolo (android_activity_small_window_wanted). False: this device has none.
+    public boolean smallWindowWanted(int shape) {
+        small_shape = shape;
+        return SmallWindow.supported(this);
+    }
+
+    // From piccolo (android_activity_small_window_shown).
+    public boolean smallWindowShown() {
+        return small_shown;
+    }
+
+    // The user leaves (HOME, another app's card): Android asks here, just before.
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        int shape = small_shape;
+        if (shape > 0 && SmallWindow.supported(this)) {
+            SmallWindow.enter(this, shape);
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean shown, Configuration configuration) {
+        super.onPictureInPictureModeChanged(shown, configuration);
+        small_shown = shown;
     }
 
     @Override

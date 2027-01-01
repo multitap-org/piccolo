@@ -16,6 +16,9 @@ struct ActivityState
     bool can_share = false;
     bool back_told = false;     // the activity knows who gets the gamepad's BACK
     bool back_menus = false;    // ... as it was told
+    bool small_none = false;    // this device has no small window
+    bool small_shown = false;   // ... and whether piccolo was in it, when last asked
+    uint32_t small_shape = 0;   // the small window's, as it was told
 };
 static ActivityState g_activity;
 
@@ -48,6 +51,7 @@ static bool call_bool(const char* method, const char* signature, const jvalue* a
 
 bool android_activity_to_background()
 {
+    android_activity_small_window_wanted(0);   // all of piccolo goes
     // Activity.moveTaskToBack(true): the task (piccolo) goes behind the
     // others, kept running; SDL then sends DID_ENTER_BACKGROUND as for HOME.
     jvalue non_root = {};
@@ -179,6 +183,28 @@ bool android_activity_asleep()
     return call_bool("asleep", "()Z", nullptr);
 }
 
+void android_activity_small_window_wanted(uint32_t shape)
+{
+    if (g_activity.small_none || shape == g_activity.small_shape)
+    {
+        return;
+    }
+    jvalue argument = {};
+    argument.i = static_cast<jint>(shape);
+    g_activity.small_none = !call_bool("smallWindowWanted", "(I)Z", &argument);
+    g_activity.small_shape = g_activity.small_none ? 0 : shape;
+}
+
+bool android_activity_small_window_shown()
+{
+    // (Asked only when it can be: every loop comes here.)
+    if (g_activity.small_shape != 0 || g_activity.small_shown)
+    {
+        g_activity.small_shown = call_bool("smallWindowShown", "()Z", nullptr);
+    }
+    return g_activity.small_shown;
+}
+
 void android_activity_to_front()
 {
     call_bool("toFront", "()Z", nullptr);
@@ -239,6 +265,16 @@ void android_activity_let_go()
 }
 
 bool android_activity_asleep()
+{
+    return false;
+}
+
+void android_activity_small_window_wanted(uint32_t shape)
+{
+    (void)shape;
+}
+
+bool android_activity_small_window_shown()
 {
     return false;
 }

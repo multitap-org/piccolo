@@ -496,7 +496,8 @@ void session_update_settings(App* app)
                                         (stream_delay_overrides(app) &&
                                          app->remote.stream_tuning.delay != NetStreamDelay::off)));
     piccolo_settings_audio(&app->settings, &app->session.audio_config);
-    if (app->remote.headless_noise || (background_game_unseen(app) && settings_get_bool(&app->settings, PICCOLO_TRAY_MUTE)))
+    bool away = background_game_unseen(app) || app->game.android_small_window;
+    if (app->remote.headless_noise || (away && settings_get_bool(&app->settings, PICCOLO_TRAY_MUTE)))
     {
         app->session.audio_config.muted = true;   // the devices play it
     }

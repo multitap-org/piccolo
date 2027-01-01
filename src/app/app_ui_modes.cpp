@@ -801,8 +801,8 @@ bool app_played_away(const App* app)
     return app->remote.streaming || app->remote.people.playing || app->remote.netplay_playing;
 }
 
-// The facts ui_derive() needs, and what it says for this loop.
-UiDerived app_derive(const App* app)
+// The facts ui_derive() needs.
+static UiFacts derive_facts(const App* app)
 {
     UiFacts facts = {};
     facts.pause_in_menu = settings_get_bool(&app->settings, PICCOLO_PAUSE_IN_MENU);
@@ -813,12 +813,28 @@ UiDerived app_derive(const App* app)
     facts.pause_on_disconnect = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT);
     facts.played_with_gamepad = app->game.played_with_gamepad;
     facts.gamepad_on_port = gamepad_on_a_port(app);
-    facts.background = app->game.android_background;
+    facts.background = app->game.android_background || app->game.android_small_window;
     facts.measuring = rewind_measuring(app);
     // A request pauses once its window shows (in the game it's a card first:
     // no pause until START held opens the window).
     facts.pairing_request = app->pair.pairing.offer.request && app->pair.window.open;
+    return facts;
+}
+
+// What ui_derive() says for this loop.
+UiDerived app_derive(const App* app)
+{
+    UiFacts facts = derive_facts(app);
     return ui_derive(&app->ui, &facts);
+}
+
+// The game would go on for somebody who plays from another device if piccolo
+// went behind Android's other apps now.
+bool app_goes_on_behind(const App* app)
+{
+    UiFacts facts = derive_facts(app);
+    facts.background = true;
+    return game_running(app) && facts.played_away && ui_derive(&app->ui, &facts).pause == 0;
 }
 
 // --- Who has the input, and BACK --------------------------------------------

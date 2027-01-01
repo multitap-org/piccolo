@@ -17,6 +17,7 @@
 #include "piccolo_text.h"
 
 #include "app_game.h"
+#include "app_headless.h"
 #include "app_net.h"
 #include "app_net_remote.h"
 #include "app_rollback.h"
@@ -51,7 +52,7 @@ static Str notice_text(BackgroundNotice notice)
     return Str::background_paused;
 }
 
-void background_take_pause(App* app)
+static void take_pause(App* app)
 {
     if (app->background.told_button == BackgroundPause::none)
     {
@@ -65,8 +66,36 @@ void background_take_pause(App* app)
     }
 }
 
+void background_read(App* app)
+{
+    take_pause(app);
+    bool small = android_activity_small_window_shown();
+    if (app->game.android_small_window && !small && !app->game.android_background && app->remote.headless.on)
+    {
+        // A device used GO HEADLESS meanwhile: piccolo's window never went away, so nothing else tells it is back.
+        app->remote.headless.back_asked = true;
+    }
+    app->game.android_small_window = small;
+}
+
+// The small window's shape while leaving piccolo leaves one (0: it doesn't):
+// the picture's as it shows now.
+static uint32_t small_window_shape(const App* app)
+{
+    double aspect = app->picture.shown_aspect;
+    if (app->game.android_background || aspect <= 0.0 || headless_game_away(app) || !app_goes_on_behind(app))
+    {
+        return 0;
+    }
+    return static_cast<uint32_t>(aspect * 1000.0 + 0.5);
+}
+
 void background_follow(App* app)
 {
+    if (!app->game.android_small_window)   // (in it the shape is its own: kept as it was)
+    {
+        android_activity_small_window_wanted(small_window_shape(app));
+    }
     AppBackground* state = &app->background;
     BackgroundFacts facts;
     facts.background = app->game.android_background;
@@ -120,7 +149,8 @@ void background_follow(App* app)
 
 bool background_game_unseen(const App* app)
 {
-    return app->remote.headless.on || app->background.plan.runs;
+    bool small = app->game.android_small_window && !app->game.android_background;
+    return (app->remote.headless.on || app->background.plan.runs) && !small;
 }
 
 void background_follow_sound(App* app)

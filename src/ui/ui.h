@@ -142,6 +142,7 @@ struct UiView
     MobileHomeState mobile_home = {};
 
     bool                    game_alone = false;   // MEASURE AGAIN: the game, its HUD and nothing else
+    bool                    picture_alone = false;   // Android TV's small window: the game and nothing else
     // One window at a time (Andrés, 2026-12-23: "siempre mostramos una sola GUI
     // a la vez"): the one on top of the stack. What it covers isn't drawn, and
     // comes back as it was (`covered`, by UiLayer: covered last frame).

@@ -66,8 +66,10 @@ void headless_enter(Headless* headless, SDL_Window* window, const AppShellIcon* 
     {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Headless: no tray (%s): minimizing instead", SDL_GetError());
         // Android: behind the other apps, unless it is there already (a
-        // device took the game meanwhile). Its notification brings it back.
-        bool away = (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0 || android_activity_to_background();
+        // device took the game meanwhile), or in the small window, which stays.
+        // Its notification brings it back.
+        bool away = (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0 || android_activity_small_window_shown() ||
+                    android_activity_to_background();
         if (!away)
         {
             SDL_MinimizeWindow(window);

@@ -744,6 +744,11 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     player_pointers(app, view);
     app_web_question(app, view);
     app_tour_view(app, view);   // last: it opens what it points into
+    if (app->game.android_small_window)
+    {
+        view->picture_alone = true;
+        view->view_labels = {};
+    }
 }
 
 // The windows' own state, which the drawing may change (all the App's).

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 // What piccolo asks of Android's own activity (PiccoloActivity, through JNI:
 // SDL has no call for these): going behind the other apps, whether a real
 // keyboard is there, the share sheet, who gets a gamepad's BACK and the size
@@ -68,6 +70,14 @@ void android_activity_let_go();
 // Android paused the activity and has nothing new to say: SDL's events bring
 // nothing, and asking for them waits. False elsewhere.
 bool android_activity_asleep();
+
+// The small window of Android TV (picture-in-picture). `shape`: leaving piccolo
+// from now on leaves one with the game's picture, this wide in thousandths of
+// its height; 0: it doesn't. Told only when it changes. Nothing elsewhere, nor
+// on a device without one.
+void android_activity_small_window_wanted(uint32_t shape);
+// piccolo is in it now. False elsewhere.
+bool android_activity_small_window_shown();
 
 // piccolo in front of the other apps. Android 10 and later allow it only when
 // the user asks (the notification), and then nothing happens. Nothing elsewhere.
