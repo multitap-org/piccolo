@@ -197,19 +197,20 @@ void prepare_game_picture(App* app, UiView* view)
     input.core_aspect = static_cast<double>(session->host->av_info.geometry.aspect_ratio);
     input.window_width = static_cast<uint32_t>(screen_width);
     input.window_height = static_cast<uint32_t>(screen_height);
-    if (app->input_state.onscreen_pad.below)
+    bool alone = app->game.android_small_window;   // nothing beside it: the picture fills the small window
+    if (app->input_state.onscreen_pad.below && !alone)
     {
         // Upright with the touch gamepad under it: the picture keeps the top.
         input.window_height = static_cast<uint32_t>(app->input_state.onscreen_pad.picture_height);
     }
-    float strip = app->phone_ui ? 0.0f : dvr_widget_strip_height(&app->game.dvr, &app->game.rewind, app->ui_scale);
+    float strip = app->phone_ui || alone ? 0.0f : dvr_widget_strip_height(&app->game.dvr, &app->game.rewind, app->ui_scale);
     if (strip > 0.0f && static_cast<float>(input.window_height) > strip)
     {
         // The DVR's strip at the bottom: the game shrinks into the space above.
         input.window_height -= static_cast<uint32_t>(strip);
     }
     ViewportAnchor anchor = ViewportAnchor::center;
-    bool beside = beside_panel(app, screen_width, screen_height, &input, &anchor);
+    bool beside = !alone && beside_panel(app, screen_width, screen_height, &input, &anchor);
     piccolo_settings_viewport(&app->settings, &input);
     if (beside)
     {
@@ -223,6 +224,11 @@ void prepare_game_picture(App* app, UiView* view)
     if ((app->phone_ui && screen_height > screen_width) || app->input_state.onscreen_pad.below)
     {
         input.anchor = ViewportAnchor::top;
+    }
+    if (alone)
+    {
+        input.anchor = ViewportAnchor::center;
+        input.scaling = ViewportScaling::full;   // whole factors would leave it tiny
     }
 
     // The stages first: the single picture and each view use them.
@@ -249,7 +255,7 @@ void prepare_game_picture(App* app, UiView* view)
     // the left half before the changes (Andrés, 2026-12-04): PICTURE SETTINGS'
     // the plain game, PARAMETERS' the preset at its own values. PARAMETERS
     // keeps its second chain while it's open (the next hold starts at once).
-    const AdjustPanel* panel = adjust_panel_shown(app);
+    const AdjustPanel* panel = alone ? nullptr : adjust_panel_shown(app);
     bool image = panel != nullptr && adjust_panel_is_image(app);
     // Always while it's open (Andrés, 2026-12-17); HIDE held only takes the panel away.
     VideoCompare compare = VideoCompare::none;

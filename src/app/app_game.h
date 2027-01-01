@@ -40,6 +40,7 @@ struct AppGame
     uint64_t   refused_ms = 0;   // the link last refused something: the NO sign shows a moment
     bool       played_with_gamepad = false;   // the last game input came from a local gamepad (CONTROLLERS cause)
     bool       android_background = false;    // the app is in the background (BACKGROUND cause)
+    bool       android_small_window = false;  // ...or only its picture is left, in a TV's small window (app_background.h)
     MessageWidget messages = {};   // what piccolo reports, as HUD cards (set_status)
     // A core's TEXT request (text_input_window.h): open while it's pending.
     TextInputWindow  text_input_window = {};

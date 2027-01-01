@@ -10,7 +10,7 @@ BackgroundPlan background_plan(const BackgroundFacts* facts)
     plan.runs = facts->game && !facts->paused;
     if (plan.runs)
     {
-        plan.notice = facts->away ? BackgroundNotice::away : BackgroundNotice::running;
+        plan.notice = facts->played ? BackgroundNotice::away : BackgroundNotice::running;
     }
     else if (facts->game)
     {
@@ -20,6 +20,12 @@ BackgroundPlan background_plan(const BackgroundFacts* facts)
     {
         plan.notice = BackgroundNotice::connected;
     }
-    plan.sleeps = !plan.runs && !facts->connected && !(facts->game && facts->listening);
+    if (facts->game && !facts->held && !facts->not_ours)
+    {
+        plan.button = facts->paused ? BackgroundPause::resume : BackgroundPause::pause;
+    }
+    plan.awake = plan.runs || (facts->game && facts->played);
+    // (A netplay guest isn't among the connected: its host is the one it connected to.)
+    plan.sleeps = !plan.runs && !facts->connected && !(facts->game && (facts->listening || facts->played));
     return plan;
 }

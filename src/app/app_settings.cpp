@@ -43,7 +43,6 @@
 #include "app_background.h"
 #include "app_files.h"
 #include "app_game.h"
-#include "app_headless.h"
 #include "app_net.h"
 #include "app_pair.h"
 #include "app_picture.h"
@@ -497,13 +496,10 @@ void session_update_settings(App* app)
                                         (stream_delay_overrides(app) &&
                                          app->remote.stream_tuning.delay != NetStreamDelay::off)));
     piccolo_settings_audio(&app->settings, &app->session.audio_config);
-    if (app->remote.headless_noise || (app->remote.headless.on && settings_get_bool(&app->settings, PICCOLO_TRAY_MUTE)))
+    bool away = background_game_unseen(app) || app->game.android_small_window;
+    if (app->remote.headless_noise || (away && settings_get_bool(&app->settings, PICCOLO_TRAY_MUTE)))
     {
         app->session.audio_config.muted = true;   // the devices play it
-    }
-    if (app->background.plan.runs && !headless_game_away(app))
-    {
-        app->session.audio_config.muted = true;   // a netplay guest's, behind another app
     }
     background_follow_sound(app);
     apply_learned_latency(app);

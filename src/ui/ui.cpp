@@ -229,6 +229,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     retro_ui_set_bottom_reserved(strip ? guide_lines * static_cast<float>(scale) : 0.0f);
     draw_game(view, pixel_font, scale);   // background, behind everything
     draw_game_cover(view, pixel_font, scale);
+    if (view->picture_alone)
+    {
+        return;
+    }
     if (view->game_alone)
     {
         draw_hud(view, pixel_font);

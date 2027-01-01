@@ -63,6 +63,8 @@ void app_toggle_widget(App* app, UiLayer layer);
 void ui_sync_windows(App* app);
 void ui_follow_grabs(App* app);
 UiDerived app_derive(const App* app);
+bool app_played_away(const App* app);
+bool app_goes_on_behind(const App* app);
 
 // Who has the input, and BACK
 bool game_has_keyboard(const App* app);

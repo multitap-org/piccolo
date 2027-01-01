@@ -194,6 +194,7 @@ static bool app_frame(App* app)
         app->net.load_refused = false;
         net_answer_load_refused(app);
     }
+    background_read(app);
     update_pause(app);
     background_follow(app);
     android_activity_gamepad_back(ui_takes_gamepad_back(&app->ui));

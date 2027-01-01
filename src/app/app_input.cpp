@@ -1007,7 +1007,10 @@ void app_update_input(App* app)
     place_new_mice(app);
     keep_cursors_on_consoles(app);
     SessionWidgetPeople people = app->remote.people;
+    people.playing = false;
     app_netplay_follow_players(app, &people);
+    app->remote.netplay_playing = people.playing;
+    people.playing = people.playing || app->remote.people.playing;
     input_update(&app->input, SDL_GetTicks(), &frame);
     app_overlay_merge(app, &frame);   // the touch gamepad's loose buttons and menus
     if (rewind_measuring(app))

@@ -18,7 +18,8 @@ import android.util.Log;
 
 // piccolo behind the other apps (piccolo's app_background.h says when): a
 // foreground service, so Android is less likely to end the process, and its
-// notification, which brings piccolo back when tapped and has QUIT. While the
+// notification, which brings piccolo back when tapped and has buttons for that,
+// for the game's PAUSE or RESUME and for QUIT. While the
 // game goes on for other devices it also keeps the processor and the Wi-Fi on
 // with the screen off. The service does nothing else: the game and the network
 // are piccolo's own threads, in the same process.
@@ -31,16 +32,26 @@ public class KeepAliveService extends Service {
     private static final String CHANNEL = "background";
     private static final int NOTIFICATION = 1;
     private static final String ACTION_QUIT = "site.multitap.piccolo.QUIT";
+    private static final String ACTION_PAUSE = "site.multitap.piccolo.PAUSE";
+    private static final String ACTION_RESUME = "site.multitap.piccolo.RESUME";
     private static final String ICON = "site.multitap.piccolo.NOTIFICATION_ICON";
+
+    // What the notification says (piccolo's AndroidNotice).
+    static class Notice {
+        String title = "";
+        String text = "";
+        String show = "";        // the buttons' labels
+        String pause = "";       // "": no such button
+        String quit = "";
+        boolean resumes = false;   // `pause` asks to go on
+        boolean awake = false;
+    }
 
     // What piccolo asked for last. Stopping waits for the service to have
     // shown its notification: Android ends an app whose foreground service is
     // stopped before that.
     private static boolean wanted = false;
-    private static String title = "";
-    private static String text = "";
-    private static String quit = "";
-    private static boolean awake = false;
+    private static Notice notice = new Notice();
     private static KeepAliveService running = null;
 
     private PowerManager.WakeLock wake_lock = null;
@@ -59,12 +70,9 @@ public class KeepAliveService extends Service {
         ((NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(channel);
     }
 
-    static void keep(Context context, String new_title, String new_text, String new_quit, boolean new_awake) {
+    static void keep(Context context, Notice new_notice) {
         wanted = true;
-        title = new_title;
-        text = new_text;
-        quit = new_quit;
-        awake = new_awake;
+        notice = new_notice;
         if (running != null) {
             running.show();
             return;
@@ -94,6 +102,10 @@ public class KeepAliveService extends Service {
         if (intent != null && ACTION_QUIT.equals(intent.getAction())) {
             PiccoloActivity.quitFromNotification();
             return START_NOT_STICKY;
+        }
+        if (intent != null && (ACTION_PAUSE.equals(intent.getAction()) || ACTION_RESUME.equals(intent.getAction()))) {
+            PiccoloActivity.pauseFromNotification(ACTION_RESUME.equals(intent.getAction()));
+            return START_NOT_STICKY;   // piccolo then says what the notification shows
         }
         running = this;
         show();
@@ -128,22 +140,23 @@ public class KeepAliveService extends Service {
         // FLAG_IMMUTABLE is Android 6's.
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
         Intent back = new Intent(this, PiccoloActivity.class);
-        Intent end = new Intent(this, KeepAliveService.class);
-        end.setAction(ACTION_QUIT);
         PendingIntent on_tap = PendingIntent.getActivity(this, 0, back, flags);
-        PendingIntent on_quit = PendingIntent.getService(this, 0, end, flags);
 
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL)
                                                                    : new Notification.Builder(this);
         int icon = icon();
         builder.setSmallIcon(icon)
-            .setContentTitle(title)
-            .setContentText(text)
+            .setContentTitle(notice.title)
+            .setContentText(notice.text)
             .setContentIntent(on_tap)
             .setOngoing(true)
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .addAction(icon, quit, on_quit);
+            .addAction(icon, notice.show, on_tap);
+        if (!notice.pause.isEmpty()) {
+            builder.addAction(icon, notice.pause, asks(notice.resumes ? ACTION_RESUME : ACTION_PAUSE, flags));
+        }
+        builder.addAction(icon, notice.quit, asks(ACTION_QUIT, flags));
         if (Build.VERSION.SDK_INT < 26) {
             builder.setPriority(Notification.PRIORITY_LOW);   // Android 8+: the channel's
         }
@@ -152,7 +165,14 @@ public class KeepAliveService extends Service {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         }
         startForeground(NOTIFICATION, builder.build());
-        hold(awake);
+        hold(notice.awake);
+    }
+
+    // A button that asks this service (onStartCommand) for `action`.
+    private PendingIntent asks(String action, int flags) {
+        Intent ask = new Intent(this, KeepAliveService.class);
+        ask.setAction(action);
+        return PendingIntent.getService(this, 0, ask, flags);
     }
 
     // The icon's resource as the manifest names it: a debug or legacy build

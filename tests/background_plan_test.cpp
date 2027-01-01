@@ -34,19 +34,38 @@ int main()
     facts.paused = true;
     check(is(&facts, BackgroundNotice::paused, false, true), "a paused game alone: held, asleep");
     facts.listening = true;
-    check(is(&facts, BackgroundNotice::paused, false, false), "a paused game with NETWORK on: a device may come for it");
+    check(is(&facts, BackgroundNotice::paused, false, false) && !background_plan(&facts).awake,
+          "a paused game with NETWORK on: a device may come for it, until the device sleeps");
 
     facts.connected = true;
     facts.paused = false;
-    facts.away = true;
-    check(is(&facts, BackgroundNotice::away, true, false), "HEADLESS MODE: the game goes on");
+    facts.played = true;
+    check(is(&facts, BackgroundNotice::away, true, false), "somebody plays elsewhere: the game goes on");
     facts.paused = true;
-    check(is(&facts, BackgroundNotice::paused, false, false), "HEADLESS MODE paused by its player: it says so, still awake");
-    facts.paused = false;
-    facts.away = false;
-    check(is(&facts, BackgroundNotice::running, true, false), "a netplay guest's game goes on");
+    check(is(&facts, BackgroundNotice::paused, false, false) && background_plan(&facts).awake, "paused by a player: it says so, still awake");
     facts.connected = false;
     facts.listening = false;
-    check(is(&facts, BackgroundNotice::running, true, false), "a game that runs never sleeps");
+    check(is(&facts, BackgroundNotice::paused, false, false), "a netplay guest paused: awake for its host");
+    facts.paused = false;
+    facts.played = false;
+    check(is(&facts, BackgroundNotice::running, true, false), "HEADLESS MODE resumed with nobody left: a game that runs never sleeps");
+
+    facts = {};
+    facts.background = true;
+    check(background_plan(&facts).button == BackgroundPause::none, "no game: no PAUSE");
+    facts.game = true;
+    facts.played = true;
+    check(background_plan(&facts).button == BackgroundPause::pause, "a game that goes on: PAUSE");
+    facts.paused = true;
+    check(background_plan(&facts).button == BackgroundPause::resume, "paused by a player: RESUME");
+    facts.held = true;
+    check(background_plan(&facts).button == BackgroundPause::none, "nobody else plays: RESUME would do nothing");
+    facts.held = false;
+    facts.paused = false;
+    facts.not_ours = true;
+    check(background_plan(&facts).button == BackgroundPause::none, "a netplay guest whose host decides: no PAUSE");
+    facts.background = false;
+    facts.not_ours = false;
+    check(background_plan(&facts).button == BackgroundPause::none, "on the screen: no button");
     return test_result("background_plan");
 }
