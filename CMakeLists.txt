@@ -304,6 +304,11 @@ set(PICCOLO_SOURCES
     src/net/pairing.cpp
     src/net/public_rooms.cpp
     src/net/cable_console.cpp
+    src/net/device_address.cpp
+    src/net/device_game.cpp
+    src/net/device_game_link.cpp
+    src/net/device_saves.cpp
+    src/net/game_file_list.cpp
     src/net/game_finder.cpp
     src/net/rollback_play.cpp
     src/net/session_switch.cpp
@@ -864,6 +869,23 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS frontend_common frontend_net frontend_libretro host_libretro multitap_dep_miniz
                      ARGS "${CMAKE_CURRENT_BINARY_DIR}/game_finder_test"
                      PASS "game finder: all checks passed")
+
+    # A game that lives on another device: its address, the files a disc names, whose saves are whose.
+    piccolo_add_test(device_game_rules SOURCES tests/device_game_rules_test.cpp src/net/device_address.cpp
+                             src/net/device_saves.cpp src/net/game_file_list.cpp
+                     LIBS frontend_net host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/device_game_rules_test"
+                     PASS "device game rules: all checks passed")
+    # ...and getting it ready to start, from a made-up device: the cache, several files, the saves, CANCEL.
+    set(DEVICE_GAME_SOURCES src/net/device_game.cpp src/net/device_address.cpp src/net/device_saves.cpp src/net/game_file_list.cpp)
+    piccolo_add_test(device_game SOURCES tests/device_game_test.cpp ${DEVICE_GAME_SOURCES}
+                     LIBS frontend_common frontend_net frontend_libretro host_libretro
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/device_game_test"
+                     PASS "device game: all checks passed")
+    # ...and over the real connection, on loopback.
+    piccolo_add_test(device_game_link SOURCES tests/device_game_link_test.cpp src/net/device_game_link.cpp ${DEVICE_GAME_SOURCES}
+                     LIBS frontend_common frontend_net frontend_libretro host_libretro
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/device_game_link_test"
+                     PASS "device game link: all checks passed")
 
     # The shaders' own parameters: the values by shader and SCOPE, and their order.
     piccolo_add_test(shader_params SOURCES tests/shader_params_test.cpp src/settings/shader_params.cpp
