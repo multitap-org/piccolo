@@ -7573,22 +7573,6 @@ msgctxt "modal_understand"
 msgid "I UNDERSTAND"
 msgstr "ENTENDIDO"
 
-msgctxt "safe_start_crashed_any"
-msgid "piccolo crashed the last time this core was loaded (a crash or a hang)."
-msgstr "piccolo se cerró la última vez que se cargó este core (un fallo o un bloqueo)."
-
-msgctxt "safe_start_safe_mode"
-msgid "Do you want to start in safe mode?"
-msgstr "¿Quieres empezar en modo seguro?"
-
-msgctxt "safe_start_yes"
-msgid "YES"
-msgstr "SÍ"
-
-msgctxt "safe_start_no"
-msgid "NO"
-msgstr "NO"
-
 msgctxt "picker_standalone"
 msgid "STANDALONE CORES"
 msgstr "CORES INDEPENDIENTES"

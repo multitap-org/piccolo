@@ -62,7 +62,7 @@ struct SafeStartResult
 
 void safe_start_window_state(SafeStartWindowState* state, const Localization* strings, const char* core,
                              bool options_changed);
-// Draws the dialog (modal, centered).
+// Draws the dialog, the same everywhere: centered on the desktop, a page's modal on a phone, a console or a TV.
 void safe_start_window_draw(const SafeStartWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                             SafeStartWindowAction* action);
 // DELETE STORED OPTIONS removes the core's sections from `store` here.

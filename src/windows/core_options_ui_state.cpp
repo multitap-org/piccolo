@@ -96,14 +96,11 @@ bool core_options_ui_stored_here(const CoreOptionsUi* ui, const CoreOptionsUiSta
     return core_options_store_get_layer(state->store, ui->layer, option->key.c_str()) != nullptr;
 }
 
-const char* core_options_ui_marker(const CoreOptionsUiState* state, const char* key)
+void core_options_ui_layers_set(const CoreOptionsUiState* state, const char* key, bool* set)
 {
-    CoreOptionLayer source = CoreOptionLayer::core;
-    if (core_options_store_get(state->store, key, &source) == nullptr)
-    {
-        return "";
-    }
-    return source == CoreOptionLayer::game ? "G" : (source == CoreOptionLayer::directory ? "F" : "C");
+    set[0] = core_options_store_get_layer(state->store, CoreOptionLayer::core, key) != nullptr;
+    set[1] = core_options_store_get_layer(state->store, CoreOptionLayer::directory, key) != nullptr;
+    set[2] = core_options_store_get_layer(state->store, CoreOptionLayer::game, key) != nullptr;
 }
 
 bool core_options_ui_in_section(const LibretroOptions* options, const LibretroOption* option, const char* section)
