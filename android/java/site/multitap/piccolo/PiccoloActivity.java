@@ -190,19 +190,21 @@ public class PiccoloActivity extends SDLActivity {
         return super.dispatchKeyEvent(event);
     }
 
-    // --- Behind the other apps (piccolo's app_background.h) ---
+    // --- The notification, and behind the other apps (piccolo's app_background.h) ---
 
     private static volatile boolean ending = false;   // a quit is on its way to piccolo (SDL's thread reads it)
-    // What the notification says, while piccolo wants one. SDL pauses for the
-    // notification shade or a dialog too, with piccolo still on the screen:
-    // it shows only once the activity is paused as well (onPause).
+    // What the notification says, while piccolo wants one. With a game it shows
+    // at once. Without one (a device is connected) only behind the other apps:
+    // SDL pauses for the notification shade or a dialog too, with piccolo still
+    // on the screen, so it waits for the activity to be paused as well (onPause).
     private Runnable notice = null;
     private boolean resumed = false;
 
     // From piccolo (android_activity_keep_alive, SDL's thread): the notification
     // and its service (KeepAliveService), or what they say now. UTF-8 bytes: a
     // game's name may have characters JNI's own strings can't carry.
-    public boolean keepAlive(byte[] title, byte[] text, byte[] show, byte[] pause, byte[] quit, boolean resumes, boolean awake) {
+    public boolean keepAlive(byte[] title, byte[] text, byte[] show, byte[] pause, byte[] quit, boolean resumes, boolean awake,
+                             final boolean at_once) {
         final KeepAliveService.Notice shown = new KeepAliveService.Notice();
         shown.title = new String(title, StandardCharsets.UTF_8);
         shown.text = new String(text, StandardCharsets.UTF_8);
@@ -223,7 +225,7 @@ public class PiccoloActivity extends SDLActivity {
                         KeepAliveService.keep(PiccoloActivity.this, shown);
                     }
                 };
-                if (!resumed && !isDestroyed()) {
+                if ((at_once || !resumed) && !isDestroyed()) {
                     notice.run();
                 }
             }

@@ -144,7 +144,7 @@ bool android_activity_keep_alive(const AndroidNotice* notice)
     }
     constexpr uint32_t TEXTS = 5;
     const char* texts[TEXTS] = {notice->title, notice->text, notice->show, notice->pause, notice->quit};
-    jvalue arguments[TEXTS + 2] = {};
+    jvalue arguments[TEXTS + 3] = {};
     bool ready = true;
     for (uint32_t i = 0; i < TEXTS; i++)
     {
@@ -153,7 +153,8 @@ bool android_activity_keep_alive(const AndroidNotice* notice)
     }
     arguments[TEXTS].z = notice->resumes ? JNI_TRUE : JNI_FALSE;
     arguments[TEXTS + 1].z = notice->awake ? JNI_TRUE : JNI_FALSE;
-    bool asked = ready && call_bool("keepAlive", "([B[B[B[B[BZZ)Z", arguments);
+    arguments[TEXTS + 2].z = notice->at_once ? JNI_TRUE : JNI_FALSE;
+    bool asked = ready && call_bool("keepAlive", "([B[B[B[B[BZZZ)Z", arguments);
     for (uint32_t i = 0; i < TEXTS; i++)
     {
         if (arguments[i].l != nullptr)

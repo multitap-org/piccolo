@@ -1,10 +1,11 @@
 #pragma once
 
-// Android: what piccolo does while it is behind the other apps (no GUI, no
-// Android: only the rule; app_background.cpp follows it). A notification holds
-// the process, so Android is less likely to end it, and brings piccolo back
-// when it is tapped (Andrés, 2027-01-01). Everywhere else piccolo is never in
-// the background and nothing here happens.
+// Android: piccolo's notification, and what piccolo does while it is behind the
+// other apps (no GUI, no Android: only the rule; app_background.cpp follows
+// it). The notification holds the process, so Android is less likely to end
+// it, and brings piccolo back when it is tapped. It is there as long as a game
+// is open, on the screen too (Andrés, 2027-01-01: "siempre que estemos
+// jugando"). The other platforms have neither.
 //
 // A game runs on only while somebody plays it from another device (Andrés,
 // 2027-01-01) or in HEADLESS MODE: ui_mode.h's pause causes say so. Any other

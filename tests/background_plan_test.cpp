@@ -1,4 +1,4 @@
-// Checks what piccolo does behind Android's other apps (background_plan.h):
+// Checks Android's notification and what piccolo does behind the other apps (background_plan.h):
 // when the game goes on, when the loop sleeps and what the notification says.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
@@ -15,10 +15,15 @@ static bool is(const BackgroundFacts* facts, BackgroundNotice notice, bool runs,
 int main()
 {
     BackgroundFacts facts = {};
-    facts.game = true;
     facts.connected = true;
     facts.listening = true;
-    check(is(&facts, BackgroundNotice::none, false, false), "on the screen: nothing, whatever runs");
+    check(is(&facts, BackgroundNotice::none, false, false), "on the screen with no game: no notification, whoever is connected");
+    facts.game = true;
+    facts.played = true;
+    check(is(&facts, BackgroundNotice::running, false, false) && !background_plan(&facts).awake,
+          "a game on the screen: only the notification, the loop as always");
+    facts.paused = true;
+    check(is(&facts, BackgroundNotice::paused, false, false), "paused on the screen: it says so");
 
     facts = {};
     facts.background = true;
@@ -66,6 +71,9 @@ int main()
     check(background_plan(&facts).button == BackgroundPause::none, "a netplay guest whose host decides: no PAUSE");
     facts.background = false;
     facts.not_ours = false;
-    check(background_plan(&facts).button == BackgroundPause::none, "on the screen: no button");
+    check(background_plan(&facts).button == BackgroundPause::pause, "on the screen: PAUSE too");
+    facts.paused = true;
+    facts.held = true;
+    check(background_plan(&facts).button == BackgroundPause::none, "a menu pauses it: no RESUME");
     return test_result("background_plan");
 }

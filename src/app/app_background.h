@@ -1,8 +1,8 @@
 #pragma once
 
-// piccolo behind Android's other apps: its notification, its sound and whether
-// its loop goes on (the rule: background_plan.h). Nothing on the other
-// platforms. (app_background.cpp)
+// Android's notification while a game is open, and piccolo behind the other
+// apps: its sound and whether its loop goes on (the rule: background_plan.h).
+// Nothing on the other platforms. (app_background.cpp)
 //
 // On a TV that has picture-in-picture, leaving piccolo while somebody plays
 // from another device leaves the game's picture in a small window, with none

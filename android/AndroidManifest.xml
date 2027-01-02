@@ -35,7 +35,7 @@
          (remote pads, remote play). A normal permission: no dialog. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- The notification while piccolo is behind other apps (KeepAliveService).
+    <!-- The notification while a game is open (KeepAliveService).
          Normal permissions: no dialog. Android 13+ asks by itself whether
          notifications may show, when PiccoloActivity makes their channel. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -112,8 +112,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Keeps the process while piccolo is behind other apps, with its
-             notification (KeepAliveService.java). No foregroundServiceType:
+        <!-- Keeps the process while a game is open, with its notification
+             (KeepAliveService.java). No foregroundServiceType:
              only targetSdk 34 and later must declare one, and their own
              permission with it. stopWithTask: piccolo swiped away in Recents ends. -->
         <service android:name=".KeepAliveService"

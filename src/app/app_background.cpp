@@ -132,6 +132,7 @@ void background_follow(App* app)
     shown.show = piccolo_text(&app->strings, Str::headless_show);
     shown.quit = piccolo_text(&app->strings, Str::menu_quit);
     shown.awake = state->plan.awake;
+    shown.at_once = facts.game;
     if (state->plan.button != BackgroundPause::none)
     {
         shown.resumes = state->plan.button == BackgroundPause::resume;

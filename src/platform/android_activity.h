@@ -37,8 +37,8 @@ void android_activity_gamepad_back(bool menus);
 // sizes. True when it was told. False elsewhere.
 bool android_activity_set_native_panel(bool native);
 
-// The notification while piccolo is behind the other apps (app_background.h):
-// tapped, it brings piccolo back, as its first button does.
+// piccolo's notification (app_background.h): tapped, it brings piccolo back,
+// as its first button does.
 struct AndroidNotice
 {
     const char* title = "";
@@ -48,6 +48,7 @@ struct AndroidNotice
     const char* quit = "";
     bool        resumes = false;   // `pause` asks to go on
     bool        awake = false;     // the processor and the Wi-Fi stay on with the screen off
+    bool        at_once = false;   // with piccolo on the screen too; false: only once it isn't
 };
 
 // Shows it, or changes it; its service keeps Android from ending the process

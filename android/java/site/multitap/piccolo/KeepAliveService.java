@@ -12,15 +12,17 @@ import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.util.Log;
 
-// piccolo behind the other apps (piccolo's app_background.h says when): a
-// foreground service, so Android is less likely to end the process, and its
-// notification, which brings piccolo back when tapped and has buttons for that,
-// for the game's PAUSE or RESUME and for QUIT. While the
-// game goes on for other devices it also keeps the processor and the Wi-Fi on
+// piccolo's notification (piccolo's app_background.h says when: as long as a
+// game is open, and behind the other apps with a device connected): a
+// foreground service, so Android is less likely to end the process. Its
+// notification brings piccolo back when tapped and has buttons for that, for
+// the game's PAUSE or RESUME and for QUIT. While the game goes on for other
+// devices behind the other apps, it also keeps the processor and the Wi-Fi on
 // with the screen off. The service does nothing else: the game and the network
 // are piccolo's own threads, in the same process.
 //
@@ -79,7 +81,7 @@ public class KeepAliveService extends Service {
         }
         Intent start = new Intent(context, KeepAliveService.class);
         try {
-            // (targetSdk 31+ would have to start it before piccolo leaves the screen.)
+            // (targetSdk 31+ may start it only with piccolo on the screen: with a game it is.)
             if (Build.VERSION.SDK_INT >= 26) {
                 context.startForegroundService(start);
             } else {
@@ -157,6 +159,7 @@ public class KeepAliveService extends Service {
             builder.addAction(icon, notice.pause, asks(notice.resumes ? ACTION_RESUME : ACTION_PAUSE, flags));
         }
         builder.addAction(icon, notice.quit, asks(ACTION_QUIT, flags));
+        builder.addExtras(forTelevision());
         if (Build.VERSION.SDK_INT < 26) {
             builder.setPriority(Notification.PRIORITY_LOW);   // Android 8+: the channel's
         }
@@ -166,6 +169,19 @@ public class KeepAliveService extends Service {
         }
         startForeground(NOTIFICATION, builder.build());
         hold(notice.awake);
+    }
+
+    // A TV's panel leaves out every notification that doesn't say it is for a
+    // TV. What says so (Notification.TvExtender, with these keys) isn't in the
+    // SDK. Other devices ignore it.
+    private static Bundle forTelevision() {
+        Bundle television = new Bundle();
+        television.putInt("flags", 1);                          // FLAG_AVAILABLE_ON_TV
+        television.putString("channel_id", CHANNEL);
+        television.putBoolean("suppressShowOverApps", true);    // in the panel only, never over an app
+        Bundle extras = new Bundle();
+        extras.putBundle("android.tv.EXTENSIONS", television);
+        return extras;
     }
 
     // A button that asks this service (onStartCommand) for `action`.
