@@ -11,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "core_catalog.h"
 #include "device_address.h"
 #include "device_pick.h"
 #include "host_fs.h"
@@ -28,6 +29,7 @@
 
 #include "app_devices.h"
 #include "app_files.h"
+#include "app_game.h"
 #include "app_net.h"
 #include "app_pair.h"
 
@@ -126,6 +128,8 @@ static void set_folders(App* app, const NetShareFolderPaths* paths)
 
 void open_file_manager_window(App* app)
 {
+    // LOAD's cores, as LOAD GAME reads them when it opens.
+    core_catalog_scan(&app->game.catalog, game_running(app) ? app->session.host : nullptr);
     share_local_ops_start(&app->share.local_ops);
     if (start_share_link(app))
     {
