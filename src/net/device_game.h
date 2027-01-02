@@ -73,6 +73,9 @@ struct DeviceGameRequest
     std::string              saves_folder;  // SCOPED SAVES' folder inside it
     std::string              saves_record;  // device_saves.cfg
     bool                     without_save = false;   // start even if its save can't be copied
+    // Only the file itself, to look inside it (an archive, before its game is
+    // picked): no save, and `content_path` is its path here.
+    bool                     file_only = false;
 };
 
 enum class DeviceGameStep
@@ -107,6 +110,8 @@ struct DeviceGameStatus
     DeviceGameFailure        failure = DeviceGameFailure::none;
     std::vector<std::string> names;          // the files `failure` is about
     std::string              file;           // copying: the one on its way
+    uint32_t                 file_number = 0;   // ... from 1, of `file_count`
+    uint32_t                 file_count = 0;
     uint64_t                 copied = 0;     // copying: of all its files
     uint64_t                 total = 0;
     // ready:

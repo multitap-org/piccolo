@@ -26,6 +26,7 @@
 #include "platform.h"
 #include "settings.h"
 
+#include "app_devices.h"
 #include "app_game.h"
 #include "app_guest.h"
 #include "app_net.h"
@@ -467,7 +468,7 @@ static void follow_host_game(App* app)
     game_finder_update(&join->host_game);
     if (join->host_game.state == GameFinderState::idle || !net_guest_game_same(&join->host_game.wanted, wanted))
     {
-        std::vector<std::string> files = {app->files.marker_content_path, join->join.game_path};
+        std::vector<std::string> files = {app->files.played_content_path, app_devices_file(app, join->join.game_path.c_str())};
         std::vector<std::string> folders;
         app_rollback_search_folders(app, &folders);
         game_finder_start(&join->host_game, wanted, &files, &folders, app->session.cache_directory);
@@ -587,7 +588,7 @@ static void follow_game(App* app, uint64_t now_ms)
         // Still on its way: the pending start, or SAFE START asking. With
         // neither, the start went through or never happened (SAFE START
         // closed without starting returns before it counts).
-        if (app->game.has_pending_start || app->files.safe_start_open)
+        if (app->game.has_pending_start || app->devices.waiting || app->files.safe_start_open)
         {
             return;
         }
@@ -823,7 +824,7 @@ static bool picked_the_rooms_game(const App* app, const char* content_path)
     }
     std::string path;
     NetGuestGame game;
-    return content_archive_resolve(content_path, app->session.cache_directory, &path) &&
+    return content_archive_resolve(app_devices_file(app, content_path).c_str(), app->session.cache_directory, &path) &&
            netplay_link_file_game(path.c_str(), "", &game) && net_guest_game_same(&game, &app->join.join.room.game);
 }
 

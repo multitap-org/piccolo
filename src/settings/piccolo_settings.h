@@ -139,6 +139,9 @@ constexpr const char* PICCOLO_PATH_CORES = "path_cores";
 constexpr const char* PICCOLO_PATH_SYSTEM = "path_system";
 constexpr const char* PICCOLO_PATH_SAVES = "path_saves";
 constexpr const char* PICCOLO_PATH_STATES = "path_states";
+// SETTINGS > GENERAL > GAME CACHE > SIZE LIMIT, in GB: games loaded from other
+// devices, and files taken out of archives (content_cache.h). Global only.
+constexpr const char* PICCOLO_CACHE_LIMIT = "cache_limit";
 // Screenshots (the screenshot hotkey, GAME > SCREENSHOT): where they go, and
 // what they are: RAW (the core's frame as it is), GPU (the picture as shown:
 // shaders, crop, aspect, scale; no UI) or BOTH. PNG files.
@@ -441,6 +444,9 @@ const char* piccolo_settings_screen_layout_value(ScreenLayoutMode mode);
 Str piccolo_settings_screen_layout_label(ScreenLayoutMode mode);
 
 TimingMode piccolo_settings_timing(const Settings* settings);
+
+// GAME CACHE's SIZE LIMIT, in bytes.
+uint64_t piccolo_settings_cache_limit(const Settings* settings);
 
 // The game folders that are set, in order (forward slashes).
 void piccolo_settings_game_folders(const Settings* settings, std::vector<std::string>* folders);

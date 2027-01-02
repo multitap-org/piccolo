@@ -23,5 +23,9 @@ std::string device_address_make(const uint8_t* key, const char* path);
 // Every game of that device starts with this.
 std::string device_address_prefix(const uint8_t* key);
 
+// The device's key alone: also in "device:<key>", the device itself. False if
+// there is none.
+bool device_address_key(const char* address, uint8_t* key);
+
 // The device's key and the path on it. False if it isn't a whole address.
 bool device_address_split(const char* address, uint8_t* key, std::string* path);

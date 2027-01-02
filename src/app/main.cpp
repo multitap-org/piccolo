@@ -22,6 +22,8 @@
 #include <SDL3/SDL.h>
 
 #include "app_background.h"
+#include "app_cache.h"
+#include "app_devices.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "idle_pace.h"
@@ -168,6 +170,12 @@ static bool app_frame(App* app)
         app_game_ending(app);
         core_session_stop(&app->session, &app->shell);   // writes save RAM
         app_game_ended(app);
+    }
+    app_cache_update(app);
+    app_devices_update(app);   // a game of another device that came: its start goes on
+    if (app->game.has_pending_start && app_devices_take_start(app, &app->game.pending_start))
+    {
+        app->game.has_pending_start = false;   // its files come first
     }
     if (app->game.has_pending_start)
     {
@@ -844,6 +852,8 @@ static void app_shutdown(App* app)
         save_input_config(app);
         input_sdl_shutdown(&app->input_state.input_sdl);
         onscreen_pad_shutdown(&app->input_state.onscreen_pad);
+        app_cache_wait(app);
+        app_devices_stop(app);    // before the connection they use
         stop_file_manager(app);   // FILE MANAGER's changes: the one running ends first
         app_netplay_shutdown(app);
         app_join_shutdown(app);   // its connection (app_game_ending told its host)

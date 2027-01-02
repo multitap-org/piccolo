@@ -26,18 +26,28 @@ std::string device_address_make(const uint8_t* key, const char* path)
     return device_address_prefix(key) + path;
 }
 
-bool device_address_split(const char* address, uint8_t* key, std::string* path)
+bool device_address_key(const char* address, uint8_t* key)
 {
     if (!device_address_is(address))
     {
         return false;
     }
     const char* digits = address + std::strlen(SCHEME);
-    if (std::strlen(digits) <= KEY_DIGITS + 1 || digits[KEY_DIGITS] != '/' ||
-        !host_hex_to_bytes(digits, KEY_DIGITS, key, NET_KEY_SIZE))
+    return std::strlen(digits) >= KEY_DIGITS && (digits[KEY_DIGITS] == '\0' || digits[KEY_DIGITS] == '/') &&
+           host_hex_to_bytes(digits, KEY_DIGITS, key, NET_KEY_SIZE);
+}
+
+bool device_address_split(const char* address, uint8_t* key, std::string* path)
+{
+    if (!device_address_key(address, key))
     {
         return false;
     }
-    *path = digits + KEY_DIGITS + 1;
+    *path = address + std::strlen(SCHEME) + KEY_DIGITS;
+    if (path->size() <= 1)
+    {
+        return false;
+    }
+    path->erase(0, 1);   // the '/'
     return true;
 }

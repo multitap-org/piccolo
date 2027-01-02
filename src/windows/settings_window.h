@@ -57,6 +57,7 @@ struct SettingsWindow
     bool         save_theme_open = false;      // the SAVE THEME popup (asks for the name)
     std::string  save_theme_target;            // the custom theme SAVE replaces; "" = NEW (asks for a name)
     char         save_theme_name[48] = {};
+    bool         cache_clear_open = false;     // CLEAR THE GAME CACHE's question
     UiThemePick  theme;                        // THEME and CUSTOM THEME: what was picked last
 };
 
@@ -74,6 +75,10 @@ struct SettingsWindowNotes
     const char*        audio_latency = "";  // the latency in use, for the Sound tab
     const char*        game_mode = "";      // GameMode's state, for the General tab
     const char*        rewind_note = "";    // the running game's rewind: the mode now, or measuring ("" = no game)
+    bool               cache_known = false;      // GAME CACHE: counted (app_cache.h)
+    uint64_t           cache_bytes = 0;
+    bool               cache_can_clear = false;
+    bool               cache_game_running = false;   // the question says its files stay
     const char*        rewind_memory = "";  // MEMORY's AUTO: how much it is ("" = MEMORY isn't AUTO)
     bool               rewind_can_measure = false;   // AUTO measures the running game (MEASURE AGAIN shows)
 };
@@ -132,6 +137,7 @@ struct SettingsWindowAction
     const char*    choose_folder = nullptr;    // a folder field or "+": that setting (CHOOSE FOLDER)
     bool           search_frame_delay = false; // OPTIMIZE
     bool           rewind_measure_again = false;   // MEASURE AGAIN
+    bool           clear_cache = false;            // CLEAR THE GAME CACHE, answered
     bool           save_theme = false;         // SAVE (SAVE THEME) with `save_theme_name`
     std::string    save_theme_name;
     NetWindowAction   network;                 // the NETWORK page

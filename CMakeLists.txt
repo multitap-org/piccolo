@@ -183,6 +183,8 @@ set(PICCOLO_SOURCES
     src/app/app_continue.cpp
     src/app/app_prepare.cpp
     src/app/app_debug.cpp
+    src/app/app_cache.cpp
+    src/app/app_devices.cpp
     src/app/app_rollback.cpp
     src/app/app_second.cpp
     src/app/app_link_ui.cpp
@@ -254,6 +256,7 @@ set(PICCOLO_SOURCES
     src/windows/net_window.cpp
     src/windows/devices_window.cpp
     src/windows/pair_window.cpp
+    src/windows/device_game_window.cpp
     src/windows/safe_start_window.cpp
     src/windows/link_cable_window.cpp
     src/windows/overlay_window.cpp
@@ -305,6 +308,7 @@ set(PICCOLO_SOURCES
     src/net/public_rooms.cpp
     src/net/cable_console.cpp
     src/net/device_address.cpp
+    src/net/device_browse.cpp
     src/net/device_game.cpp
     src/net/device_game_link.cpp
     src/net/device_saves.cpp
@@ -602,12 +606,13 @@ if(EMSCRIPTEN)
     if(PICCOLO_LINKED_CONSOLES GREATER 1)
         set(PICCOLO_WEB_MEMORY 512mb)
     endif()
-    # Threads: 4 for piccolo, and one for each more console. The main thread
+    # Threads: 6 for piccolo (two of them come and go: a game of another
+    # device, the cache's size), and one for each more console. The main thread
     # waits for a console that takes turns, so its thread must be there already;
     # one more, because a stopped console's comes back only at the next loop.
-    set(PICCOLO_WEB_THREADS 4)
+    set(PICCOLO_WEB_THREADS 6)
     if(PICCOLO_LINKED_CONSOLES GREATER 1)
-        math(EXPR PICCOLO_WEB_THREADS "4 + ${PICCOLO_LINKED_CONSOLES}")
+        math(EXPR PICCOLO_WEB_THREADS "6 + ${PICCOLO_LINKED_CONSOLES}")
     endif()
     target_link_options(piccolo PRIVATE
         -pthread
@@ -876,7 +881,7 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS frontend_net host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/device_game_rules_test"
                      PASS "device game rules: all checks passed")
     # ...and getting it ready to start, from a made-up device: the cache, several files, the saves, CANCEL.
-    set(DEVICE_GAME_SOURCES src/net/device_game.cpp src/net/device_address.cpp src/net/device_saves.cpp src/net/game_file_list.cpp)
+    set(DEVICE_GAME_SOURCES src/net/device_game.cpp src/net/device_browse.cpp src/net/device_address.cpp src/net/device_saves.cpp src/net/game_file_list.cpp)
     piccolo_add_test(device_game SOURCES tests/device_game_test.cpp ${DEVICE_GAME_SOURCES}
                      LIBS frontend_common frontend_net frontend_libretro host_libretro
                      ARGS "${CMAKE_CURRENT_BINARY_DIR}/device_game_test"
@@ -949,6 +954,13 @@ if(MULTITAP_BUILD_TESTS)
                              src/settings/state_undo.cpp
                      LIBS frontend_net host_common SDL3::SDL3
                      PASS "share connect: all checks passed")
+
+    # The window of a game on its way from another device: its copy and why it can't start, no GUI.
+    piccolo_add_test(device_game_window
+                     SOURCES tests/device_game_window_test.cpp src/windows/device_game_window.cpp src/ui/bytes_text.cpp
+                             src/ui/ui_toolkit_imgui.cpp
+                     LIBS piccolo_logic retroui frontend_net host_common SDL3::SDL3 imgui
+                     PASS "device game window: all checks passed")
 
     # Sizes and speeds as the windows write them, and FILTER's rule, no GUI.
     piccolo_add_test(bytes_text SOURCES tests/bytes_text_test.cpp src/ui/bytes_text.cpp src/ui/file_name_filter.cpp

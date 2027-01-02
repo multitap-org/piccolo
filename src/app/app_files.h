@@ -79,7 +79,8 @@ struct AppFiles
     bool             marker_written = false;          // this run wrote it (a session is on)
     bool             marker_options_changed = false;  // and recorded an option change in it
     std::string      marker_core_path;
-    std::string      marker_content_path;
+    std::string      marker_content_path;             // (a game of another device: its address, device_address.h)
+    std::string      played_content_path;             // the same as the file it is here: what the core was given
     std::string      crashed_core;                    // short name of the core whose session didn't end
     bool             crashed_after_options = false;
     bool             safe_start_open = false;

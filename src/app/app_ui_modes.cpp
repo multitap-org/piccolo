@@ -26,6 +26,7 @@
 #include "shader_check_view.h"
 #include "ui_toolkit.h"
 
+#include "app_devices.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_input.h"
@@ -112,6 +113,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->input_state.input_window.open;
         case UiLayer::map_controller:
             return map_window_open_now(&app->input_state.map_window);
+        case UiLayer::device_game:
+            return app_devices_window_open(app);
         case UiLayer::safe_start:
             return app->files.safe_start_open;
         case UiLayer::debug:
@@ -229,6 +232,9 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::map_controller:
             map_window_close(&app->input_state.map_window, &app->input);
+            break;
+        case UiLayer::device_game:
+            app_devices_cancel(app);   // as its CANCEL
             break;
         case UiLayer::safe_start:
             app->files.safe_start_open = false;   // no answer: the game doesn't start

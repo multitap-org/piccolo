@@ -28,6 +28,7 @@
 #include "piccolo_text.h"
 #include "settings.h"
 
+#include "app_devices.h"
 #include "app_game.h"
 #include "app_guest.h"
 #include "app_net_remote.h"
@@ -184,6 +185,7 @@ void net_regenerate_identity(App* app)
     {
         return;
     }
+    app_devices_stop(app);   // (its workers use the connection)
     net_share_link_stop(&app->share.link);
     net_stop(app);
     app->net.listen_failed = false;   // net_update starts it again, with the new key

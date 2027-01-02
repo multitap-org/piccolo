@@ -359,6 +359,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         map_window_draw(windows->map, &view->map, pixel_font, scale, &actions->map);
     }
+    if (view->device_game_shown)
+    {
+        device_game_window_draw(&view->device_game, pixel_font, scale, &actions->device_game);
+    }
     // The questions: in the browser the page asks them (app_web_question).
     if (view->safe_start_shown && !PICCOLO_BROWSER)
     {

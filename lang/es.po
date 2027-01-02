@@ -8620,3 +8620,175 @@ msgstr "AYUDA..."
 msgctxt "input_action_hotkey_help"
 msgid "HELP"
 msgstr "AYUDA"
+
+msgctxt "section_cache"
+msgid "GAME CACHE"
+msgstr "CACHÉ DE JUEGOS"
+
+msgctxt "setting_cache_limit"
+msgid "SIZE LIMIT"
+msgstr "TAMAÑO MÁXIMO"
+
+msgctxt "setting_cache_help"
+msgid "You can load games from another piccolo host or from the piccolino application. Games loaded from other devices are cached so you don't need the other device to be on all the time. Save data stays local."
+msgstr "Puedes cargar juegos desde otro host de piccolo o desde la aplicación piccolino. Los juegos cargados de otros dispositivos se guardan en la caché para que no necesites tener el otro dispositivo encendido todo el tiempo. Los datos de guardado se quedan en este dispositivo."
+
+msgctxt "value_cache_2"
+msgid "2 GB"
+msgstr "2 GB"
+
+msgctxt "value_cache_4"
+msgid "4 GB"
+msgstr "4 GB"
+
+msgctxt "value_cache_8"
+msgid "8 GB"
+msgstr "8 GB"
+
+msgctxt "value_cache_16"
+msgid "16 GB"
+msgstr "16 GB"
+
+msgctxt "value_cache_32"
+msgid "32 GB"
+msgstr "32 GB"
+
+msgctxt "value_cache_64"
+msgid "64 GB"
+msgstr "64 GB"
+
+msgctxt "cache_in_use"
+msgid "IN USE"
+msgstr "EN USO"
+
+msgctxt "cache_counting"
+msgid "COUNTING..."
+msgstr "CALCULANDO..."
+
+msgctxt "cache_clear"
+msgid "CLEAR"
+msgstr "VACIAR"
+
+msgctxt "cache_clear_title"
+msgid "CLEAR THE GAME CACHE"
+msgstr "VACIAR LA CACHÉ DE JUEGOS"
+
+msgctxt "cache_clear_question"
+msgid "%s WILL BE FREED. GAMES FROM OTHER DEVICES ARE COPIED AGAIN THE NEXT TIME THEY ARE LOADED. SAVE DATA IS RETAINED."
+msgstr "SE LIBERARÁN %s. LOS JUEGOS DE OTROS DISPOSITIVOS SE COPIAN OTRA VEZ LA PRÓXIMA VEZ QUE LOS CARGUES. LOS DATOS DE GUARDADO SE CONSERVAN."
+
+msgctxt "cache_clear_running"
+msgid "THE GAME THAT IS RUNNING STAYS."
+msgstr "EL JUEGO EN CURSO SE QUEDA."
+
+msgctxt "picker_other_devices"
+msgid "OTHER DEVICES"
+msgstr "OTROS DISPOSITIVOS"
+
+msgctxt "picker_on_network"
+msgid "ON THIS NETWORK"
+msgstr "EN ESTA RED"
+
+msgctxt "picker_not_connected"
+msgid "NOT CONNECTED"
+msgstr "NO CONECTADO"
+
+msgctxt "picker_pick_folder"
+msgid "PICK ONE OF ITS GAME FOLDERS."
+msgstr "ELIGE UNA DE SUS CARPETAS DE JUEGOS."
+
+msgctxt "picker_pick_device"
+msgid "PICK A DEVICE."
+msgstr "ELIGE UN DISPOSITIVO."
+
+msgctxt "picker_remote_game"
+msgid "THIS GAME IS COPIED TO THE CACHE AND THEN IT STARTS."
+msgstr "ESTE JUEGO SE COPIA A LA CACHÉ Y LUEGO ARRANCA."
+
+msgctxt "picker_remote_archive"
+msgid "THIS ARCHIVE IS COPIED TO THE CACHE TO LOOK INSIDE IT."
+msgstr "ESTE ARCHIVO SE COPIA A LA CACHÉ PARA VER QUÉ TIENE DENTRO."
+
+msgctxt "picker_in_cache"
+msgid "IN THE CACHE"
+msgstr "EN LA CACHÉ"
+
+msgctxt "picker_offline"
+msgid "%s IS NOT CONNECTED. ONLY ITS GAMES IN THE CACHE ARE SHOWN."
+msgstr "%s NO ESTÁ CONECTADO. SOLO SE MUESTRAN SUS JUEGOS QUE ESTÁN EN LA CACHÉ."
+
+msgctxt "picker_no_cached"
+msgid "NONE OF ITS GAMES ARE IN THE CACHE"
+msgstr "NINGUNO DE SUS JUEGOS ESTÁ EN LA CACHÉ"
+
+msgctxt "device_connecting"
+msgid "CONNECTING TO %s..."
+msgstr "CONECTANDO CON %s..."
+
+msgctxt "device_copying"
+msgid "COPYING %s"
+msgstr "COPIANDO %s"
+
+msgctxt "device_copying_save"
+msgid "COPYING ITS SAVE DATA"
+msgstr "COPIANDO SUS DATOS DE GUARDADO"
+
+msgctxt "device_copied_of"
+msgid "%s OF %s"
+msgstr "%s DE %s"
+
+msgctxt "device_file_of"
+msgid "FILE %u OF %u"
+msgstr "ARCHIVO %u DE %u"
+
+msgctxt "device_away"
+msgid "%s IS NOT CONNECTED AND %s IS NOT IN THE CACHE. TURN ON THAT DEVICE AND TRY AGAIN."
+msgstr "%s NO ESTÁ CONECTADO Y %s NO ESTÁ EN LA CACHÉ. ENCIENDE ESE DISPOSITIVO E INTÉNTALO DE NUEVO."
+
+msgctxt "device_link_busy"
+msgid "FILE MANAGER IS COPYING FILES. TRY AGAIN WHEN IT ENDS."
+msgstr "EL ADMINISTRADOR DE ARCHIVOS ESTÁ COPIANDO ARCHIVOS. INTÉNTALO DE NUEVO CUANDO TERMINE."
+
+msgctxt "device_not_allowed"
+msgid "%s DOESN'T LET THIS DEVICE USE FILE TRANSFER."
+msgstr "%s NO PERMITE QUE ESTE DISPOSITIVO USE TRANSFERIR ARCHIVOS."
+
+msgctxt "device_not_found"
+msgid "%s IS NOT ON %s ANY MORE."
+msgstr "%s YA NO ESTÁ EN %s."
+
+msgctxt "device_files_missing"
+msgid "%s CAN'T START BECAUSE THESE FILES ARE MISSING ON %s."
+msgstr "%s NO PUEDE ARRANCAR PORQUE FALTAN ESTOS ARCHIVOS EN %s."
+
+msgctxt "device_files_outside"
+msgid "%s CAN'T START BECAUSE IT ASKS FOR FILES OUTSIDE ITS FOLDER."
+msgstr "%s NO PUEDE ARRANCAR PORQUE PIDE ARCHIVOS FUERA DE SU CARPETA."
+
+msgctxt "device_no_space"
+msgid "THERE IS NOT ENOUGH SPACE ON THIS DEVICE. %s NEEDS %s AND %s ARE FREE."
+msgstr "NO HAY ESPACIO SUFICIENTE EN ESTE DISPOSITIVO. %s NECESITA %s Y HAY %s LIBRES."
+
+msgctxt "device_copy_failed"
+msgid "%s COULD NOT BE COPIED FROM %s."
+msgstr "NO SE PUDO COPIAR %s DESDE %s."
+
+msgctxt "device_cache_failed"
+msgid "THE GAME CACHE CAN'T BE WRITTEN."
+msgstr "NO SE PUEDE ESCRIBIR EN LA CACHÉ DE JUEGOS."
+
+msgctxt "device_save_failed"
+msgid "THE SAVE OF %s COULD NOT BE COPIED FROM %s."
+msgstr "NO SE PUDO COPIAR LA PARTIDA GUARDADA DE %s DESDE %s."
+
+msgctxt "device_save_failed_why"
+msgid "IF THE GAME STARTS NOW IT MAKES A NEW SAVE, AND THE ONE ON %s WON'T BE COPIED LATER."
+msgstr "SI EL JUEGO ARRANCA AHORA CREA UNA PARTIDA NUEVA, Y LA DE %s NO SE COPIARÁ DESPUÉS."
+
+msgctxt "device_try_again"
+msgid "TRY AGAIN"
+msgstr "INTENTAR DE NUEVO"
+
+msgctxt "device_start_without"
+msgid "START WITHOUT IT"
+msgstr "ARRANCAR SIN ELLA"

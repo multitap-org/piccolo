@@ -236,6 +236,8 @@ static bool copy_file(Work* work, size_t index)
     {
         std::lock_guard<std::mutex> guard(game->lock);
         game->status.file = file->name;
+        game->status.file_number = static_cast<uint32_t>(index + 1);
+        game->status.file_count = static_cast<uint32_t>(work->copy.files.size());
     }
     NetShareEntry listed;
     listed.size = file->size;
@@ -552,6 +554,14 @@ static bool finish(Work* work)
     DeviceGame* game = work->game;
     const DeviceGameRequest* request = work->request;
     std::string content_path = content_cache_source_file(&work->copy, 0) + work->inside;
+    if (request->file_only)
+    {
+        content_cache_mark_used(work->copy.path.c_str());
+        std::lock_guard<std::mutex> guard(game->lock);
+        game->status.content_path = content_path;
+        game->status.offline = work->offline;
+        return true;   // (not whole: its save wasn't looked for)
+    }
     char name[PATH_ROOM] = {};
     if (!content_archive_game_name(content_path.c_str(), name, sizeof(name)))
     {
@@ -655,7 +665,7 @@ static bool run_steps(DeviceGame* game)
         return finish(&work);
     }
     content_cache_mark_used(work.copy.path.c_str());
-    if (!gather_files(&work))
+    if (!work.request->file_only && !gather_files(&work))
     {
         if (game->cancel || !content_cache_source_ready(&work.before))
         {

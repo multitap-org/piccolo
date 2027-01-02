@@ -195,7 +195,7 @@ static bool guest_netplay_room(const App* app, GuestSessionMode mode, NetGuestNe
 static void guest_make_link(App* app, const NetGuestNetplayRoom* room)
 {
     guest_session_make_link(&app->guest.session, &app->net_service.access, guest_beacon_host(app),
-                            app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str(),
+                            app->files.marker_core_path.c_str(), app->files.played_content_path.c_str(),
                             room, !app->net.beacon_applied.empty(), SDL_GetTicks());
 }
 
@@ -283,7 +283,7 @@ void guest_update_locked(App* app)
     guest_lan_locked(app);
     GuestSession* session = &app->guest.session;
     NetAccess* access = &app->net_service.access;
-    bool same_game = guest_session_same_game(session, app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str());
+    bool same_game = guest_session_same_game(session, app->files.marker_core_path.c_str(), app->files.played_content_path.c_str());
     bool netplay = settings_get_bool(&app->settings, PICCOLO_EXPERIMENTAL_NETPLAY);
     if (session->live && (!game_running(app) || !same_game || guest_session_netplay_lost(session, netplay)))
     {
@@ -455,7 +455,7 @@ void guest_netplay_game_ending(App* app)
 void guest_netplay_follow(App* app)
 {
     const GuestSession* session = &app->guest.session;
-    bool same_game = guest_session_same_game(session, app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str());
+    bool same_game = guest_session_same_game(session, app->files.marker_core_path.c_str(), app->files.played_content_path.c_str());
     bool want = session->live && session->netplay && same_game && app->net.running && game_running(app) &&
                 app->second.session_made;
     if (want && !app->guest.netpacket_net)

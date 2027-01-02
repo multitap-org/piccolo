@@ -11,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "device_address.h"
 #include "device_pick.h"
 #include "host_fs.h"
 #include "net_device_info.h"
@@ -25,6 +26,7 @@
 #include "piccolo_version.h"
 #include "settings.h"
 
+#include "app_devices.h"
 #include "app_files.h"
 #include "app_net.h"
 #include "app_pair.h"
@@ -379,6 +381,16 @@ static void local_line(App* app, ShareTransferLine* line)
     line->rate_kbps = line_rate(app, 0x80000000u | op.id, done);   // (apart from the connection's ids)
 }
 
+// The device on the other side, by its key ("": not a paired one).
+static std::string connected_device(const NetShareLinkStatus* status)
+{
+    if (status->device < 0 || static_cast<size_t>(status->device) >= status->paired_devices.size())
+    {
+        return "";
+    }
+    return device_address_prefix(status->paired_devices[static_cast<size_t>(status->device)].key);
+}
+
 // FILE MANAGER, once per loop while the window is open, before drawing: the
 // folders, the changes' thread and the connection's answers go to the
 // browser (the window's clicks go out in file_manager_window_apply, after
@@ -401,11 +413,17 @@ void share_update(App* app, ShareTransferLine* line)
     {
         net_share_link_status(link, &app->share.status);
     }
+    if (app_devices_busy(app))
+    {
+        return;   // the connection is LOAD GAME's now: its listings and copies aren't ours to take
+    }
     bool connected = app->share.status.state == NetShareLinkState::ready &&
                      (app->share.status.caps & NET_CAP_SHARE) != 0;
-    if (connected != app->share.connected)
+    std::string device = connected ? connected_device(&app->share.status) : std::string();
+    if (connected != app->share.connected || device != app->share.connected_device)
     {
         app->share.connected = connected;
+        app->share.connected_device = device;
         if (!browser->right_here)
         {
             share_browser_reset_remote(browser);   // a new piccolo, or none: its side starts over

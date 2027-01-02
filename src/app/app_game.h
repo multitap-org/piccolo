@@ -9,6 +9,7 @@
 
 #include "core_catalog.h"
 #include "core_rewind.h"
+#include "core_session.h"
 #include "dvr_widget.h"
 #include "game_choice.h"
 #include "game_mode.h"
@@ -72,6 +73,7 @@ void app_game_ended(App* app);
 // Starting a game
 bool start_game(App* app, const FilePickerChoice* choice);
 void request_start(App* app, const char* core_path, const char* content_path);
+SavesScope saves_scope(const App* app);   // SCOPED SAVES, for the next start
 void app_open_file(void* data, const char* path);
 // LOAD GAME in `folder` ("": the first game folder) for the core at `core_path`,
 // which can't be changed there; its title ends with `title_end`. False, and not

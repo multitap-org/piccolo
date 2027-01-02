@@ -50,6 +50,7 @@
 #include "quick_menu.h"
 #include "remapper.h"
 #include "safe_start_window.h"
+#include "app_devices.h"
 #include "settings.h"
 #include "settings_error_window.h"
 #include "settings_window.h"
@@ -646,6 +647,11 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     frame->input_was_open = app->input_state.input_window.open;
     map_window_state(&view->map, &app->input_state.map_window, &app->strings, &app->files.layouts, frame->map_now);
 
+    view->device_game_shown = app_devices_window_open(app);
+    if (view->device_game_shown)
+    {
+        app_devices_window_state(app, &view->device_game);
+    }
     view->safe_start_shown = app->files.safe_start_open;
     if (view->safe_start_shown)
     {
@@ -1080,6 +1086,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     {
         save_settings(app);   // SETTINGS tab
         save_input_window_changes(app);
+    }
+    if (view->device_game_shown)
+    {
+        app_devices_window_apply(app, &actions->device_game);
     }
     if (view->safe_start_shown)
     {

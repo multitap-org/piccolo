@@ -5,6 +5,7 @@
 #include <cstring>
 #include <string>
 
+#include "bytes_text.h"
 #include "game_mode.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
@@ -193,7 +194,88 @@ static void size_steps_row(const SettingsUiContext* global, const SizeStepLabels
     settings_ui_row(&steps, key, nullptr);
 }
 
-static void draw_general(const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
+static void draw_cache_question(SettingsWindow* window, const SettingsUiContext* ui, const SettingsWindowNotes* notes,
+                                SettingsWindowAction* action)
+{
+    RetroUiModal modal = {};
+    modal.id = "clear_cache";
+    modal.title = piccolo_text(ui->strings, Str::cache_clear_title);
+    modal.width_share = RETRO_UI_MODAL_SHARE;
+    if (!retro_ui_begin_modal(&modal, window->cache_clear_open))
+    {
+        return;
+    }
+    char size[32] = {};
+    bytes_text(notes->cache_bytes, size, sizeof(size));
+    char question[512] = {};
+    std::snprintf(question, sizeof(question), piccolo_text(ui->strings, Str::cache_clear_question), size);
+    retro_ui_text_wrapped(question);
+    if (notes->cache_game_running)
+    {
+        retro_ui_text_wrapped(piccolo_text(ui->strings, Str::cache_clear_running));
+    }
+    retro_ui_spacing();
+    RetroUiModalButton buttons[2] = {};
+    buttons[0].id = "clear";
+    buttons[0].label = piccolo_text(ui->strings, Str::cache_clear);
+    buttons[1].id = "cancel";
+    buttons[1].label = piccolo_text(ui->strings, Str::share_cancel);
+    int32_t pressed = retro_ui_answer_buttons(buttons, 2);
+    action->clear_cache = pressed == 0;
+    if (pressed >= 0 || retro_ui_modal_escape_pressed())
+    {
+        window->cache_clear_open = false;
+        retro_ui_close_modal();
+    }
+    retro_ui_end_modal();
+}
+
+// GAME CACHE (Andrés, 2027-01-01): games of other devices, and what comes out
+// of archives: SIZE LIMIT, how full it is, CLEAR.
+static void draw_cache(SettingsWindow* window, const SettingsUiContext* ui, const SettingsWindowNotes* notes,
+                       SettingsWindowAction* action)
+{
+    if (!settings_ui_section("cache", piccolo_text(ui->strings, Str::section_cache), nullptr, false))
+    {
+        return;
+    }
+    settings_ui_row(ui, PICCOLO_CACHE_LIMIT, nullptr);
+    if (settings_ui_unseen())
+    {
+        return;
+    }
+    const char* help = piccolo_text(ui->strings, Str::setting_cache_help);
+    RetroUiRow use = {};
+    use.id = "cache_in_use";
+    retro_ui_row_begin(&use);
+    retro_ui_label(piccolo_text(ui->strings, Str::cache_in_use));
+    settings_ui_to_value_column(ui);
+    if (notes->cache_known)
+    {
+        char size[32] = {};
+        bytes_text(notes->cache_bytes, size, sizeof(size));
+        retro_ui_dim_text(size, help);
+    }
+    else
+    {
+        retro_ui_dim_text(piccolo_text(ui->strings, Str::cache_counting), help);
+    }
+    retro_ui_row_end(&use);
+    double limit = static_cast<double>(piccolo_settings_cache_limit(ui->settings));
+    double share = notes->cache_known ? static_cast<double>(notes->cache_bytes) / limit : 0.0;
+    retro_ui_progress_bar(static_cast<float>(share < 1.0 ? share : 1.0));
+    settings_ui_to_value_column(ui);
+    retro_ui_begin_disabled(!notes->cache_can_clear);
+    if (retro_ui_button(piccolo_text(ui->strings, Str::cache_clear)))
+    {
+        window->cache_clear_open = true;
+    }
+    retro_ui_end_disabled();
+    retro_ui_item_tooltip(help);
+    draw_cache_question(window, ui, notes, action);
+}
+
+static void draw_general(SettingsWindow* window, const SettingsUiContext* ui, const SettingsWindowState* state, SettingsWindowAction* action)
 {
     settings_ui_row(ui, PICCOLO_LANGUAGE, nullptr);
     settings_ui_row(ui, PICCOLO_PAUSE_IN_MENU, nullptr);
@@ -247,6 +329,7 @@ static void draw_general(const SettingsUiContext* ui, const SettingsWindowState*
             retro_ui_dim_text(piccolo_text(ui->strings, Str::folders_next_game), nullptr);
         }
     }
+    draw_cache(window, ui, &state->notes, action);
     draw_rewind(ui, state, action);
     // LOGGING (Andrés, 2026-12-16): closed until opened, at the end.
     if (settings_ui_section("logging", piccolo_text(ui->strings, Str::section_logging), nullptr, false))
@@ -841,7 +924,7 @@ static void draw_page(SettingsWindow* window, NetWindow* network_window, const S
     switch (window->page)
     {
         case SettingsPage::general:
-            draw_general(ui, state, action);
+            draw_general(window, ui, state, action);
             break;
         case SettingsPage::interface:
             draw_interface(window, ui, state, action);

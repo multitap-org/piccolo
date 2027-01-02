@@ -35,6 +35,7 @@
 #include "settings.h"
 
 #include "app_background.h"
+#include "app_cache.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_net.h"
@@ -241,6 +242,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
     settings_rewind_notes(app);
     notes.rewind_note = app->settings_state.rewind_note;
     notes.rewind_memory = app->settings_state.rewind_memory;
+    app_cache_notes(app, &notes);
     // MEASURE AGAIN: while AUTO decides for the running game.
     notes.rewind_can_measure = rewind_measure_possible(app);
     Str game_mode = Str::game_mode_off;
@@ -370,6 +372,10 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
     if (action->rewind_measure_again)
     {
         rewind_measure_start(app);
+    }
+    if (action->clear_cache)
+    {
+        app_cache_clear(app);
     }
     if (action->save_theme)
     {

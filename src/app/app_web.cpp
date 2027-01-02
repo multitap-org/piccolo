@@ -499,7 +499,7 @@ void app_web_press(App* app, UiActions* actions)
 static void follow_join(App* app)
 {
     WebShell* shell = &app->web.shell;
-    if (shell->join_link.empty() || app->game.has_pending_start || app->files.safe_start_open)
+    if (shell->join_link.empty() || app->game.has_pending_start || app->devices.waiting || app->files.safe_start_open)
     {
         return;
     }

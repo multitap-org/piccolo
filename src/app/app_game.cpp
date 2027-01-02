@@ -30,6 +30,8 @@
 #include "settings.h"
 #include "ui_mode.h"
 
+#include "app_cache.h"
+#include "app_devices.h"
 #include "app_files.h"
 #include "app_guest.h"
 #include "app_join.h"
@@ -174,7 +176,7 @@ void app_game_ended(App* app)
 }
 
 // SCOPED SAVES, read at each start: a change counts from the next game.
-static SavesScope saves_scope(const App* app)
+SavesScope saves_scope(const App* app)
 {
     const char* value = settings_get(&app->settings, PICCOLO_SAVES_SCOPE, nullptr);
     if (value != nullptr && std::strcmp(value, "off") == 0)
@@ -217,11 +219,6 @@ static void plug_port_devices(App* app)
 
 // --- Starting a game --------------------------------------------------------
 
-// Files extracted from zip / 7z archives (content_cache.h) are kept up to
-// this much: room for several disc images, small next to what the games
-// themselves take. Trimmed after each game starts.
-constexpr uint64_t PICCOLO_CONTENT_CACHE_MAX_BYTES = 4ull * 1024ull * 1024ull * 1024ull;
-
 // True if the game started (false also when it waits for SAFE START).
 bool start_game(App* app, const FilePickerChoice* choice)
 {
@@ -260,7 +257,12 @@ bool start_game(App* app, const FilePickerChoice* choice)
     // Who plays here, for cores that name the console after its player
     // (melonDS DS: also its MAC address, so linked consoles tell each other apart).
     std::snprintf(app->session.username, sizeof(app->session.username), "%s", app_user_name(app));
-    bool started = core_session_start(&app->session, &app->shell, choice->core_path, choice->content_path);
+    app_cache_wait(app);
+    // A game of another device: its copy here, in place of its address.
+    app->files.played_content_path = app_devices_file(app, choice->content_path);
+    std::snprintf(app->session.own_folder, sizeof(app->session.own_folder), "%s",
+                  app_devices_own_folder(app, choice->content_path));
+    bool started = core_session_start(&app->session, &app->shell, choice->core_path, app->files.played_content_path.c_str());
     update_settings_context(app);
     // Its save file there but unreadable (permissions): the game runs as new
     // and the host never writes over the file this session; said below.
@@ -308,10 +310,10 @@ bool start_game(App* app, const FilePickerChoice* choice)
         }
         save_last_used(app);
         remember_recent(app, choice->core_path, choice->content_path);
-        // Files extracted from archives: keep the cache bounded, never
-        // touching the game that just started.
+        // Files extracted from archives and games of other devices: GAME
+        // CACHE's SIZE LIMIT, never touching the game that just started.
         std::vector<std::string> open_games = {app->session.host->content_path};
-        content_cache_trim(app->session.cache_directory, PICCOLO_CONTENT_CACHE_MAX_BYTES, &open_games);
+        content_cache_trim(app->session.cache_directory, piccolo_settings_cache_limit(&app->settings), &open_games);
     }
     report_session(app, started, false);   // "Running ..." isn't news: the game shows
     return started;

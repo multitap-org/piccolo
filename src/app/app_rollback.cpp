@@ -94,7 +94,7 @@ bool app_rollback_cable_offered(App* app)
 void app_rollback_search_folders(const App* app, std::vector<std::string>* folders)
 {
     piccolo_settings_game_folders(&app->settings, folders);
-    std::string running = content_file(app->files.marker_content_path.c_str());
+    std::string running = content_file(app->files.played_content_path.c_str());
     size_t name = running.size() - std::strlen(host_fs_file_name(running.c_str()));
     if (name > 1)
     {
@@ -176,7 +176,7 @@ static void follow_wanted_game(App* app, uint64_t now_ms)
     }
     if (finder->state == GameFinderState::idle || !net_guest_game_same(&finder->wanted, wanted))
     {
-        std::vector<std::string> files = {app->files.marker_content_path};
+        std::vector<std::string> files = {app->files.played_content_path};
         std::vector<std::string> folders;
         app_rollback_search_folders(app, &folders);
         game_finder_start(finder, wanted, &files, &folders, app->session.cache_directory);

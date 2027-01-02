@@ -16,6 +16,7 @@
 
 #include "content_cache.h"
 #include "device_address.h"
+#include "device_browse.h"
 #include "device_game.h"
 #include "host_fs.h"
 #include "test_check.h"
@@ -113,6 +114,7 @@ struct Fixture
     std::string saves;
     FakeDevice  deck;
     FakeDevice  nas;
+    bool        file_only = false;   // DeviceGameRequest::file_only for the next play
     DeviceGame  game;
 };
 
@@ -135,13 +137,19 @@ static std::string read(const std::string& path)
     return text;
 }
 
-static void begin(Fixture* fixture, FakeDevice* device, const char* path, bool without_save)
+static DeviceGameSource source_of(FakeDevice* device)
 {
     DeviceGameSource source;
     source.user = device;
     source.connect = fake_connect;
     source.list = fake_list;
     source.get = fake_get;
+    return source;
+}
+
+static void begin(Fixture* fixture, FakeDevice* device, const char* path, bool without_save)
+{
+    DeviceGameSource source = source_of(device);
     DeviceGameRequest request;
     request.address = device_address_make(device->key, path);
     request.device_name = device == &fixture->deck ? "Steam Deck" : "NAS";
@@ -152,6 +160,7 @@ static void begin(Fixture* fixture, FakeDevice* device, const char* path, bool w
     request.saves_folder = "mGBA";
     request.saves_record = fixture->base + "/device_saves.cfg";
     request.without_save = without_save;
+    request.file_only = fixture->file_only;
     device->got.clear();
     device_game_start(&fixture->game, &source, &request);
 }
@@ -399,6 +408,72 @@ static void test_limit(Fixture* fixture)
           "limit: no save goes with the cache");
 }
 
+// An archive, before its game is picked: its file only, and its save when the game starts.
+static void test_file_only(Fixture* fixture)
+{
+    put(fixture->nas.root + "/ROMS/gba/Pack.zip", "ZIP", 1700000000);
+    put(fixture->nas.root + "/SAVES/mGBA/Inner.srm", "INNER SAVE", 1700000000);
+    fixture->file_only = true;
+    DeviceGameStatus look = play(fixture, &fixture->nas, "ROMS/gba/Pack.zip", false);
+    fixture->file_only = false;
+    check(ready(&look) && ends_with(look.content_path, "/gba/Pack.zip") && read(look.content_path) == "ZIP",
+          "file only: the archive is here");
+    fixture->nas.connection = DeviceGameAnswer::away;
+    DeviceGameStatus away = play(fixture, &fixture->nas, "ROMS/gba/Pack.zip#Inner.gba", false);
+    check(failed(&away, DeviceGameFailure::away), "file only: its game doesn't start yet without the device (its save)");
+    fixture->nas.connection = DeviceGameAnswer::ok;
+    DeviceGameStatus started = play(fixture, &fixture->nas, "ROMS/gba/Pack.zip#Inner.gba", false);
+    check(ready(&started) && started.content_path == look.content_path + "#Inner.gba" &&
+              !got(&fixture->nas, "ROMS/gba/Pack.zip") && read(fixture->saves + "/mGBA/Inner.srm") == "INNER SAVE",
+          "file only: its game starts from it, with its save");
+}
+
+static DeviceBrowseStatus look_at(DeviceBrowse* browse, FakeDevice* device, const std::string& address)
+{
+    DeviceGameSource source = source_of(device);
+    device_browse_start(browse, &source, address.c_str());
+    DeviceBrowseStatus status;
+    for (int i = 0; i < 5000 && status.step != DeviceBrowseStep::done && status.step != DeviceBrowseStep::failed; i++)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        device_browse_take(browse, &status);
+    }
+    return status;
+}
+
+// LOAD GAME's look at a device's folders (device_browse.h).
+static void test_browse(Fixture* fixture)
+{
+    DeviceBrowse browse;
+    std::string device = device_address_prefix(fixture->nas.key);
+    device.pop_back();   // the device alone
+    DeviceBrowseStatus roots = look_at(&browse, &fixture->nas, device);
+    check(roots.step == DeviceBrowseStep::done && roots.address == device && roots.entries.size() == 2,
+          "browse: the device alone is its shared folders");
+    DeviceBrowseStatus again;
+    device_browse_take(&browse, &again);
+    check(again.step == DeviceBrowseStep::idle && again.entries.empty(), "browse: a folder is given once");
+    DeviceBrowseStatus games = look_at(&browse, &fixture->nas, device + "/ROMS/gba");
+    bool seen = false;
+    for (size_t i = 0; i < games.entries.size(); i++)
+    {
+        seen = seen || games.entries[i].name == "Pack.zip";
+    }
+    check(games.step == DeviceBrowseStep::done && seen, "browse: a folder's files");
+    DeviceBrowseStatus none = look_at(&browse, &fixture->nas, device + "/ROMS/nothing");
+    check(none.step == DeviceBrowseStep::failed && none.answer == DeviceGameAnswer::not_found, "browse: a folder that isn't there");
+    fixture->nas.connection = DeviceGameAnswer::away;
+    DeviceBrowseStatus away = look_at(&browse, &fixture->nas, device);
+    check(away.step == DeviceBrowseStep::failed && away.answer == DeviceGameAnswer::away, "browse: the device is away");
+    fixture->nas.connection = DeviceGameAnswer::ok;
+    device_browse_stop(&browse);
+    uint8_t key[NET_KEY_SIZE] = {};
+    std::string path;
+    check(device_address_key(device.c_str(), key) && std::memcmp(key, fixture->nas.key, NET_KEY_SIZE) == 0 &&
+              !device_address_split(device.c_str(), key, &path) && !device_address_key("device:", key),
+          "address: a device alone has a key and no path");
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -418,6 +493,8 @@ int main(int argc, char** argv)
     test_many_files(fixture);
     test_save_fails(fixture);
     test_two_devices(fixture);
+    test_file_only(fixture);
+    test_browse(fixture);
     test_limit(fixture);
     device_game_stop(&fixture->game);
     delete fixture;

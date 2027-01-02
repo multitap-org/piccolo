@@ -178,6 +178,14 @@ static const SettingEnumValue REWIND_MEMORY_VALUES[] = {
 };
 constexpr uint32_t REWIND_MEMORY_COUNT = sizeof(REWIND_MEMORY_VALUES) / sizeof(REWIND_MEMORY_VALUES[0]);
 
+// GB.
+static const SettingEnumValue CACHE_LIMIT_VALUES[] = {
+    {"2", text_id(Str::value_cache_2)},   {"4", text_id(Str::value_cache_4)},   {"8", text_id(Str::value_cache_8)},
+    {"16", text_id(Str::value_cache_16)}, {"32", text_id(Str::value_cache_32)}, {"64", text_id(Str::value_cache_64)},
+};
+constexpr uint32_t CACHE_LIMIT_COUNT = sizeof(CACHE_LIMIT_VALUES) / sizeof(CACHE_LIMIT_VALUES[0]);
+static const uint64_t CACHE_LIMIT_GIGABYTES[CACHE_LIMIT_COUNT] = {2, 4, 8, 16, 32, 64};   // the same, in order
+
 static const SettingEnumValue REWIND_KNOWN_VALUES[] = {
     {"auto", text_id(Str::value_rewind_auto)},
     {"scrub", text_id(Str::value_rewind_scrub)},
@@ -534,6 +542,9 @@ static const SettingDescriptor SETTINGS[] = {
      .help = text_id(Str::setting_path_states_help)},
     {.key = PICCOLO_PATH_SCREENSHOTS, .type = SettingType::path, .default_value = "",
      .label = text_id(Str::setting_path_screenshots), .help = text_id(Str::setting_path_screenshots_help)},
+    {.key = PICCOLO_CACHE_LIMIT, .type = SettingType::enumeration, .default_value = "8",
+     .values = CACHE_LIMIT_VALUES, .value_count = CACHE_LIMIT_COUNT, .label = text_id(Str::setting_cache_limit),
+     .help = text_id(Str::setting_cache_help)},
     {.key = PICCOLO_CORE_SERVER, .type = SettingType::text, .default_value = "https://cores.get-piccolo.app",
      .label = text_id(Str::setting_core_server), .help = text_id(Str::setting_core_server_help)},
     {.key = PICCOLO_CORE_SERVER_INSECURE, .type = SettingType::boolean, .default_value = "false",
@@ -1243,7 +1254,12 @@ void piccolo_settings_audio(const Settings* settings, AudioOutputConfig* config)
     config->quality = QUALITIES[settings_get_enum(settings, PICCOLO_AUDIO_QUALITY)];
 }
 
-// --- Game folders and language ----------------------------------------------
+// --- The cache, game folders and language ------------------------------------
+
+uint64_t piccolo_settings_cache_limit(const Settings* settings)
+{
+    return CACHE_LIMIT_GIGABYTES[settings_get_enum(settings, PICCOLO_CACHE_LIMIT)] * 1024ull * 1024ull * 1024ull;
+}
 
 void piccolo_settings_game_folders(const Settings* settings, std::vector<std::string>* folders)
 {

@@ -51,6 +51,7 @@ enum class UiLayer
     input,             // SETTINGS > INPUT
     map_controller,    // MAP CONTROLLER
     safe_start,        // SAFE START (after a crash, before the game starts)
+    device_game,       // a game of another device on its way here, or why it can't start (device_game_window.h)
     debug,             // the debug window
     pad_editor,        // the on-screen pad's EDIT LAYOUT (drawn by the overlay)
     choose_shader,     // GAME > PICTURE > PRESET > CHOOSE: the shader picker
