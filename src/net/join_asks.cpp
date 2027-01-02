@@ -2,7 +2,6 @@
 
 #include "join_asks.h"
 
-#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -93,11 +92,6 @@ static double left_seconds(const JoinAsk* ask, double now)
 float join_asks_bar(const JoinAsk* ask, double now)
 {
     return static_cast<float>(left_seconds(ask, now) / NET_ACCESS_ASK_SECONDS);
-}
-
-uint32_t join_asks_seconds_left(const JoinAsk* ask, double now)
-{
-    return static_cast<uint32_t>(std::ceil(left_seconds(ask, now)));
 }
 
 float join_asks_hold_fill(const JoinAsks* asks, uint64_t now_ms)

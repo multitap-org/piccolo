@@ -131,6 +131,7 @@ int main(int argc, char** argv)
     host_fs_make_directories(cache.c_str());
 
     GameFinder finder;
+    check(!game_finder_busy(&finder), "nothing searched yet: the cache may be cleared");
     std::vector<std::string> none;
     std::vector<std::string> folders = {scratch + "/not there", games};
     NetGuestGame wanted = game_of(&red, "Red Version");
@@ -139,6 +140,16 @@ int main(int argc, char** argv)
     wait_for(&finder);
     check(finder.state == GameFinderState::found && finder.path == games + "/Game Boy/R/named otherwise.bin",
           "a game is found by what it is, whatever its name");
+    check(!game_finder_busy(&finder), "a search that ended isn't busy");
+
+    // Its worker may be writing in the cache from the start to `done`, and not
+    // after, even while nobody takes the answer.
+    finder.state = GameFinderState::searching;
+    finder.done = false;
+    check(game_finder_busy(&finder), "a search going on is busy");
+    finder.done = true;
+    check(!game_finder_busy(&finder), "...and one that ended with its answer still to be taken isn't");
+    finder.state = GameFinderState::found;
 
     wanted = game_of(&green, "Green Version");
     game_finder_start(&finder, &wanted, &none, &folders, cache.c_str());

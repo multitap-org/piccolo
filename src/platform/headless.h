@@ -2,7 +2,7 @@
 
 // HEADLESS MODE (Andrés, 2026-11-20): the game is played on other devices.
 // piccolo's window goes away while it keeps running for their streams (when,
-// and for which consoles: headless_follow, app_net_remote.cpp):
+// and for which consoles: headless_follow, app_headless.cpp):
 // the window is hidden and a tray icon (SHOW PICCOLO, PLAY HERE AGAIN) brings
 // it back. Where there's no tray (GNOME without the AppIndicator extension,
 // for one) the window is minimized instead, so the taskbar brings it back.

@@ -120,7 +120,7 @@ struct DeviceGameStatus
     // ready:
     std::string              content_path;   // what the core is given (into an archive too)
     std::string              own_folder;     // device_saves_folder: for its saves and states
-    bool                     offline = false;      // started from the cache, the device wasn't asked
+    bool                     offline = false;      // started from the cache: the device is away, or has it no more
     bool                     save_copied = false;
 };
 

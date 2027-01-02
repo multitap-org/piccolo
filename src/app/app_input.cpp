@@ -1358,9 +1358,10 @@ void app_handle_events(App* app)
             if (game_running(app))
             {
                 // Android may kill piccolo back there without a quit: the
-                // game saved, and that end counts as a proper one (no SAFE
-                // START, the AUTO state loads next time).
-                save_state_on_exit(app);
+                // game saved (and again while it goes on: background_follow),
+                // and that end counts as a proper one (no SAFE START, the
+                // AUTO state loads next time).
+                save_game_behind(app);
                 remove_running_marker(app);
             }
         }

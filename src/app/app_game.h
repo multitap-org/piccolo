@@ -75,12 +75,12 @@ bool start_game(App* app, const FilePickerChoice* choice);
 void request_start(App* app, const char* core_path, const char* content_path);
 SavesScope saves_scope(const App* app);   // SCOPED SAVES, for the next start
 void app_open_file(void* data, const char* path);
-// LOAD GAME in `folder` ("": the first game folder) for the core at `core_path`,
-// which can't be changed there; its title ends with `title_end`. False, and not
-// open, when that core isn't in the catalog.
 // Reads the cores' folder again. Always this, never core_catalog_scan alone:
 // LOAD GAME may be open, and keeps its core through the new order.
 void app_scan_cores(App* app);
+// LOAD GAME in `folder` ("": the first game folder) for the core at `core_path`,
+// which can't be changed there; its title ends with `title_end`. False, and not
+// open, when that core isn't in the catalog.
 bool app_open_locked_picker(App* app, const char* folder, const char* core_path, const char* title_end);
 
 bool soft_reset(App* app);

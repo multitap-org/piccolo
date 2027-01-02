@@ -14,6 +14,7 @@
 #include "core_catalog.h"
 #include "device_address.h"
 #include "device_pick.h"
+#include "device_saves.h"
 #include "host_fs.h"
 #include "net_device_info.h"
 #include "net_share.h"
@@ -39,7 +40,8 @@
 // on FILE MANAGER's own side): the game folders, SAVES, STATES and
 // SCREENSHOTS as the settings say now, and CONFIG, the settings folder
 // without what belongs to this device (Andrés, 2026-11-25): the global
-// settings, the recent games and this machine's own files (multitap-net
+// settings, the recent games, whose save each one is (another device's record
+// would send games to other saves) and this machine's own files (multitap-net
 // refuses the identity, the paired devices and cache/ itself). No RECORDINGS
 // folder yet: piccolo has none of its own.
 void share_folder_paths(const App* app, NetShareFolderPaths* paths)
@@ -52,7 +54,7 @@ void share_folder_paths(const App* app, NetShareFolderPaths* paths)
     paths->config = app->paths.settings;
     paths->config_refused = {"piccolo.cfg",        "recent.cfg",      "last_used.cfg",   "imgui.ini",   "continue.cfg",
                              "audio_latency.cfg",  "build_proof.cfg", "build_proof.cfg.sig", "running.cfg",
-                             "frame_delay.cfg"};
+                             "frame_delay.cfg",    DEVICE_SAVES_FILE};
     // The settings hold the identity and the pairings; the cores and the
     // folder with it all are found by path too: nobody renames or deletes them,
     // even when they are inside a folder of games.

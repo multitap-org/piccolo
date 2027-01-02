@@ -149,9 +149,38 @@ static void test_folders(const std::string* scratch)
     check(folder_of(path, first).empty(), "folder: also the ordinary one");
     DeviceSavesGame other_core = other;
     other_core.core = "SameBoy";
-    check(folder_of(path, other_core).empty(), "folder: each core has its own saves");
+    check(folder_of(path, other_core) == own, "folder: another core keeps the game's folder");
+    DeviceSavesGame moved = saves_game("device:ee/x/Tetris.gb", "Tetris", "4444", "Phone");
+    moved.core = "mGBA";
+    check(folder_of(path, moved) == own, "folder: the same game elsewhere too, by its content");
+    DeviceSavesGame new_core = saves_game("device:ee/y/Tetris.gb", "Tetris", "7777", "Phone");
+    new_core.core = "VBA-M";
+    check(folder_of(path, new_core) == "Phone", "folder: a different game has its own with any core");
     DeviceSavesGame nameless = saves_game("device:dd/x/Tetris.gb", "Tetris", "6666", " .. ");
     check(folder_of(path, nameless) == "Device", "folder: a name that can't be a folder's");
+
+    // A name with a space first is written without it, and is still its own.
+    DeviceSavesGame spaced = saves_game("device:aa/ROMS/ Golf.gb", " Golf", "1", "Living room");
+    DeviceSavesGame spaced_other = saves_game("device:cc/ROMS/ Golf.gb", " Golf", "2", "NAS");
+    check(folder_of(path, spaced).empty() && folder_of(path, spaced_other) == "NAS" && folder_of(path, spaced_other) == "NAS",
+          "folder: a name that starts with a space");
+
+    // Records of before, made for each core alone: each stays as it is, and a
+    // game never gets the folder another one has with that core.
+    std::string old_path = *scratch + "/old_saves.cfg";
+    const char* old_records = "[A/device:aa/Tetris.gb]\ncore = A\nname = Tetris\ncontent = 1\nfolder = \n\n"
+                              "[A/device:bb/Tetris.gb]\ncore = A\nname = Tetris\ncontent = 2\nfolder = PC\n\n"
+                              "[B/device:bb/Tetris.gb]\ncore = B\nname = Tetris\ncontent = 2\nfolder = \n";
+    host_fs_write_file(old_path.c_str(), old_records, std::strlen(old_records));
+    DeviceSavesGame old_game = saves_game("device:bb/Tetris.gb", "Tetris", "2", "PC");
+    old_game.core = "A";
+    check(folder_of(old_path, old_game) == "PC", "old records: kept with one core");
+    old_game.core = "B";
+    check(folder_of(old_path, old_game).empty(), "old records: and with the other");
+    old_game.address = "device:aa/Tetris.gb";
+    old_game.content = "1";
+    old_game.device_name = "Phone";
+    check(folder_of(old_path, old_game) == "Phone", "old records: the folder another game has with that core isn't taken");
 
     // A record that is there but can't be read (a folder in its place): no
     // folder is guessed, and it isn't replaced.

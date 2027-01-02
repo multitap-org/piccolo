@@ -45,6 +45,7 @@ struct AppDevices
 
     // The last one that came whole: what its address is here.
     std::string      here_address;
+    std::string      here_core;            // the core it came for: its save and own folder are this one's
     std::string      here_path;
     std::string      here_folder;          // its own folder for saves and states ("": none)
     std::string      here_device_name;

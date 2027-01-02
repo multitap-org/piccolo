@@ -88,9 +88,6 @@ void continue_order_select(std::vector<uint32_t>* order, size_t position);
 // shelf): 0 when there is nothing but the card.
 uint32_t continue_shelf_pages(size_t order_size);
 
-// The record is the game at the top of RECENT (nullptr: RECENT is empty).
-bool continue_record_matches(const ContinueRecord* record, const RecentGame* top);
-
 // The files on disk now (seconds since 1970; 0 = not there).
 struct ContinueFiles
 {
@@ -132,8 +129,8 @@ struct ContinueChoice
     ContinueReason reason = ContinueReason::none;
 };
 
-// Which card, if any: the record must be the top of RECENT (`matches`).
-ContinueChoice continue_card_pick(const ContinueRecord* record, bool matches, const ContinueFiles* files);
+// The card of a game with a record.
+ContinueChoice continue_card_pick(const ContinueRecord* record, const ContinueFiles* files);
 
 // A local date and time, broken down (the caller converts: SDL_TimeToDateTime).
 struct ContinueDate

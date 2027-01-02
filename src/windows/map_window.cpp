@@ -648,7 +648,6 @@ static void draw_page_buttons(const MapWindow* window, const MapButton* buttons,
     float window_width = 0.0f;
     float window_height = 0.0f;
     retro_ui_window_size(&window_width, &window_height);
-    draw_page_indicator(window, window_height - retro_ui_font_size() - retro_ui_modal_buttons_height(count));
     char labels[MAP_BUTTONS_MAX][128] = {};
     RetroUiModalButton shown[MAP_BUTTONS_MAX] = {};
     for (uint32_t i = 0; i < count; i++)
@@ -666,6 +665,7 @@ static void draw_page_buttons(const MapWindow* window, const MapButton* buttons,
         shown[i].enabled = buttons[i].enabled;
         shown[i].help = buttons[i].help;
     }
+    draw_page_indicator(window, window_height - retro_ui_font_size() - retro_ui_modal_buttons_height(shown, count));
     int32_t pressed = retro_ui_modal_buttons(shown, count);
     if (pressed >= 0)
     {
@@ -1326,7 +1326,6 @@ void map_window_apply(MapWindow* window, const MapWindowAction* action, InputSys
             if (back == MapStage::intro_interface)
             {
                 window->roles_done = false;
-                window->shoulders_mapped = false;
                 start_mapper(window, input, layouts, now_ms, false);   // STEP 3 again, on the mapping it has now
             }
             else

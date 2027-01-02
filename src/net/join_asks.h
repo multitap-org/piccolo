@@ -48,8 +48,7 @@ const JoinAsk* join_asks_card(const JoinAsks* asks);
 // was held long enough: `accepted` is the card's ask (answer it under the
 // lock: net_access_guest_answer).
 bool join_asks_hold(JoinAsks* asks, bool in_game, bool held, uint64_t now_ms, JoinAsk* accepted);
-// The card's countdown: what is left of NET_ACCESS_ASK_SECONDS (1..0), in
-// whole seconds (rounded up), and START's fill (0..1).
-float    join_asks_bar(const JoinAsk* ask, double now);
-uint32_t join_asks_seconds_left(const JoinAsk* ask, double now);
-float    join_asks_hold_fill(const JoinAsks* asks, uint64_t now_ms);
+// The card's countdown: what is left of NET_ACCESS_ASK_SECONDS (1..0), and
+// START's fill (0..1).
+float join_asks_bar(const JoinAsk* ask, double now);
+float join_asks_hold_fill(const JoinAsks* asks, uint64_t now_ms);

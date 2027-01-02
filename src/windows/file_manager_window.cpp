@@ -1362,6 +1362,64 @@ static void apply_pane(ShareBrowser* browser, bool remote, const FileManagerWind
     }
 }
 
+// The entries FILTER hides aren't picked (as LOAD GAME lets a hidden file go):
+// what acts on the picked ones never takes one that doesn't show. Shift's range
+// goes over them, and the text may be typed after the picks.
+static void unpick_hidden(ShareBrowser* browser, bool remote, const FileManagerFilter* filter,
+                          const NetShareFolders* local_folders)
+{
+    const SharePane* pane = remote ? &browser->remote : &browser->local;
+    if (filter->text[0] == '\0' || filter->path != pane->path)
+    {
+        return;   // (a text of another folder: emptied when this one is drawn)
+    }
+    std::vector<int32_t> shown;   // the picked ones that show, the one clicked last at the end
+    bool hidden = false;
+    bool last_shown = false;
+    for (size_t i = 0; i < pane->entries.size(); i++)
+    {
+        int32_t index = static_cast<int32_t>(i);
+        if (!entry_picked(pane, i))
+        {
+            continue;
+        }
+        if (!file_name_matches(pane->entries[i].name.c_str(), filter->text))
+        {
+            hidden = true;
+        }
+        else if (index == pane->selected)
+        {
+            last_shown = true;
+        }
+        else
+        {
+            shown.push_back(index);
+        }
+    }
+    if (!hidden)
+    {
+        return;
+    }
+    if (last_shown)
+    {
+        shown.push_back(pane->selected);
+    }
+    // Picked again without them. The saves and states are looked up for the
+    // last one only, so a long range doesn't list SAVES once per file.
+    bool focus_remote = browser->focus_remote;
+    ShareCompanions companions = browser->companions;
+    share_browser_select(browser, remote, -1, nullptr);
+    for (size_t i = 0; i < shown.size(); i++)
+    {
+        share_browser_pick(browser, remote, shown[i], SharePickMode::toggle, i + 1 == shown.size() ? local_folders : nullptr);
+    }
+    share_browser_set_focus(browser, focus_remote);
+    if (companions.remote != remote)
+    {
+        browser->companions = companions;   // the other pane's game keeps its own
+    }
+}
+
 // The right pane's device combo: THIS PICCOLO, or a piccolo to connect to.
 // Returns what app_ui.cpp does itself (TOOLS > PAIR for one not paired).
 static FileManagerWindowRequest apply_device(FileManagerWindow* window, ShareBrowser* browser,
@@ -1419,6 +1477,8 @@ FileManagerWindowRequest file_manager_window_apply(FileManagerWindow* window, Sh
     }
     apply_pane(browser, false, &action->local, local_folders);
     apply_pane(browser, true, &action->remote, local_folders);
+    unpick_hidden(browser, false, &window->filter_local, local_folders);
+    unpick_hidden(browser, true, &window->filter_remote, local_folders);
     if (action->switch_focus)
     {
         share_browser_set_focus(browser, !browser->focus_remote);

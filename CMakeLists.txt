@@ -744,8 +744,10 @@ if(MULTITAP_BUILD_TESTS)
     # A link console played on a device away (link_away.h): CONNECTING first, back at once, called off, a pulse.
     piccolo_add_test(link_away SOURCES tests/link_away_test.cpp src/net/link_away.cpp LIBS frontend_common_core
                      PASS "link away: all checks passed")
-    # A link console's SRAM (link_saves.h): own folder for the same game, the game's save for another.
-    piccolo_add_test(link_saves SOURCES tests/link_saves_test.cpp src/settings/link_saves.cpp PASS "link saves: all checks passed")
+    # A link console's save (link_saves.h): own folder for the same game, the game's save for another, the old one brought.
+    piccolo_add_test(link_saves SOURCES tests/link_saves_test.cpp src/settings/link_saves.cpp src/net/device_saves.cpp
+                     LIBS frontend_libretro frontend_net host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/link_saves_test"
+                     PASS "link saves: all checks passed")
     # The link request card (link_request.h): 3 s of tries, P1's START held, once a minute, CANCEL silences.
     piccolo_add_test(link_request SOURCES tests/link_request_test.cpp src/input/link_request.cpp LIBS frontend_common_core
                      PASS "link request: all checks passed")

@@ -1,7 +1,6 @@
 // Checks MACRO CREATOR's step actions (macro_steps.h) with no window: + STEP
-// and + PAUSE right after a step (or at the start, or the end), DELETE, MOVE
-// up and down (not past the ends), FRAMES kept to 1 .. the most, and where
-// the selection goes after a DELETE.
+// and + PAUSE right after a step (or at the start, or the end), DELETE,
+// FRAMES kept to 1 .. the most, and where the selection goes after a DELETE.
 //
 // Exit code 0 = all checks passed. Each failure is printed.
 
@@ -34,16 +33,12 @@ int main()
     macro_steps_set_lengths(&steps, true, 1);
     check(steps[1].frames == 1 && steps[3].frames == 1 && steps[0].buttons == 1, "lengths: ALL PAUSES: 1 FRAME");
     steps = {step(1, 4), step(2, 4), step(4, 4)};
-    check(macro_steps_move(&steps, 0, true) == 0 && steps[0].buttons == 1, "move: the first doesn't go up");
-    check(macro_steps_move(&steps, 0, false) == 1 && steps[0].buttons == 2 && steps[1].buttons == 1, "move: down one");
-    check(macro_steps_move(&steps, 2, false) == 2, "move: the last doesn't go down");
-    check(macro_steps_move(&steps, 2, true) == 1 && steps[1].buttons == 4, "move: up one");
     macro_steps_set_frames(&steps, 0, 0, 9999);
     check(steps[0].frames == 1, "frames: at least 1");
     macro_steps_set_frames(&steps, 0, 20000, 9999);
     check(steps[0].frames == 9999, "frames: at most the limit");
     macro_steps_delete(&steps, 1);
-    check(steps.size() == 2 && steps[1].buttons == 1, "delete: the step goes");
+    check(steps.size() == 2 && steps[1].buttons == 4, "delete: the step goes");
     macro_steps_delete(&steps, 9);
     check(steps.size() == 2, "delete: none there: nothing");
     check(macro_steps_after_delete(1, 1) == -1 && macro_steps_after_delete(3, 1) == 2 && macro_steps_after_delete(0, 1) == 0,

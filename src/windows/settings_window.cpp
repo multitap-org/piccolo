@@ -28,6 +28,9 @@ void settings_window_open(SettingsWindow* window, SettingsPage page)
     window->open = true;
     window->page = page;
     window->page_requested = true;
+    // A question left up when SETTINGS closed from outside (BACK held) isn't asked again.
+    window->cache_clear_open = false;
+    window->save_theme_open = false;
 }
 
 // A boolean setting as it resolves at `scope` ("true").

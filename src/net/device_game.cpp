@@ -48,7 +48,8 @@ struct Work
     ContentCacheSource        before;        // what an earlier run left in the same folder
     std::vector<std::string>  remote_names;  // per copy.files: as the device spells it
     std::vector<RemoteFolder> folders;       // listed this run
-    bool                      offline = false;
+    bool                      offline = false;   // the copy here starts, whatever is there now
+    bool                      reached = false;   // the device answers: its saves can be looked for
     bool                      save_copied = false;
 };
 
@@ -588,11 +589,11 @@ static bool finish(Work* work)
     {
         std::string folder = joined(joined(request->saves, request->saves_folder), own_folder);
         bool here = device_saves_has_any(folder.c_str(), name);
-        if (!here && work->offline && !was_looked)
+        if (!here && !work->reached && !was_looked)
         {
             return fail(game, DeviceGameFailure::save_unknown, nullptr);
         }
-        DeviceGameAnswer answer = here || work->offline ? DeviceGameAnswer::ok : bring_save(work, folder, name);
+        DeviceGameAnswer answer = here || !work->reached ? DeviceGameAnswer::ok : bring_save(work, folder, name);
         if (answer != DeviceGameAnswer::ok)
         {
             return fail(game, answer == DeviceGameAnswer::cancelled ? DeviceGameFailure::cancelled
@@ -634,6 +635,7 @@ static bool look_there(Work* work, double seconds, DeviceGameAnswer* answer)
     set_step(game, DeviceGameStep::looking);
     const std::vector<NetShareEntry>* entries = nullptr;
     *answer = remote_folder(work, work->remote_folder, &entries);
+    work->reached = *answer != DeviceGameAnswer::away;
     if (*answer != DeviceGameAnswer::ok)
     {
         return false;
@@ -693,6 +695,10 @@ static bool run_steps(DeviceGame* game)
             return false;
         }
         // One of its files is gone there, or the connection is: all of it is here.
+        {
+            std::lock_guard<std::mutex> guard(game->lock);
+            work.reached = game->status.failure != DeviceGameFailure::away;
+        }
         fail(game, DeviceGameFailure::none, &no_names);
         work.copy = work.before;
         work.offline = true;

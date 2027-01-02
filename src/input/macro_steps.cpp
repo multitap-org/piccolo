@@ -18,19 +18,6 @@ void macro_steps_delete(std::vector<InputMacroStep>* steps, uint32_t at)
     }
 }
 
-uint32_t macro_steps_move(std::vector<InputMacroStep>* steps, uint32_t at, bool up)
-{
-    if (at >= steps->size() || (up && at == 0) || (!up && at + 1 >= steps->size()))
-    {
-        return at;
-    }
-    uint32_t to = up ? at - 1 : at + 1;
-    InputMacroStep moved = (*steps)[at];
-    (*steps)[at] = (*steps)[to];
-    (*steps)[to] = moved;
-    return to;
-}
-
 void macro_steps_set_frames(std::vector<InputMacroStep>* steps, uint32_t at, int32_t frames, int32_t max)
 {
     if (at >= steps->size())

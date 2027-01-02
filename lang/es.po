@@ -539,12 +539,12 @@ msgid "WITH VULKAN, PICCOLO WAITS UNTIL THE PREVIOUS FRAME IS ON SCREEN"
 msgstr "CON VULKAN, PICCOLO ESPERA A QUE EL FRAME ANTERIOR ESTÉ EN PANTALLA"
 
 msgctxt "present_wait_gpu"
-msgid "WITH VULKAN ON THIS GPU, PICCOLO WAITS UNTIL THE GPU FINISHES EACH FRAME"
-msgstr "CON VULKAN EN ESTA GPU, PICCOLO ESPERA A QUE LA GPU TERMINE CADA FRAME"
+msgid "WITH VULKAN ON THIS GPU, PICCOLO WAITS UNTIL THE GPU FINISHES THE PREVIOUS FRAME"
+msgstr "CON VULKAN EN ESTA GPU, PICCOLO ESPERA A QUE LA GPU TERMINE EL FRAME ANTERIOR"
 
 msgctxt "present_wait_gl"
-msgid "WITH OPENGL ES, PICCOLO WAITS UNTIL THE GPU FINISHES EACH FRAME"
-msgstr "CON OPENGL ES, PICCOLO ESPERA A QUE LA GPU TERMINE CADA FRAME"
+msgid "WITH OPENGL ES, PICCOLO WAITS UNTIL THE GPU FINISHES THE PREVIOUS FRAME"
+msgstr "CON OPENGL ES, PICCOLO ESPERA A QUE LA GPU TERMINE EL FRAME ANTERIOR"
 
 msgctxt "image_title"
 msgid "PICTURE SETTINGS"
@@ -667,16 +667,8 @@ msgid "SCOPED SAVES"
 msgstr "PARTIDAS SEPARADAS"
 
 msgctxt "setting_saves_scope_help"
-msgid "Where in the SAVES folder games keep their saves. OFF keeps them all in SAVES itself. FOLDER uses a folder named after the game's folder, so the games of one system share their saves whatever core runs them. CORE uses one folder for each core. GAME uses one folder for each game, inside its core's folder. Saves made before a change stay where they were."
-msgstr "Dónde guardan los juegos sus partidas dentro de la carpeta PARTIDAS. APAGADO las deja todas en PARTIDAS. CARPETA usa una carpeta con el nombre de la carpeta del juego, así los juegos de un sistema comparten sus partidas con cualquier core. CORE usa una carpeta para cada core. JUEGO usa una carpeta para cada juego, dentro de la de su core. Las partidas hechas antes de un cambio se quedan donde estaban."
-
-msgctxt "value_saves_scope_off"
-msgid "OFF"
-msgstr "APAGADO"
-
-msgctxt "value_saves_scope_folder"
-msgid "FOLDER"
-msgstr "CARPETA"
+msgid "Where in the SAVES folder games keep their saves. CORE uses one folder for each core. GAME uses one folder for each game, inside its core's folder. Saves made before a change stay where they were."
+msgstr "Dónde guardan los juegos sus partidas dentro de la carpeta PARTIDAS. CORE usa una carpeta para cada core. JUEGO usa una carpeta para cada juego, dentro de la de su core. Las partidas hechas antes de un cambio se quedan donde estaban."
 
 msgctxt "value_saves_scope_core"
 msgid "CORE"
@@ -1616,7 +1608,7 @@ msgstr "AJUSTES GUARDADOS"
 
 msgctxt "safe_start_defaults"
 msgid "CORE DEFAULTS, THIS TIME"
-msgstr "VALORES DEL CORE, SOLO ESTA VEZ"
+msgstr "VALORES DEL CORE, UNA VEZ"
 
 msgctxt "safe_start_defaults_help"
 msgid "The core's own values for this start only. Nothing is deleted: fix the culprit in CORE SETTINGS."
@@ -8824,6 +8816,10 @@ msgstr "INTENTAR DE NUEVO"
 msgctxt "device_start_without"
 msgid "START WITHOUT IT"
 msgstr "ARRANCAR SIN ELLA"
+
+msgctxt "picker_busy"
+msgid "FILE MANAGER IS COPYING FILES. ONLY THE GAMES OF %s IN THE CACHE ARE SHOWN UNTIL IT ENDS."
+msgstr "EL ADMINISTRADOR DE ARCHIVOS ESTÁ COPIANDO ARCHIVOS. HASTA QUE TERMINE SOLO SE MUESTRAN LOS JUEGOS DE %s QUE ESTÁN EN LA CACHÉ."
 
 msgctxt "picker_folder_gone"
 msgid "THIS FOLDER IS NOT THERE ANY MORE."

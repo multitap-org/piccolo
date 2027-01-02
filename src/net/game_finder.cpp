@@ -259,6 +259,11 @@ void game_finder_update(GameFinder* finder)
              finder->path.c_str());
 }
 
+bool game_finder_busy(const GameFinder* finder)
+{
+    return finder->state == GameFinderState::searching && !finder->done;
+}
+
 void game_finder_set_found(GameFinder* finder, const NetGuestGame* wanted, const char* path)
 {
     game_finder_stop(finder);

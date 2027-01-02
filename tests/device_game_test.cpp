@@ -461,6 +461,32 @@ static void test_another_core(Fixture* fixture)
     fixture->core = "mGBA";
 }
 
+// The game was moved there but the device is connected: another core's save is
+// looked for all the same, and nobody says that the device is away.
+static void test_moved_there(Fixture* fixture)
+{
+    FakeDevice* deck = &fixture->deck;
+    std::string folder = deck->root + "/ROMS/psx";
+    put(deck->root + "/ROMS/gba/Golf.gba", "GOLF", 1700000000);
+    put(folder + "/Race.cue", "FILE \"Race.bin\" BINARY\n", 1700000000);
+    put(folder + "/Race.bin", "RACE", 1700000000);
+    put(deck->root + "/SAVES/gpSP/Golf.srm", "GOLF SAVE", 1700000000);
+    put(deck->root + "/SAVES/gpSP/Race.srm", "RACE SAVE", 1700000000);
+    DeviceGameStatus game = play(fixture, deck, "ROMS/gba/Golf.gba", false);
+    DeviceGameStatus disc = play(fixture, deck, "ROMS/psx/Race.cue", false);
+    check(ready(&game) && ready(&disc), "moved: both are here");
+    host_fs_remove_file((deck->root + "/ROMS/gba/Golf.gba").c_str());
+    host_fs_remove_file((folder + "/Race.bin").c_str());
+    fixture->core = "gpSP";
+    game = play(fixture, deck, "ROMS/gba/Golf.gba", false);
+    check(ready(&game) && game.offline && game.save_copied && read(fixture->saves + "/gpSP/Golf.srm") == "GOLF SAVE",
+          "moved: the copy here starts, with the save that is still there");
+    disc = play(fixture, deck, "ROMS/psx/Race.cue", false);
+    check(ready(&disc) && disc.offline && disc.save_copied && read(fixture->saves + "/gpSP/Race.srm") == "RACE SAVE",
+          "moved: the same when only one of its files is gone");
+    fixture->core = "mGBA";
+}
+
 static DeviceBrowseStatus look_at(DeviceBrowse* browse, FakeDevice* device, const std::string& address)
 {
     DeviceGameSource source = source_of(device);
@@ -528,6 +554,7 @@ int main(int argc, char** argv)
     test_two_devices(fixture);
     test_file_only(fixture);
     test_another_core(fixture);
+    test_moved_there(fixture);
     test_browse(fixture);
     test_limit(fixture);
     device_game_stop(&fixture->game);

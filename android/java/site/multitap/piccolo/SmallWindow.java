@@ -9,7 +9,8 @@ import android.util.Rational;
 
 // Android's picture-in-picture, for PiccoloActivity: leaving piccolo on a TV while
 // others play from their devices leaves the game's picture in a small window.
-// A class of its own: an Android from before 8 never loads it, and lacks what it uses.
+// Every Android loads this class, but only `enter` uses what one from before 8
+// lacks: ask `supported` first.
 final class SmallWindow {
     private static final String TAG = "piccolo";
     // The shapes Android takes, 1:2.39 to 2.39:1, in thousandths of the height.

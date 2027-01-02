@@ -120,26 +120,6 @@ static std::string card_url(const char* beacon, const NetGuestLink* link)
     return std::string("https://") + beacon + "/join/" + link->room + "/card";
 }
 
-bool guest_card_frame_xrgb(const void* pixels, uint32_t width, uint32_t height, uint32_t pitch, FramePixelFormat format,
-                           std::vector<uint32_t>* out)
-{
-    out->clear();
-    if (pixels == nullptr || width == 0 || height == 0 || width > NET_GUEST_CARD_MAX_WIDTH ||
-        height > NET_GUEST_CARD_MAX_HEIGHT)
-    {
-        return false;
-    }
-    out->resize(static_cast<size_t>(width) * height);
-    if (!SDL_ConvertPixels(static_cast<int32_t>(width), static_cast<int32_t>(height), sdl_format(format), pixels,
-                           static_cast<int32_t>(pitch), SDL_PIXELFORMAT_XRGB8888, out->data(),
-                           static_cast<int32_t>(width * 4)))
-    {
-        out->clear();
-        return false;
-    }
-    return true;
-}
-
 static int upload_thread(void* user)
 {
     GuestCardUpload* upload = static_cast<GuestCardUpload*>(user);

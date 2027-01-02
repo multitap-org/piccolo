@@ -12,6 +12,8 @@
 // game waits paused. With a device connected, or able to come for the game, the
 // loop goes on for the network; with nobody, it sleeps until piccolo is back.
 
+#include <cstdint>
+
 struct BackgroundFacts
 {
     bool background = false;   // piccolo is behind the other apps
@@ -52,3 +54,17 @@ struct BackgroundPlan
 };
 
 BackgroundPlan background_plan(const BackgroundFacts* facts);
+
+// Android may end piccolo back there without a word. The game is saved as
+// piccolo goes behind; one that goes on is saved again this often, and once
+// when it pauses there.
+constexpr uint64_t BACKGROUND_SAVE_MS = 3 * 60 * 1000;
+
+struct BackgroundSaves
+{
+    bool     running = false;   // the game went on behind at the last look
+    uint64_t saved_ms = 0;      // its last save, or since when it goes on
+};
+
+// Every loop, after background_plan: whether the game is saved now.
+bool background_save_due(BackgroundSaves* saves, const BackgroundFacts* facts, const BackgroundPlan* plan, uint64_t now_ms);

@@ -14,13 +14,13 @@
 #include "host_fs.h"
 #include "test_check.h"
 
-static void check_pick(const ContinueRecord* record, bool matches, uint64_t state, uint64_t save, ContinueKind kind,
+static void check_pick(const ContinueRecord* record, uint64_t state, uint64_t save, ContinueKind kind,
                        ContinueReason reason, const char* what)
 {
     ContinueFiles files = {};
     files.state_modified = state;
     files.save_modified = save;
-    ContinueChoice choice = continue_card_pick(record, matches, &files);
+    ContinueChoice choice = continue_card_pick(record, &files);
     check(choice.kind == kind && choice.reason == reason, what);
 }
 
@@ -56,41 +56,25 @@ int main(int argc, char** argv)
     record.content_path = "/roms/Super Mario World (USA).sfc";
     record.saved = ContinueSaved::state;
     const uint64_t T = 1795600000;
-    check_pick(&record, false, T, T, ContinueKind::none, ContinueReason::none, "not the top of RECENT: no card");
-    check_pick(&record, true, T, 0, ContinueKind::resume, ContinueReason::none, "a state, no save file: RESUME");
-    check_pick(&record, true, T, T - 3600, ContinueKind::resume, ContinueReason::none, "an older save: RESUME");
-    check_pick(&record, true, T, T + 2, ContinueKind::resume, ContinueReason::none,
+    check_pick(&record, T, 0, ContinueKind::resume, ContinueReason::none, "a state, no save file: RESUME");
+    check_pick(&record, T, T - 3600, ContinueKind::resume, ContinueReason::none, "an older save: RESUME");
+    check_pick(&record, T, T + 2, ContinueKind::resume, ContinueReason::none,
                "the save written as the game stopped (seconds later): still RESUME");
-    check_pick(&record, true, T, T + CONTINUE_SAVE_GRACE_SECONDS, ContinueKind::resume, ContinueReason::none,
+    check_pick(&record, T, T + CONTINUE_SAVE_GRACE_SECONDS, ContinueKind::resume, ContinueReason::none,
                "the save at the end of the grace: RESUME");
-    check_pick(&record, true, T, T + CONTINUE_SAVE_GRACE_SECONDS + 1, ContinueKind::resume,
+    check_pick(&record, T, T + CONTINUE_SAVE_GRACE_SECONDS + 1, ContinueKind::resume,
                ContinueReason::newer_save, "a newer save: RESUME, held");
-    check_pick(&record, true, 0, 0, ContinueKind::start, ContinueReason::state_missing,
+    check_pick(&record, 0, 0, ContinueKind::start, ContinueReason::state_missing,
                "the auto state deleted since: START");
     record.saved = ContinueSaved::no_states;
-    check_pick(&record, true, 0, 0, ContinueKind::start, ContinueReason::no_states, "a core without savestates: START");
-    check_pick(&record, true, T, T + 9999, ContinueKind::start, ContinueReason::no_states,
+    check_pick(&record, 0, 0, ContinueKind::start, ContinueReason::no_states, "a core without savestates: START");
+    check_pick(&record, T, T + 9999, ContinueKind::start, ContinueReason::no_states,
                "without savestates an old state file doesn't matter: START");
     record.saved = ContinueSaved::incomplete;
-    check_pick(&record, true, T, 0, ContinueKind::start, ContinueReason::incomplete, "incomplete states: START");
+    check_pick(&record, T, 0, ContinueKind::start, ContinueReason::incomplete, "incomplete states: START");
     record.saved = ContinueSaved::off;
-    check_pick(&record, true, T, 0, ContinueKind::start, ContinueReason::off,
+    check_pick(&record, T, 0, ContinueKind::start, ContinueReason::off,
                "SAVE STATE ON EXIT off (an old state left): START");
-
-    // --- Which game -------------------------------------------------------
-    RecentGame top = {};
-    top.core_path = record.core_path;
-    top.content_path = record.content_path;
-    check(continue_record_matches(&record, &top), "the record is the top of RECENT");
-    check(!continue_record_matches(&record, nullptr), "RECENT empty (CLEAR ALL): no match");
-    top.content_path = "/roms/Other.sfc";
-    check(!continue_record_matches(&record, &top), "another game on top: no match");
-    top.content_path = record.content_path;
-    top.core_path = "/cores/bsnes_libretro.so";
-    check(!continue_record_matches(&record, &top), "the same game on another core: no match");
-    ContinueRecord empty = {};
-    RecentGame no_game = {};
-    check(!continue_record_matches(&empty, &no_game), "no record matches nothing");
 
     // --- The record on disk -----------------------------------------------
     std::string path = scratch + "/continue.cfg";
@@ -218,12 +202,12 @@ int main(int argc, char** argv)
     host_fs_set_mtime(save.c_str(), files.state_modified + 3600);
     continue_files_read(&saved, &files);
     saved.saved = ContinueSaved::state;
-    ContinueChoice choice = continue_card_pick(&saved, true, &files);
+    ContinueChoice choice = continue_card_pick(&saved, &files);
     check(choice.kind == ContinueKind::resume && choice.reason == ContinueReason::newer_save,
           "a save copied in an hour later: RESUME, held");
     host_fs_set_mtime(save.c_str(), files.state_modified + 1);
     continue_files_read(&saved, &files);
-    choice = continue_card_pick(&saved, true, &files);
+    choice = continue_card_pick(&saved, &files);
     check(choice.kind == ContinueKind::resume && choice.reason == ContinueReason::none,
           "the save written right after the state: RESUME");
 

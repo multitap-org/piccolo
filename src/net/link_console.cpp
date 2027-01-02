@@ -87,7 +87,14 @@ void link_console_run(void* user)
     config.language = one->language;
     config.system_directory = one->system_directory.c_str();
     config.saves_directory = one->saves_directory.c_str();
-    config.save_directory = one->saves_directory.c_str();   // its own, as each console's SRAM
+    config.saves_folder = one->saves_folder.c_str();
+    // The files its core writes by itself go with its save, as the game's do.
+    std::string save_directory = one->saves_directory;
+    if (!save_directory.empty() && !one->saves_folder.empty())
+    {
+        save_directory += "/" + one->saves_folder;
+    }
+    config.save_directory = save_directory.c_str();
     config.states_directory = one->states_directory.c_str();
     config.files_core_name = one->files_core_name.c_str();
     config.username = one->username.c_str();

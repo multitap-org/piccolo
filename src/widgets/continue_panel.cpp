@@ -171,7 +171,7 @@ static void panel_refresh(ContinuePanel* panel, const std::vector<ContinueRecord
     {
         ContinueFiles files = {};
         continue_files_read(card, &files);
-        panel->choice = continue_card_pick(card, true, &files);
+        panel->choice = continue_card_pick(card, &files);
         picture_follow_file(&panel->card_picture, files.picture ? &card->picture_path : nullptr);
     }
     uint32_t shown = tile_pictures ? page_tile_count(panel) : 0;

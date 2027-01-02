@@ -6,9 +6,9 @@
 // drawing is the page's. No GUI here.
 //
 // Its tabs are the native menu's; NETPLAY's room is drawn by the page too,
-// where the native menu opens the window. PICTURE's rows are settings (web_shell.cpp
-// writes them). The hotkey and a pad open the menu bar's GAME, as on the
-// desktop: the page's can't be used with a pad yet.
+// where the native menu opens the panel's pages (netplay_pages.h). PICTURE's
+// rows are settings (web_shell.cpp writes them). The hotkey and a pad open the
+// menu bar's GAME, as on the desktop: the page's can't be used with a pad yet.
 
 #include <cstdint>
 

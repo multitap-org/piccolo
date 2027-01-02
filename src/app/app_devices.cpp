@@ -16,6 +16,7 @@
 #include "content_cache_source.h"
 #include "core_session.h"
 #include "device_address.h"
+#include "device_saves.h"
 #include "file_picker.h"
 #include "host_fs.h"
 #include "libretro_host.h"
@@ -128,10 +129,8 @@ static void begin(App* app, bool without_save)
 
     char core[256] = {};
     char game[LIBRETRO_PATH_MAX] = {};
-    char folder[LIBRETRO_PATH_MAX] = {};
     libretro_core_short_name(devices->choice.core_path, core, sizeof(core));
     content_archive_game_name(address, game, sizeof(game));
-    core_session_folder_name(address, folder, sizeof(folder));
 
     DeviceGameRequest request;
     request.address = address;
@@ -141,8 +140,8 @@ static void begin(App* app, bool without_save)
     request.cache_max = piccolo_settings_cache_limit(&app->settings);
     request.keep = app_cache_open_games(app);
     request.saves = app->session.saves_directory;
-    request.saves_folder = core_session_saves_folder(saves_scope(app), core, folder, game);
-    request.saves_record = app->paths.settings + "/device_saves.cfg";
+    request.saves_folder = core_session_saves_folder(saves_scope(app), core, game);
+    request.saves_record = app->paths.settings + "/" + DEVICE_SAVES_FILE;
     request.without_save = without_save;
     request.file_only = devices->file_only;
     devices->status = DeviceGameStatus();
@@ -173,15 +172,19 @@ static void forget_waiting(App* app)
     }
 }
 
-// The game `content_path` is here already: it just came, it is the one that
-// runs (HARD RESET), or SAFE START asked about it meanwhile. (Its file is
-// looked for: the user may have deleted it, and then it is brought again.)
-static bool is_here(const App* app, const char* content_path)
+// What `choice` starts is here already: it just came, it is what runs (HARD
+// RESET), or SAFE START asked about it meanwhile. With that core: another one
+// may have a save there that nobody looked for, and a folder of its own here.
+// (Its file is looked for: the user may have deleted it, and then it is
+// brought again.)
+static bool is_here(const App* app, const FilePickerChoice* choice)
 {
     const AppDevices* devices = &app->devices;
-    return devices->here_address == content_path && host_fs_exists(content_file(devices->here_path.c_str()).c_str()) &&
+    return devices->here_address == choice->content_path && devices->here_core == choice->core_path &&
+           host_fs_exists(content_file(devices->here_path.c_str()).c_str()) &&
            (devices->here_fresh || app->files.safe_start_confirmed ||
-            (game_running(app) && app->files.marker_content_path == content_path));
+            (game_running(app) && app->files.marker_content_path == choice->content_path &&
+             app->files.marker_core_path == choice->core_path));
 }
 
 // At the top of the loop, with a start to do: true when it waits for its files
@@ -194,7 +197,7 @@ bool app_devices_take_start(App* app, const FilePickerChoice* choice)
     {
         return false;
     }
-    if (is_here(app, choice->content_path))
+    if (is_here(app, choice))
     {
         devices->here_fresh = false;
         return false;
@@ -225,6 +228,7 @@ static void arrived(App* app)
         return;
     }
     devices->here_address = devices->choice.content_path;
+    devices->here_core = devices->choice.core_path;
     devices->here_path = devices->status.content_path;
     devices->here_folder = devices->status.own_folder;
     devices->here_device_name = devices->device_name;
@@ -306,7 +310,9 @@ std::string app_devices_file(const App* app, const char* content_path)
     return content_cache_source_file(&copy, 0) + (content_path + file.size());   // with its "#<inside>"
 }
 
-// The folder of its own a game's saves and states have ("": the ordinary ones).
+// The folder of its own a game's saves and states have ("": the ordinary ones),
+// with the core that starts it: app_devices_take_start lets a start go on only
+// with the core these files came for.
 const char* app_devices_own_folder(const App* app, const char* content_path)
 {
     return app->devices.here_address == content_path ? app->devices.here_folder.c_str() : "";
@@ -429,7 +435,7 @@ static void give_folder(App* app, const DeviceBrowseStatus* listed)
         case DeviceGameAnswer::failed:
         case DeviceGameAnswer::no_space:   // (not a listing's)
         case DeviceGameAnswer::cancelled:
-            state = FilePickerRemoteState::away;
+            state = app->devices.link_busy ? FilePickerRemoteState::busy : FilePickerRemoteState::away;
             cached_entries(&copies, &entries);
             break;
     }
@@ -491,6 +497,10 @@ void app_devices_picker(App* app)
     {
         std::string address = archive;
         app_devices_bring_archive(app, address.c_str(), false);
+    }
+    if (picker->remote.state == FilePickerRemoteState::busy && !link_copies(app))
+    {
+        file_picker_ask_again(picker);
     }
     const char* folder = file_picker_wanted_folder(picker);
     if (folder == nullptr || device_game_busy(&devices->game))

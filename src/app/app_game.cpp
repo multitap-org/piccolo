@@ -179,19 +179,7 @@ void app_game_ended(App* app)
 SavesScope saves_scope(const App* app)
 {
     const char* value = settings_get(&app->settings, PICCOLO_SAVES_SCOPE, nullptr);
-    if (value != nullptr && std::strcmp(value, "off") == 0)
-    {
-        return SavesScope::off;
-    }
-    if (value != nullptr && std::strcmp(value, "folder") == 0)
-    {
-        return SavesScope::folder;
-    }
-    if (value != nullptr && std::strcmp(value, "game") == 0)
-    {
-        return SavesScope::game;
-    }
-    return SavesScope::core;
+    return value != nullptr && std::strcmp(value, "game") == 0 ? SavesScope::game : SavesScope::core;
 }
 
 // The emulated device on each port, as kept for this core (or game); the
@@ -282,13 +270,16 @@ bool start_game(App* app, const FilePickerChoice* choice)
             set_status(app, piccolo_text(&app->strings, Str::status_save_unreadable));
         }
     }
-    if (!started)
+    if (!started || app->game.android_background)
     {
-        remove_running_marker(app);   // failed cleanly: not a crash
-        if (!game_running(app))
-        {
-            app->game.running_core_file[0] = '\0';   // the failed start replaced the previous game
-        }
+        // Failed cleanly: not a crash. Or started behind Android's other apps (a
+        // device asked), where its end counts as a proper one; piccolo coming
+        // back writes the marker again (app_handle_events).
+        remove_running_marker(app);
+    }
+    if (!started && !game_running(app))
+    {
+        app->game.running_core_file[0] = '\0';   // the failed start replaced the previous game
     }
     if (started)
     {
@@ -346,15 +337,8 @@ static std::string start_save_path(const App* app, const FilePickerChoice* choic
     {
         return "";
     }
-    char folder[LIBRETRO_PATH_MAX] = {};
-    core_session_folder_name(choice->content_path, folder, sizeof(folder));
-    std::string saves_folder = core_session_saves_folder(saves_scope(app), core, folder, game);
-    std::string path = app->session.saves_directory;
-    if (!saves_folder.empty())
-    {
-        path += "/" + saves_folder;
-    }
-    return path + "/" + game + ".srm";
+    std::string folder = core_session_saves_folder(saves_scope(app), core, game);
+    return std::string(app->session.saves_directory) + "/" + folder + "/" + game + ".srm";
 }
 
 void app_scan_cores(App* app)

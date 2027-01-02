@@ -54,6 +54,8 @@ void game_finder_start(GameFinder* finder, const NetGuestGame* wanted, const std
                        const std::vector<std::string>* folders, const char* cache);
 // Once a loop: `state` says how it ended.
 void game_finder_update(GameFinder* finder);
+// Its worker is reading, and may be taking a game out of an archive into the cache.
+bool game_finder_busy(const GameFinder* finder);
 // Stops it and forgets what it found. Waits for the file being read.
 void game_finder_stop(GameFinder* finder);
 // The player picked `path`, checked already: it is the one.

@@ -38,6 +38,7 @@ void drop_undos(App* app);
 bool load_state_keeping_undo(App* app);
 
 void save_state_on_exit(App* app);
+void save_game_behind(App* app);
 void resume_state_on_start(App* app);
 
 // The slots (GAME menu, QUICK MENU, hotkeys)

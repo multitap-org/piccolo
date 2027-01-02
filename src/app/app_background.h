@@ -20,6 +20,7 @@ struct App;
 struct AppBackground
 {
     BackgroundPlan plan;    // this loop's
+    BackgroundSaves saves;  // when the game was saved behind
     // The notification as Android was last told.
     BackgroundNotice told = BackgroundNotice::none;
     BackgroundPause  told_button = BackgroundPause::none;
@@ -30,7 +31,8 @@ struct AppBackground
 // Every loop, before update_pause: what Android says: the notification's PAUSE
 // button was pressed, the small window came or went.
 void background_read(App* app);
-// Every loop, after update_pause: the plan, and the notification that follows it.
+// Every loop, after update_pause: the plan, the game's saves while it goes on
+// behind, and the notification that follows the plan.
 void background_follow(App* app);
 // Nothing of piccolo is on a screen, and the game runs for others: no
 // presents, the Exact timer paces it.

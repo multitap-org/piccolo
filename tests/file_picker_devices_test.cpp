@@ -228,6 +228,31 @@ static void test_away()
     check(file_picker_empty_text(&picker) == Str::picker_no_cached, "away: none in the cache");
 }
 
+// FILE MANAGER has the connection: said so, and asked again once it's free.
+static void test_busy()
+{
+    FilePicker picker;
+    FilePickerChoice choice;
+    to_roms(&picker);
+    std::vector<FilePickerRemoteFile> cached = {remote_file(ROMS, "Metroid.gba", false, true)};
+    give(&picker, ROMS, FilePickerRemoteState::busy, &cached);
+    check(picker.files.size() == 1 && file_picker_wanted_folder(&picker) == nullptr &&
+              where(&picker) == "FILE MANAGER IS COPYING FILES. ONLY THE GAMES OF Living room IN THE CACHE ARE SHOWN UNTIL IT ENDS.",
+          "busy: the cache's games, and why");
+    select(&picker, 0);
+    file_picker_ask_again(&picker);
+    file_picker_update(&picker, &g_catalog);
+    check(asks(&picker, ROMS) && picker.files.size() == 1, "busy: the folder is asked for again, with the list as it was");
+    std::vector<FilePickerRemoteFile> games = {remote_file(ROMS, "Advance.gba", false, false), remote_file(ROMS, "Metroid.gba", false, true)};
+    give(&picker, ROMS, FilePickerRemoteState::listed, &games);
+    check(picker.files.size() == 2 && picker.selected_file == 1, "busy: the folder comes, and the game selected stays selected");
+    file_picker_ask_again(&picker);
+    check(file_picker_wanted_folder(&picker) == nullptr, "busy: a folder that came isn't asked for again");
+    give(&picker, ROMS, FilePickerRemoteState::busy, &cached);
+    press(&picker, FilePickerPress::parent, -1, &choice);
+    check(std::strcmp(picker.directory, "device:") == 0, "busy: up is the devices, as when it's away");
+}
+
 static void test_archive(const std::string& scratch)
 {
     std::vector<uint8_t> game(100, 7);
@@ -326,6 +351,30 @@ static void test_cores_scanned(void)
     check(picker.core_index == -1 && picker.cores.size() == 2 && picker.cores[1] == 1, "on a page: both cores are offered, each in its place");
     remove_first_core();
 
+    // ...while its files show: the new core's games appear, the one selected stays.
+    std::vector<FilePickerRemoteFile> games = {remote_file(ROMS, "Mario.sfc", false, false), remote_file(ROMS, "Zelda.gba", false, false)};
+    FilePicker files;
+    FilePickerChoice choice;
+    to_roms(&files);
+    file_picker_on_page(&files);
+    give(&files, ROMS, FilePickerRemoteState::listed, &games);
+    select(&files, 0);
+    check(files.files.size() == 1 && files.files[0] == "Zelda.gba", "on a page: what some core opens");
+    scan_with_new_core(&files, "aaa.so", "AAA", "sfc|gba");
+    file_picker_update(&files, &g_catalog);
+    check(files.files.size() == 2 && files.selected_file == 1, "on a page: a new core's games are listed at once, the selection stays");
+
+    // ...and while it asks for the core: the file picked isn't lost.
+    press(&files, FilePickerPress::load, -1, &choice);
+    check(files.page == FilePickerPage::cores && files.cores.size() == 2, "on a page: two cores, it asks");
+    scan_with_new_core(&files, "bbb.so", "BBB", "nes");
+    file_picker_update(&files, &g_catalog);
+    check(files.selected_file == 1 && press(&files, FilePickerPress::core, files.cores[0], &choice) &&
+              ROMS + "/Zelda.gba" == choice.content_path,
+          "on a page: the core picked after another one came starts that file");
+    remove_first_core();
+    remove_first_core();
+
     FilePicker closed;
     closed.core_index = 0;
     check(file_picker_core_file(&closed, &g_catalog).empty(), "closed: no core to keep");
@@ -344,6 +393,7 @@ int main(int argc, char** argv)
     test_folders();
     test_up();
     test_away();
+    test_busy();
     test_archive(argv[1]);
     test_cores_scanned();
     return test_result("file picker devices: all checks passed");

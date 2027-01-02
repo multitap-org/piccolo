@@ -31,10 +31,12 @@
 #include "app_guest.h"
 #include "app_net.h"
 #include "app_netplay.h"
+#include "app_cache.h"
 #include "app_rollback.h"
 #include "app_second.h"
 #include "app_settings.h"
 #include "app_share.h"
+#include "app_ui_modes.h"
 
 // While the room's core is missing (or the wrong one) and NETPLAY is up, the
 // cores are looked at again this often: one installed meanwhile from TOOLS >
@@ -143,11 +145,16 @@ static void leave_other(App* app)
     {
         return;
     }
-    if (link_join_in_game(&join->join))
+    bool in_game = link_join_in_game(&join->join);
+    if (in_game)
     {
         tell_stopped(app);
     }
     finish(app, nullptr);
+    if (in_game)
+    {
+        say_not_saved(app);
+    }
 }
 
 // The connection's service starts, named. False when it can't (no network:
@@ -471,6 +478,7 @@ static void follow_host_game(App* app)
         std::vector<std::string> files = {app->files.played_content_path, app_devices_file(app, join->join.game_path.c_str())};
         std::vector<std::string> folders;
         app_rollback_search_folders(app, &folders);
+        app_cache_wait(app);   // it may take the game out of an archive into the cache
         game_finder_start(&join->host_game, wanted, &files, &folders, app->session.cache_directory);
     }
     join->join.host_game_here = join->host_game.state == GameFinderState::found;
@@ -485,7 +493,7 @@ static bool join_with_running_game(App* app, uint64_t now_ms)
         return false;
     }
     join->game_starts = app->files.game_starts;
-    app->netplay.window.open = false;
+    app_enter_game(app);   // as a start does (ui_game_started): every menu over the game closes
     SDL_Log("Join: joining with the game that runs (%s)", host_fs_file_name(join->join.game_path.c_str()));
     return true;
 }
@@ -725,6 +733,7 @@ void app_join_update(App* app)
     {
         SDL_Log("Join: over (%d)", static_cast<int>(join->join.end));
         finish(app, end_text(app, &join->join));
+        say_not_saved(app);   // (the host removed us from a ROLLBACK room: the game runs on alone)
     }
 }
 
@@ -834,6 +843,7 @@ static void picked_host_game(App* app, const char* content_path)
     AppJoin* join = &app->join;
     const NetGuestGame* wanted = &join->join.room.game;
     std::string path;
+    app_cache_wait(app);   // (as above)
     bool same = game_finder_check(content_path, wanted, app->session.cache_directory, &path);
     if (same)
     {

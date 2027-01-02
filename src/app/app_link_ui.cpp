@@ -158,7 +158,7 @@ static void read_saves(App* app)
     ui->copy_offered = false;
     for (uint32_t n = 0; n <= LINK_CABLE_CONSOLES; n++)
     {
-        ui->own_save[n] = false;
+        ui->own_save[n] = n >= 2 && app_second_has_old_save(app, n);
     }
     for (size_t f = 0; f < host->memory_files.size(); f++)
     {
@@ -171,7 +171,7 @@ static void read_saves(App* app)
         std::string path = file->path;
         for (uint32_t n = 2; n <= LINK_CABLE_CONSOLES; n++)
         {
-            std::string copy = link_saves_copy_path(app->session.saves_directory, n, &path);
+            std::string copy = link_saves_copy_path(n, &path);
             ui->own_save[n] = ui->own_save[n] || (!copy.empty() && host_fs_exists(copy.c_str()));
         }
     }
@@ -191,14 +191,8 @@ static void copy_save(App* app, uint32_t console)
             continue;
         }
         std::string from = file->path;
-        std::string to = link_saves_copy_path(app->session.saves_directory, console, &from);
-        size_t slash = to.find_last_of("/\\");
-        if (to.empty() || slash == std::string::npos)
-        {
-            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: %s isn't in the saves folder: not copied", console, file->path);
-            continue;
-        }
-        if (!host_fs_make_directories(to.substr(0, slash).c_str()) || !host_fs_copy(from.c_str(), to.c_str()))
+        std::string to = link_saves_copy_path(console, &from);
+        if (to.empty() || !link_saves_copy_file(from.c_str(), to.c_str()))
         {
             SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: could not copy %s to %s", console, from.c_str(), to.c_str());
             continue;

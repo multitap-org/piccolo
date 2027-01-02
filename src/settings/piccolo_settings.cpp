@@ -124,10 +124,9 @@ static const SettingEnumValue STATISTICS_VALUES[] = {
 };
 constexpr uint32_t STATISTICS_COUNT = sizeof(STATISTICS_VALUES) / sizeof(STATISTICS_VALUES[0]);
 
-// SCOPED SAVES (Andrés, 2026-12-25): CORE as before it existed.
+// SCOPED SAVES (Andrés, 2026-12-25; 2027-01-02: "solo core y game"). OFF and
+// FOLDER, which it had too, read as the default.
 static const SettingEnumValue SAVES_SCOPE_VALUES[] = {
-    {"off", text_id(Str::value_saves_scope_off)},
-    {"folder", text_id(Str::value_saves_scope_folder)},
     {"core", text_id(Str::value_saves_scope_core)},
     {"game", text_id(Str::value_saves_scope_game)},
 };

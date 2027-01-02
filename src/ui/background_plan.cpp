@@ -34,3 +34,26 @@ BackgroundPlan background_plan(const BackgroundFacts* facts)
     plan.sleeps = !plan.runs && !facts->connected && !(facts->game && (facts->listening || facts->played));
     return plan;
 }
+
+bool background_save_due(BackgroundSaves* saves, const BackgroundFacts* facts, const BackgroundPlan* plan, uint64_t now_ms)
+{
+    bool was_running = saves->running;
+    saves->running = plan->runs;
+    if (!plan->runs)
+    {
+        // Paused behind: nothing more changes until it resumes. (Closed, its
+        // end saved it; on the screen again, nothing can end it unseen.)
+        return was_running && facts->background && facts->game;
+    }
+    if (!was_running)
+    {
+        saves->saved_ms = now_ms;
+        return false;
+    }
+    if (now_ms - saves->saved_ms < BACKGROUND_SAVE_MS)
+    {
+        return false;
+    }
+    saves->saved_ms = now_ms;
+    return true;
+}

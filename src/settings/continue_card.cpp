@@ -256,12 +256,6 @@ uint32_t continue_shelf_pages(size_t order_size)
     return static_cast<uint32_t>((order_size - 1 + CONTINUE_SHELF_TILES - 1) / CONTINUE_SHELF_TILES);
 }
 
-bool continue_record_matches(const ContinueRecord* record, const RecentGame* top)
-{
-    return top != nullptr && !record->core_path.empty() && record->core_path == top->core_path &&
-           record->content_path == top->content_path;
-}
-
 static uint64_t modified_or_zero(const std::string* path)
 {
     uint64_t size = 0;
@@ -281,13 +275,9 @@ void continue_files_read(const ContinueRecord* record, ContinueFiles* files)
     files->picture = !record->picture_path.empty() && host_fs_exists(record->picture_path.c_str());
 }
 
-ContinueChoice continue_card_pick(const ContinueRecord* record, bool matches, const ContinueFiles* files)
+ContinueChoice continue_card_pick(const ContinueRecord* record, const ContinueFiles* files)
 {
     ContinueChoice choice = {};
-    if (!matches)
-    {
-        return choice;
-    }
     choice.kind = ContinueKind::start;
     switch (record->saved)
     {

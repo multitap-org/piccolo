@@ -162,13 +162,14 @@ NetCaps net_caps_ui_unsigned(NetCapsUnsignedAsk* ask, const Localization* string
     return granted;
 }
 
-// A light: a square two thirds of the font tall, in the middle of a line
-// `height` tall, then the next item on the same line.
+// Green while it is connected or online, none otherwise.
 uint32_t net_caps_ui_device_light(bool connected, int32_t online)
 {
     return connected || online == 1 ? NET_LIGHT_GOOD : 0;
 }
 
+// A light: a square two thirds of the font tall, in the middle of a line
+// `height` tall, then the next item on the same line.
 void net_caps_ui_light(uint32_t argb, float height)
 {
     float size = std::floor(retro_ui_font_size() * 2.0f / 3.0f);

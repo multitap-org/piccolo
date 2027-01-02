@@ -272,7 +272,8 @@ NetplayJoinFocus netplay_join_focus(const NetplayJoinState* join)
     {
         return NetplayJoinFocus::join;
     }
-    if (join->room_known && core_has_button(join->core))
+    // A core of another version can join: its UPDATE is offered, but doesn't hold the join back.
+    if (join->room_known && !join->core_here && core_has_button(join->core))
     {
         return NetplayJoinFocus::core;
     }

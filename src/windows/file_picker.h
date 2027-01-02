@@ -102,6 +102,7 @@ enum class FilePickerRemoteState
     asking,      // connecting, or listing
     listed,
     away,        // not connected: its games in the cache are listed
+    busy,        // the same, while FILE MANAGER's copy has the connection
     refused,     // it doesn't give us FILE TRANSFER
     not_found,   // the folder isn't there any more
 };
@@ -156,7 +157,8 @@ struct FilePicker
     char    shader_extension[16] = ".slangp";   // shader_preset mode: the files listed
 
     // Current folder's contents, sorted (case-insensitive). Re-read when the
-    // folder, the core or "show all" changes.
+    // folder, the core, "show all" or (on a page) the cores installed change;
+    // the file selected stays selected while it is still listed.
     // Any number of them (a full No-Intro set is thousands); only the rows
     // in view are drawn (retro_ui_begin_clipped).
     std::vector<std::string> folders;
@@ -220,10 +222,12 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
 // too, and `directory` may be a folder of one (the last game's).
 void file_picker_offer_devices(FilePicker* picker, const char* directory);
 // The folder of another device the picker waits for (nullptr: none), and the
-// answer. `entries`: with `away`, its games in the cache, in any folder.
+// answer. `entries`: with `away` or `busy`, its games in the cache, in any folder.
 const char* file_picker_wanted_folder(const FilePicker* picker);
 void file_picker_give_folder(FilePicker* picker, const char* address, FilePickerRemoteState state,
                              const std::vector<FilePickerRemoteFile>* entries);
+// It was `busy` and the connection is free: the folder is asked for again.
+void file_picker_ask_again(FilePicker* picker);
 // The archive of another device it waits for (nullptr: none), and its copy
 // here ("": it didn't come, or CANCEL).
 const char* file_picker_wanted_archive(const FilePicker* picker);
@@ -252,7 +256,8 @@ void file_picker_open_start_core(FilePicker* picker, const CoreCatalog* catalog)
 // The catalog's order changes when it's read again (a core installed, updated
 // or removed), and the picker remembers cores by their place in it. So, around
 // a scan: the chosen core's file before ("" none), and after it that core in
-// its new place. Gone: as when the window opened. The lists of cores are made again.
+// its new place. Gone: as when the window opened. The lists of cores are made
+// again, and on a page the files, which are the ones some core opens.
 std::string file_picker_core_file(const FilePicker* picker, const CoreCatalog* catalog);
 void file_picker_cores_scanned(FilePicker* picker, const CoreCatalog* catalog, const char* core_file);
 
@@ -273,7 +278,7 @@ bool file_picker_shows_filter(const FilePicker* picker);
 std::string file_picker_row_name(const char* name, bool folder);
 
 // Every frame before file_picker_state: the folder listed again when the
-// folder, the core or SHOW ALL FILES changed.
+// folder, the core, SHOW ALL FILES or the cores installed changed.
 void file_picker_update(FilePicker* picker, const CoreCatalog* catalog);
 
 // What the window shows from the rest of the program (and its own lines,

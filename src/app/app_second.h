@@ -27,7 +27,7 @@
 // wait for the game's frame k to start, and the game's frame k end wait for
 // every console's frame k to end. Its controls are one of piccolo's ports
 // (console N: port N at first), played as its port 1. It has its own saves and states folders
-// (`<saves>/console 2/...`): it never shares console 1's files.
+// (`<saves>/<core>/console 2`, link_saves.h; `<states>/console 2`): it never shares console 1's files.
 //
 // libretro cores are one global instance per loaded library: a second dlopen
 // of the same file shares the first one's globals. So each console loads a
@@ -142,6 +142,9 @@ const char* app_second_core_name(const App* app);
 // it can't start at all (not supported, a console number out of range, or
 // already started); a console that fails later shows `failed`.
 bool app_second_start(App* app, uint32_t console, const char* game_path);
+// Console `console` has a save of console 1's game where consoles kept them
+// before (link_saves.h): starting it on that game copies it, unless COPY did.
+bool app_second_has_old_save(const App* app, uint32_t console);
 // Stops it (between game frames), or clears a failed one. Nothing for console 1.
 // A console whose run ends on its own (its core shut down) is stopped by
 // app_second_frame.
@@ -233,6 +236,10 @@ bool app_second_audio_offered(AppLinkAudio audio);
 // it only between game frames (where it waits for the next one), and nullptr
 // while it isn't running.
 LibretroHost* app_second_host(App* app, uint32_t console);
+// Every console's save memory to its file, between game frames (the game's:
+// libretro_host_save_memory). Not at free pace, where a console may be running
+// its core: it writes its own when it stops.
+void app_second_save_memory(App* app);
 
 // A netplay room of any mode but STREAM (hosted or joined) takes the game to
 // the network, or gives it back. While it has it the game is the only console:

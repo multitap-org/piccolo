@@ -189,8 +189,19 @@ static void compare_page(const std::vector<SettingsLayoutRow>* rows, const char*
     check(same, "the page draws the rows settings_layout lists, in its order");
 }
 
+// SETTINGS closed from outside (BACK held) leaves its question's flag up: opened again, it asks nothing.
+static void test_open_asks_nothing()
+{
+    SettingsWindow window;
+    window.cache_clear_open = true;
+    window.save_theme_open = true;
+    settings_window_open(&window, SettingsPage::general);
+    check(window.open && !window.cache_clear_open && !window.save_theme_open, "opening asks nothing by itself");
+}
+
 int main()
 {
+    test_open_asks_nothing();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;

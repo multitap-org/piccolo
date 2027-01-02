@@ -179,6 +179,7 @@ static void follow_wanted_game(App* app, uint64_t now_ms)
         std::vector<std::string> files = {app->files.played_content_path};
         std::vector<std::string> folders;
         app_rollback_search_folders(app, &folders);
+        app_cache_wait(app);   // it may take the game out of an archive into the cache
         game_finder_start(finder, wanted, &files, &folders, app->session.cache_directory);
     }
     game_finder_update(finder);

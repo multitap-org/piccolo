@@ -21,6 +21,7 @@
 #include "app_net.h"
 #include "app_net_remote.h"
 #include "app_rollback.h"
+#include "app_states.h"
 #include "app_ui_modes.h"
 
 static bool any_device_connected(App* app)
@@ -107,6 +108,10 @@ void background_follow(App* app)
     facts.connected = facts.background && any_device_connected(app);
     facts.listening = app->net.running;
     state->plan = background_plan(&facts);
+    if (background_save_due(&state->saves, &facts, &state->plan, SDL_GetTicks()))
+    {
+        save_game_behind(app);
+    }
 
     BackgroundNotice notice = state->plan.notice;
     if (notice == BackgroundNotice::none)

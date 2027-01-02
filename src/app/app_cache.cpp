@@ -46,9 +46,24 @@ static bool take_worker(AppCache* cache)
     return true;
 }
 
+// Something is being put in the cache (Andrés, 2027-01-02: "no permitimos clear
+// mientras hay una operacion de copia"): a game of another device, or a LINK
+// CABLE room's other game, taken out of an archive. Nothing is thrown out
+// meanwhile, by CLEAR or by SIZE LIMIT. (A game extracted to start is done on
+// the main thread, where no trim can begin.)
+static bool filling(const App* app)
+{
+    return device_game_busy(&app->devices.game) || game_finder_busy(&app->rollback.finder) ||
+           game_finder_busy(&app->join.host_game);
+}
+
 std::vector<std::string> app_cache_open_games(App* app)
 {
     std::vector<std::string> keep;
+    if (filling(app))
+    {
+        keep.push_back(app->session.cache_directory);   // all of it: every trim's `keep` comes from here
+    }
     if (game_running(app))
     {
         content_cache_keep_game(&keep, app->files.played_content_path.c_str(), app->session.host->content_path);
@@ -73,12 +88,11 @@ std::vector<std::string> app_cache_open_games(App* app)
     return keep;
 }
 
-// Down to `most` bytes; the running game's files stay. Not while a game is
-// coming from another device: its files aren't a whole copy yet.
+// Down to `most` bytes; the running game's files stay.
 static void start_trim(App* app, uint64_t most)
 {
     AppCache* cache = &app->cache;
-    if (!take_worker(cache) || app_devices_busy(app))
+    if (!take_worker(cache) || filling(app))
     {
         return;
     }
@@ -122,7 +136,7 @@ void app_cache_notes(const App* app, SettingsWindowNotes* notes)
 {
     notes->cache_known = app->cache.known && app->cache.ended;
     notes->cache_bytes = app->cache.bytes;
-    notes->cache_can_clear = notes->cache_known && notes->cache_bytes > 0 && !app_devices_busy(app);
+    notes->cache_can_clear = notes->cache_known && notes->cache_bytes > 0 && !filling(app);
     notes->cache_game_running = game_running(app);
 }
 

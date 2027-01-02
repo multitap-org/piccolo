@@ -52,6 +52,80 @@ static std::string folder_for_device(const std::string* device_name)
     return net_content_part_is_safe(&name) ? name : "Device";
 }
 
+// What device_saves.cfg says of the other games a game could be, or share its name with.
+struct NameRecords
+{
+    std::vector<std::string> folders;        // every folder this name has, with any core
+    std::vector<std::string> same_here;      // the same game's, with this core...
+    std::vector<std::string> same_address;   // ...with another: from the same place,
+    std::vector<std::string> same_content;   // or by its content
+    std::vector<std::string> other_here;     // another game's, with this core
+};
+
+static void read_records(const SettingsFile* file, const DeviceSavesGame* game, const char* name, NameRecords* records)
+{
+    for (size_t i = 0; i < file->sections.size(); i++)
+    {
+        const SettingsFileSection* section = &file->sections[i];
+        if (!same_name(value_of(file, section, "name").c_str(), name))
+        {
+            continue;
+        }
+        std::string core = value_of(file, section, "core");
+        std::string folder = value_of(file, section, "folder");
+        bool this_core = core == game->core;
+        bool this_content = !game->content.empty() && value_of(file, section, "content") == game->content;
+        records->folders.push_back(folder);
+        if (this_core)
+        {
+            (this_content ? &records->same_here : &records->other_here)->push_back(folder);
+        }
+        else if (section->name == core + "/" + game->address)
+        {
+            records->same_address.push_back(folder);   // (a file that changed there is still the same game)
+        }
+        else if (this_content)
+        {
+            records->same_content.push_back(folder);
+        }
+    }
+}
+
+// The first of `folders` that isn't another game's with this core.
+static bool take_free(const std::vector<std::string>* folders, const std::vector<std::string>* others, std::string* folder)
+{
+    for (size_t i = 0; i < folders->size(); i++)
+    {
+        if (std::find(others->begin(), others->end(), (*folders)[i]) == others->end())
+        {
+            *folder = (*folders)[i];
+            return true;
+        }
+    }
+    return false;
+}
+
+// For a game and core with no record yet.
+static std::string choose_folder(const SettingsFile* file, const DeviceSavesGame* game, const char* name)
+{
+    NameRecords records;
+    read_records(file, game, name, &records);
+    std::string folder;
+    if (!records.same_here.empty())
+    {
+        return records.same_here[0];
+    }
+    if (records.folders.empty() || take_free(&records.same_address, &records.other_here, &folder) ||
+        take_free(&records.same_content, &records.other_here, &folder))
+    {
+        return folder;
+    }
+    std::string base = folder_for_device(&game->device_name);
+    folder = net_content_unique_name(&records.folders, &base);
+    host_log(LogLevel::info, "Device saves: another game is called \"%s\", this one's saves go in \"%s\"", name, folder.c_str());
+    return folder;
+}
+
 bool device_saves_folder(const char* path, const DeviceSavesGame* game, std::string* folder)
 {
     folder->clear();
@@ -62,45 +136,23 @@ bool device_saves_folder(const char* path, const DeviceSavesGame* game, std::str
         return false;
     }
     std::string own = game->core + "/" + game->address;
+    std::string name = settings_file_flat_text(game->name.c_str());   // as the file has it
     bool same = false;   // it is in the file as it is now
-    bool known = false;
-    bool taken = false;
-    std::vector<std::string> folders;   // this name's, one per game that has it
-    for (size_t i = 0; i < file.sections.size(); i++)
+    int32_t known = settings_file_find_section(&file, own.c_str());
+    if (known >= 0)
     {
-        const SettingsFileSection* section = &file.sections[i];
-        if (value_of(&file, section, "core") != game->core ||
-            !same_name(value_of(&file, section, "name").c_str(), game->name.c_str()))
-        {
-            continue;
-        }
-        bool this_address = section->name == own;
-        bool this_content = !game->content.empty() && value_of(&file, section, "content") == game->content;
-        if (this_address || (this_content && !known))
-        {
-            *folder = value_of(&file, section, "folder");
-            known = true;
-        }
-        if (this_address)
-        {
-            same = value_of(&file, section, "content") == game->content;
-            break;   // a file that changed there is still the same game
-        }
-        taken = true;
-        folders.push_back(value_of(&file, section, "folder"));
+        const SettingsFileSection* section = &file.sections[static_cast<size_t>(known)];
+        *folder = value_of(&file, section, "folder");
+        same = value_of(&file, section, "content") == game->content;   // a file that changed there is still the same game
     }
-    if (!known && taken)
+    else
     {
-        std::string base = folder_for_device(&game->device_name);
-        *folder = net_content_unique_name(&folders, &base);
-        host_log(LogLevel::info, "Device saves: another game is called \"%s\", this one's saves go in \"%s\"",
-                 game->name.c_str(), folder->c_str());
+        *folder = choose_folder(&file, game, name.c_str());
     }
     if (same)
     {
         return true;
     }
-    std::string name = settings_file_flat_text(game->name.c_str());
     bool written = settings_file_set(&file, own.c_str(), "core", game->core.c_str()) &&
                    settings_file_set(&file, own.c_str(), "name", name.c_str()) &&
                    settings_file_set(&file, own.c_str(), "content", game->content.c_str()) &&

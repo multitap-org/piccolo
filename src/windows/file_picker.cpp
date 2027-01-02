@@ -155,14 +155,20 @@ static void go_to(FilePicker* picker, const char* directory)
     picker->listing_stale = true;
 }
 
+// Another device wasn't reached: the list is its games in the cache.
+static bool lists_cached(const FilePicker* picker)
+{
+    return picker->remote.state == FilePickerRemoteState::away || picker->remote.state == FilePickerRemoteState::busy;
+}
+
 // On another device with nothing above but the devices: its game folders, or,
-// while it's away, the one list of its games.
+// while it can't be reached, the one list of its games.
 static bool device_top(const FilePicker* picker)
 {
     std::string archive;
     std::string folder;
     return std::strchr(picker->directory, '/') == nullptr ||
-           (picker->remote.state == FilePickerRemoteState::away && !split_archive_path(picker->directory, &archive, &folder));
+           (lists_cached(picker) && !split_archive_path(picker->directory, &archive, &folder));
 }
 
 // On another device: up to its game folders, then to the devices ("device:";
@@ -219,6 +225,8 @@ static void reset_listing(FilePicker* picker)
     picker->archive_path.clear();
     picker->archive_entries.clear();
 }
+
+static void peek_selected(FilePicker* picker, const CoreCatalog* catalog);
 
 // --- State: listing the folder ----------------------------------------------
 
@@ -588,7 +596,7 @@ Str file_picker_empty_text(const FilePicker* picker)
     {
         return Str::picker_no_match;   // FILTER hides them
     }
-    if (device_address_is(picker->directory) && picker->remote.state == FilePickerRemoteState::away)
+    if (device_address_is(picker->directory) && lists_cached(picker))
     {
         return Str::picker_no_cached;
     }
@@ -603,17 +611,48 @@ bool file_picker_shows_filter(const FilePicker* picker)
     return picker->open && picker->mode != FilePickerMode::start_core && (!picker->on_page || picker->page == FilePickerPage::files);
 }
 
+// What tells the selected file from the others of its folder ("": none, or
+// another folder was opened since). On another device the address: its games in
+// the cache come from several folders.
+static std::string selected_name(const FilePicker* picker)
+{
+    size_t selected = static_cast<size_t>(picker->selected_file);
+    if (picker->selected_file < 0 || selected >= picker->files.size() || std::strcmp(picker->filter_folder, picker->directory) != 0)
+    {
+        return "";
+    }
+    return selected < picker->remote.files.size() ? picker->remote.files[selected].address : picker->files[selected];
+}
+
+static void select_again(FilePicker* picker, const CoreCatalog* catalog, const std::string* name)
+{
+    for (size_t i = 0; !name->empty() && i < picker->files.size(); i++)
+    {
+        if (*name == (i < picker->remote.files.size() ? picker->remote.files[i].address : picker->files[i]))
+        {
+            picker->selected_file = static_cast<int32_t>(i);
+            peek_selected(picker, catalog);   // (the cores may be others)
+            return;
+        }
+    }
+}
+
 // Every frame before the state: the folder's contents again when the
-// folder, the core or "show all" changed.
+// folder, the core, "show all" or the cores installed changed.
 void file_picker_update(FilePicker* picker, const CoreCatalog* catalog)
 {
     if (picker->mode == FilePickerMode::start_core)
     {
         return;   // no folder to list
     }
-    if (picker->open && picker->listing_stale)
+    // A page asking for the core still needs the file picked: the files are
+    // listed again once they show.
+    bool asks_core = picker->on_page && picker->page == FilePickerPage::cores;
+    if (picker->open && picker->listing_stale && !asks_core)
     {
+        std::string selected = selected_name(picker);
         list_folder(picker, catalog);
+        select_again(picker, catalog, &selected);
         apply_filter(picker);
     }
     else if (picker->open && std::strcmp(picker->filter, picker->filter_listed) != 0)
@@ -768,6 +807,9 @@ static bool where_on_device(const FilePicker* picker, const Localization* string
             break;
         case FilePickerRemoteState::away:
             std::snprintf(where, size, piccolo_text(strings, Str::picker_offline), name);
+            break;
+        case FilePickerRemoteState::busy:
+            std::snprintf(where, size, piccolo_text(strings, Str::picker_busy), name);
             break;
         case FilePickerRemoteState::refused:
             std::snprintf(where, size, piccolo_text(strings, Str::device_not_allowed), name);
@@ -1381,6 +1423,14 @@ void file_picker_give_folder(FilePicker* picker, const char* address, FilePicker
     }
 }
 
+void file_picker_ask_again(FilePicker* picker)
+{
+    if (picker->remote.state == FilePickerRemoteState::busy)
+    {
+        picker->remote.state = FilePickerRemoteState::asking;   // (what is listed stays until the answer)
+    }
+}
+
 const char* file_picker_wanted_archive(const FilePicker* picker)
 {
     return picker->open && !picker->remote.wanted_archive.empty() ? picker->remote.wanted_archive.c_str() : nullptr;
@@ -1694,6 +1744,10 @@ void file_picker_cores_scanned(FilePicker* picker, const CoreCatalog* catalog, c
     {
         picker->core_index = first_core(catalog);
         picker->listing_stale = true;   // the files are the ones this core takes
+    }
+    if (picker->on_page && !picker->core_locked)
+    {
+        picker->listing_stale = true;   // the files are the ones some core opens
     }
     if (picker->page == FilePickerPage::standalone)
     {

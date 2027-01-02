@@ -1,48 +1,111 @@
-// Where a link cable console keeps its SRAM (link_saves.h).
+// Where a link cable console keeps its save (link_saves.h).
 
 #include "link_saves.h"
 
+#include <algorithm>
+
+#include "device_saves.h"
+#include "host_fs.h"
+#include "host_log.h"
+
 std::string link_saves_own_directory(const char* directory, uint32_t console)
 {
-    return std::string(directory) + "/console " + std::to_string(console);
+    std::string own = directory;
+    if (!own.empty())
+    {
+        own += "/";
+    }
+    return own + "console " + std::to_string(console);
 }
 
-LinkSaves link_saves_choose(const char* saves_directory, uint32_t console, const std::string* game,
-                            const std::string* first_game, const std::vector<std::string>* taken)
+std::string link_saves_name(const std::string* folder, const char* game)
 {
-    LinkSaves saves = {};
-    saves.saves_directory = link_saves_own_directory(saves_directory, console);
-    if (game->empty() || *game == *first_game)
+    std::string name = *folder + "/" + game;
+    for (size_t i = 0; i < name.size(); i++)
     {
-        saves.kind = LinkSavesKind::own;
-        return saves;
-    }
-    for (size_t i = 0; i < taken->size(); i++)
-    {
-        if ((*taken)[i] == *game)
+        if (name[i] >= 'A' && name[i] <= 'Z')
         {
-            saves.kind = LinkSavesKind::own_shared;
-            return saves;
+            name[i] = static_cast<char>(name[i] - 'A' + 'a');
         }
     }
-    saves.kind = LinkSavesKind::game;
-    saves.saves_directory = saves_directory;
+    return name;
+}
+
+LinkSaves link_saves_choose(const std::string* folder, const char* game, uint32_t console, const std::vector<std::string>* taken)
+{
+    LinkSaves saves;
+    saves.normal = std::find(taken->begin(), taken->end(), link_saves_name(folder, game)) == taken->end();
+    saves.folder = saves.normal ? *folder : link_saves_own_directory(folder->c_str(), console);
     return saves;
 }
 
-std::string link_saves_copy_path(const char* saves_directory, uint32_t console, const std::string* path)
+std::string link_saves_copy_path(uint32_t console, const std::string* path)
 {
-    std::string directory = saves_directory;
-    while (directory.size() > 1 && (directory.back() == '/' || directory.back() == '\\'))
+    size_t slash = path->find_last_of("/\\");
+    if (slash == std::string::npos)
     {
-        directory.pop_back();
+        return "";
     }
-    bool inside = !directory.empty() && path->size() > directory.size() + 1 &&
-                  path->compare(0, directory.size(), directory) == 0 &&
-                  ((*path)[directory.size()] == '/' || (*path)[directory.size()] == '\\');
-    if (!inside)
+    return link_saves_own_directory(path->substr(0, slash).c_str(), console) + path->substr(slash);
+}
+
+bool link_saves_copy_file(const char* from, const char* to)
+{
+    // (Not host_fs_copy: it keeps a file that is there already.)
+    uint8_t* data = nullptr;
+    size_t size = 0;
+    if (!host_fs_read_file(from, &data, &size))
     {
-        return std::string();
+        return false;
     }
-    return link_saves_own_directory(directory.c_str(), console) + path->substr(directory.size());
+    bool written = host_fs_write_file(to, data, size);
+    delete[] data;
+    return written;
+}
+
+// The folder that has its old save ("": none).
+static std::string old_folder(const char* saves_directory, uint32_t console, const char* core, const char* game)
+{
+    std::string by_console = link_saves_own_directory(saves_directory, console);
+    std::string by_core = by_console + "/" + core;
+    if (device_saves_has_any(by_core.c_str(), game))
+    {
+        return by_core;
+    }
+    return device_saves_has_any(by_console.c_str(), game) ? by_console : "";
+}
+
+bool link_saves_has_old(const char* saves_directory, uint32_t console, const char* core, const char* game)
+{
+    return !old_folder(saves_directory, console, core, game).empty();
+}
+
+bool link_saves_bring(const char* saves_directory, uint32_t console, const char* core, const std::string* folder, const char* game)
+{
+    std::string to = std::string(saves_directory) + "/" + *folder;
+    std::string from = old_folder(saves_directory, console, core, game);
+    if (from.empty() || device_saves_has_any(to.c_str(), game))
+    {
+        return true;
+    }
+    std::vector<HostFsEntry> entries;
+    bool copied = host_fs_list_directory(from.c_str(), &entries);
+    std::vector<std::string> made;
+    for (size_t i = 0; i < entries.size() && copied; i++)
+    {
+        const HostFsEntry* entry = &entries[i];
+        if (entry->is_directory || !device_saves_is_save(entry->name.c_str(), game, nullptr))
+        {
+            continue;
+        }
+        made.push_back(to + "/" + entry->name);
+        copied = link_saves_copy_file((from + "/" + entry->name).c_str(), made.back().c_str());
+    }
+    for (size_t i = 0; i < made.size() && !copied; i++)
+    {
+        host_fs_remove_file(made[i].c_str());   // (there was none of this game there)
+    }
+    host_log(copied ? LogLevel::info : LogLevel::warning, "Link console %u: its save %s from %s to %s", console,
+             copied ? "was copied" : "could NOT be copied", from.c_str(), to.c_str());
+    return copied;
 }

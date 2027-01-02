@@ -11,6 +11,8 @@
 #include "app_game.h"
 #include "app_views.h"
 #include "bundled_files.h"
+#include "content_archive.h"
+#include "core_session.h"
 #include "host_fs.h"
 #include "libretro_host.h"
 #include "link_away.h"
@@ -105,7 +107,7 @@ static bool copy_core(App* app, LinkConsole* one)
     return true;
 }
 
-// A game as the saves compare it: the file's resolved path (symlinks, "..")
+// A game to compare with another: the file's resolved path (symlinks, "..")
 // and, for an archive, "#member" after it. A path that can't be resolved is
 // kept as given.
 static std::string game_key(const std::string* path)
@@ -120,35 +122,65 @@ static std::string game_key(const std::string* path)
     return file + member;
 }
 
-// Its SRAM's folder (link_saves.h): its own for the same game, the game's
-// normal save for a different one unless another running console keeps it.
+// The folder in SAVES the normal save of console `one`'s game goes in: console
+// 1's for the same game, what a different one has when it's played alone.
+static std::string normal_folder(const App* app, const LinkConsole* one, const char* game)
+{
+    const CoreSession* session = &app->session;
+    std::string first = session->host->content_path;
+    if (game_key(&one->game_path) == game_key(&first))
+    {
+        return session->host->saves_folder;
+    }
+    return core_session_saves_folder(session->saves_scope, one->files_core_name.c_str(), game);
+}
+
+// Where its save goes (link_saves.h). One it has in the folder from before is
+// copied there first.
 static void choose_saves(App* app, uint32_t console, LinkConsole* one)
 {
-    std::string first_path = app->session.host->content_path;
-    std::string first = game_key(&first_path);
-    one->game_key = game_key(&one->game_path);
-    std::vector<std::string> taken;
+    const CoreSession* session = &app->session;
+    one->saves_directory = session->saves_directory;
+    one->normal_save.clear();
+    if (one->saves_directory.empty())
+    {
+        return;   // no saves are kept
+    }
+    char game[LIBRETRO_PATH_MAX] = {};
+    content_archive_game_name(one->game_path.c_str(), game, sizeof(game));
+    std::string first_folder = session->host->saves_folder;
+    std::vector<std::string> taken = {link_saves_name(&first_folder, session->host->game_name)};
     for (uint32_t other = 2; other <= APP_LINK_CONSOLES_MAX; other++)
     {
         const LinkConsole* that = follower_const(app, other);
-        if (other != console && that != nullptr && that->running && that->game_saves)
+        if (other != console && that != nullptr && that->running && !that->normal_save.empty())
         {
-            taken.push_back(that->game_key);
+            taken.push_back(that->normal_save);
         }
     }
-    LinkSaves saves = link_saves_choose(app->session.saves_directory, console, &one->game_key, &first, &taken);
-    one->saves_directory = saves.saves_directory;
-    one->game_saves = saves.kind == LinkSavesKind::game;
-    if (saves.kind == LinkSavesKind::own_shared)
+    std::string folder = normal_folder(app, one, game);
+    LinkSaves saves = link_saves_choose(&folder, game, console, &taken);
+    one->saves_folder = saves.folder;
+    if (saves.normal)
     {
-        SDL_Log("Link console %u: another console keeps %s's save: this one keeps its own in %s", console,
-                one->game_path.c_str(), one->saves_directory.c_str());
+        one->normal_save = link_saves_name(&folder, game);
     }
-    else
+    else if (folder != first_folder || session->own_folder[0] == '\0')
     {
-        SDL_Log("Link console %u: its save in %s (%s)", console, one->saves_directory.c_str(),
-                one->game_saves ? "the game's own" : "the same game as console 1");
+        // (With a folder of its own, the old save could be another game's with this name.)
+        link_saves_bring(session->saves_directory, console, one->files_core_name.c_str(), &one->saves_folder, game);
     }
+    SDL_Log("Link console %u: its save in %s/%s (%s)", console, one->saves_directory.c_str(), one->saves_folder.c_str(),
+            saves.normal ? "its game's own" : "another console has the game's own");
+}
+
+bool app_second_has_old_save(const App* app, uint32_t console)
+{
+    const CoreSession* session = &app->session;
+    char core_name[256] = {};
+    return session->saves_directory[0] != '\0' && session->own_folder[0] == '\0' &&
+           libretro_core_short_name(session->host->core_path, core_name, sizeof(core_name)) &&
+           link_saves_has_old(session->saves_directory, console, core_name, session->host->game_name);
 }
 
 // A console's texture after this loop's draw list may already hold it (a
@@ -241,10 +273,12 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     // other. Not shown in piccolo: it is the console's.
     one->username = "PLAYER " + std::to_string(console);
     one->options_version = app->session.options_version;
-    if (!host_fs_make_directories(one->saves_directory.c_str()) || !host_fs_make_directories(one->states_directory.c_str()))
+    std::string save_directory = one->saves_directory + "/" + one->saves_folder;
+    if ((!one->saves_directory.empty() && !host_fs_make_directories(save_directory.c_str())) ||
+        !host_fs_make_directories(one->states_directory.c_str()))
     {
         SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: could not make %s or %s", console,
-                    one->saves_directory.c_str(), one->states_directory.c_str());
+                    save_directory.c_str(), one->states_directory.c_str());
     }
     one->host = new LibretroHost();
     one->host->link = &second->session;
@@ -732,6 +766,18 @@ LibretroHost* app_second_host(App* app, uint32_t console)
         return nullptr;
     }
     return one->host;
+}
+
+void app_second_save_memory(App* app)
+{
+    for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
+    {
+        LibretroHost* host = app_second_host(app, console);
+        if (host != nullptr && libretro_link_session_waits(&app->second.session, follower(app, console)->link_console))
+        {
+            libretro_host_save_memory(host);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

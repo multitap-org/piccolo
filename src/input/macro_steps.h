@@ -2,7 +2,7 @@
 
 // A macro's steps as MACRO CREATOR (and CONTROLS' macro editor) edits them
 // (Andrés, 2026-12-04): each step has EDIT (its buttons), FRAMES, + STEP and
-// + PAUSE (a new one right after it), DELETE, and MOVE up / down. No GUI.
+// + PAUSE (a new one right after it) and DELETE. No GUI.
 
 #include <cstdint>
 #include <vector>
@@ -16,9 +16,6 @@ uint32_t macro_steps_add(std::vector<InputMacroStep>* steps, int32_t at, uint16_
 
 // Removes step `at` (nothing if there's none).
 void macro_steps_delete(std::vector<InputMacroStep>* steps, uint32_t at);
-
-// Moves step `at` one up (`up`) or down; returns where it is now.
-uint32_t macro_steps_move(std::vector<InputMacroStep>* steps, uint32_t at, bool up);
 
 // A step's length, kept to 1 .. `max` frames.
 void macro_steps_set_frames(std::vector<InputMacroStep>* steps, uint32_t at, int32_t frames, int32_t max);

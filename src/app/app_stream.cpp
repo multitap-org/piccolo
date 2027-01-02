@@ -473,9 +473,10 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
     }
     else if (net_stream_read_user_name(event->data, event->size, &user_name))
     {
-        // (A public room's guest keeps the made-up name multitap-net gave it.)
+        // (In a public room every guest keeps the made-up name multitap-net
+        // gave it, also one that came by the link.)
         const NetAccessPeer* guest = net_access_guest(&app->net_service.access, event->peer);
-        if (event->peer < NET_MAX_PEERS && (guest == nullptr || !guest->guest_public))
+        if (event->peer < NET_MAX_PEERS && (guest == nullptr || !app->net_service.access.public_open))
         {
             std::snprintf(app->remote.user_name[event->peer], sizeof(app->remote.user_name[event->peer]), "%s", user_name.c_str());
         }

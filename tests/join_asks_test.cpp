@@ -55,11 +55,9 @@ static void test_card()
 
     // The bar: what is left of the wait.
     const JoinAsk* card = join_asks_card(&asks);
-    check(join_asks_bar(card, 12.0) == 1.0f && join_asks_seconds_left(card, 12.0) == 30, "bar: full as it asks");
-    check(join_asks_bar(card, 12.0 + NET_ACCESS_ASK_SECONDS / 2.0) == 0.5f && join_asks_seconds_left(card, 12.5) == 30 &&
-              join_asks_seconds_left(card, 13.0) == 29,
-          "bar: half way, seconds rounded up");
-    check(join_asks_bar(card, 100.0) == 0.0f && join_asks_seconds_left(card, 100.0) == 0, "bar: empty when it runs out");
+    check(join_asks_bar(card, 12.0) == 1.0f, "bar: full as it asks");
+    check(join_asks_bar(card, 12.0 + NET_ACCESS_ASK_SECONDS / 2.0) == 0.5f, "bar: half way");
+    check(join_asks_bar(card, 100.0) == 0.0f, "bar: empty when it runs out");
 }
 
 static NetAccess g_access;   // never started: no network

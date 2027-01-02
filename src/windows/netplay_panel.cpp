@@ -817,7 +817,8 @@ static void draw_step(PageDraw* page, const NetplayJoinStep* step)
     }
 }
 
-// Under the steps, only the button of the one whose turn it is.
+// Under the steps, the button of the one whose turn it is, and UPDATE while the
+// core is here in another version: the join goes on with it or without it.
 static void draw_joining(PageDraw* page)
 {
     const NetplayWindowState* state = page->state;
@@ -862,6 +863,15 @@ static void draw_joining(PageDraw* page)
         if (draw_button(page, "##join", tr(page, Str::rooms_join), help, true, true, TouchButton::primary))
         {
             page->action->press = NetplayWindowPress::join;
+        }
+    }
+    for (uint32_t i = 0; i < count; i++)
+    {
+        const NetplayJoinStep* step = &steps[i];
+        if (step->focus == NetplayJoinFocus::core && state->join.core_here && step->button != nullptr &&
+            draw_button(page, "##update", step->button, step->button_help, step->button_enabled, false, TouchButton::normal))
+        {
+            page->action->press = step->press;
         }
     }
     if (draw_button(page, "##cancel", tr(page, Str::join_cancel), tr(page, Str::join_cancel_help), true, turn == NetplayJoinFocus::none,

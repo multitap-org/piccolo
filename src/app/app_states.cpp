@@ -155,8 +155,8 @@ static void report_undo_load(App* app, bool undone)
 // ---------------------------------------------------------------------------
 // SAVE STATE ON EXIT (on by default, Andrés 2026-11-26): closing a game
 // (CLOSE GAME, another game, QUIT, Android sending piccolo to the background,
-// where it may be killed) saves its AUTO state; starting it again loads it,
-// with a card, and UNDO LOAD STATE goes back to the fresh start.
+// where it may be killed: save_game_behind) saves its AUTO state; starting it
+// again loads it, with a card, and UNDO LOAD STATE goes back to the fresh start.
 // ---------------------------------------------------------------------------
 
 // The AUTO state's file: "<game>.state.auto", next to the slots. host-libretro
@@ -208,9 +208,10 @@ static StateThumbnail picture_thumbnail(const App* app, uint32_t* aspect_width, 
     return thumbnail;
 }
 
-// Before the running game stops (between frames): its AUTO state (SAVE
-// STATE ON EXIT), and for the CONTINUE card its last frame and record
-// (continue_card.h), even when there's no state to save. No state for a core
+// Before the running game stops, or while piccolo is behind Android's other
+// apps (between frames): its AUTO state (SAVE STATE ON EXIT), and for the
+// CONTINUE card its last frame and record (continue_card.h), even when there's
+// no state to save. No state for a core
 // without savestates, nor one whose states are incomplete (the card says
 // START for both; an incomplete state's old file goes, so it never loads).
 // Nothing for a ROLLBACK guest: what runs is the host's game, not ours.
@@ -239,7 +240,7 @@ void save_state_on_exit(App* app)
     else if (settings_get_bool(&app->settings, PICCOLO_SAVESTATE_ON_EXIT))
     {
         size_t size = libretro_host_state_size(host);
-        std::vector<uint8_t> state;   // once, as the game closes: not a hot path
+        std::vector<uint8_t> state;   // as the game closes, or minutes apart behind: not a hot path
         if ((host->serialization_quirks & RETRO_SERIALIZATION_QUIRK_INCOMPLETE) != 0)
         {
             record.saved = ContinueSaved::incomplete;
@@ -299,6 +300,19 @@ void save_state_on_exit(App* app)
     SDL_GetCurrentTime(&now);
     record.closed = static_cast<uint64_t>(now / SDL_NS_PER_SECOND);
     continue_record_closed(app, &record);
+}
+
+// piccolo is behind Android's other apps, where it may be ended without a word:
+// the game's own save, whatever SAVE STATE ON EXIT says, then what closing it
+// keeps. In that order, so the save is never newer than the AUTO state, which
+// the CONTINUE card would take for one from elsewhere (continue_card_pick).
+// Neither is written for a game that isn't ours (LibretroHost::saves_off).
+// The link cable's other consoles keep their saves too.
+void save_game_behind(App* app)
+{
+    libretro_host_save_memory(app->session.host);
+    app_second_save_memory(app);
+    save_state_on_exit(app);
 }
 
 // Right after a game started: its AUTO state, if it has one. The fresh start

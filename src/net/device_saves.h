@@ -8,7 +8,8 @@
 // A save is named after its game, so two devices with a different "Tetris.gb"
 // would share one. device_saves.cfg (in the settings folder) remembers which
 // game each name belongs to: another game with a name already taken gets a
-// folder of its own, named after its device. The same game on two devices
+// folder of its own, named after its device. With any core: SCOPED SAVES may
+// put the saves of all of them in one folder. The same game on two devices
 // shares its saves. A local game isn't in it: it shares the save of its name,
 // as two local folders do.
 
@@ -16,9 +17,13 @@
 #include <string>
 #include <vector>
 
+// In the settings folder. It is about this device's saves: another device's
+// must never take its place (app_share.cpp keeps it out of CONFIG).
+constexpr const char* DEVICE_SAVES_FILE = "device_saves.cfg";
+
 struct DeviceSavesGame
 {
-    std::string core;      // its short name: each core has its own saves
+    std::string core;      // its short name: each core has its own record
     std::string address;   // device_address.h
     std::string name;      // the game's, which its saves get
     std::string content;   // what tells the game from another: a hash of its files
