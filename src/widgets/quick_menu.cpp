@@ -239,6 +239,25 @@ static float draw_line(const TouchUi* ui, float x, float width, float y)
     return y + 1.0f + SIDE_PANEL_GAP;
 }
 
+// A setting's row with its value, and its list (below).
+static float picture_row(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, QuickMenuPicker picker,
+                         const char* label, const char* value, const char* help, bool first, float x, float width, float y);
+static float draw_enum_list(const TouchUi* ui, QuickMenu* menu, const Localization* strings, SidePanelFrame* frame,
+                            SettingLayer scope, const SettingRowState* row, float x, float width, float y,
+                            QuickMenuAction* action);
+
+// SETTINGS' STATISTICS, set everywhere (it has no SCOPE), with the QUICK MENU's own help.
+static bool statistics_row(const QuickMenuState* state, SettingRowState* row)
+{
+    if (!settings_view_row(state->config->settings, state->strings, SettingLayer::global, PICCOLO_STATISTICS, row))
+    {
+        return false;
+    }
+    row->help = piccolo_text(state->strings, Str::quick_menu_statistics_help);
+    row->can_reset = false;   // OFF is in its list
+    return true;
+}
+
 // What is on the screen, under the widgets, as piccoletto's quick menu
 // (Andrés, 2026-12-25 on a phone; everywhere, 2026-12-26). Returns the y under them.
 static float draw_screen_rows(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
@@ -272,14 +291,14 @@ static float draw_screen_rows(const TouchUi* ui, QuickMenu* menu, const QuickMen
         action->press = QuickMenuPress::rotate;
     }
     y += step;
-    SidePanelItem statistics;
-    statistics.label = piccolo_text(strings, state->statistics_shown ? Str::quick_menu_hide_statistics : Str::quick_menu_show_statistics);
-    statistics.help = piccolo_text(strings, Str::quick_menu_statistics_help);
-    if (quick_item(ui, menu, frame, "##statistics", x, y, width, &statistics))
+    SettingRowState statistics = {};
+    if (statistics_row(state, &statistics))
     {
-        action->press = QuickMenuPress::statistics;
+        y = picture_row(ui, menu, frame, QuickMenuPicker::statistics, statistics.label,
+                            settings_view_enum_label(strings, &statistics.descriptor->values[statistics.enum_index]), statistics.help,
+                            false, x, width, y);
     }
-    return y + step;
+    return y;
 }
 
 // The main list. Returns the y under it.
@@ -290,6 +309,12 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     float half = std::floor((width - SIDE_PANEL_GAP) * 0.5f);
     float step = SIDE_PANEL_ROW + SIDE_PANEL_GAP;
 
+    SettingRowState statistics = {};
+    if (menu->picker == QuickMenuPicker::statistics && statistics_row(state, &statistics))
+    {
+        return draw_enum_list(ui, menu, strings, frame, SettingLayer::global, &statistics, x, width, y, action);
+    }
+
     char running[600] = {};
     quick_running_text(state, running, sizeof(running));
     y = quick_text(ui, running, ui->palette.text_disabled, x, width, y);
@@ -299,7 +324,7 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
     resume.help = piccolo_text(strings, Str::quick_menu_resume_help);
     resume.style = TouchButton::primary;
     resume.first_tap_acts = QUICK_MENU_TOUCH_RESUME_FIRST_TAP;
-    resume.focus_now = true;
+    resume.focus_now = menu->back_to == QuickMenuPicker::none;   // (STATISTICS' list closed: its row)
     if (quick_item(ui, menu, frame, "##resume", x, y, width, &resume))
     {
         action->press = QuickMenuPress::resume;

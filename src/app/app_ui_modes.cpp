@@ -628,7 +628,6 @@ void app_quick_menu_state(const App* app, QuickMenuState* state)
     state->ports = app->input_state.ports_widget.port_count > 0;   // as PORT MANAGER's hotkey
     state->touch_shown = touch_device_visible(&app->input_state.touch_device);
     state->rotates = app_screen_rotates(app);
-    state->statistics_shown = statistics_shown(app);
 }
 
 // What needs a game (ui_layer_needs_game), opened by the player. QUICK MENU

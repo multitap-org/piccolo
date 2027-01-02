@@ -1033,9 +1033,6 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     case QuickMenuPress::rotate:
         handle_menu_action(app, MenuAction::rotate);
         break;
-    case QuickMenuPress::statistics:
-        handle_menu_action(app, MenuAction::statistics);
-        break;
     case QuickMenuPress::none:
         break;
     }

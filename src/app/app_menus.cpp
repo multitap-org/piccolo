@@ -120,8 +120,8 @@ void build_menus(App* app)
     app->menus.bar.clear();
     bool touch_shown = touch_device_visible(&app->input_state.touch_device);
     app->menus.built_touch_shown = touch_shown;
-    bool statistics_on = statistics_shown(app);
-    app->menus.built_statistics_shown = statistics_on;
+    uint32_t statistics = piccolo_settings_statistics(&app->settings);
+    app->menus.built_statistics = statistics;
     bool rotates = app_screen_rotates(app);
     app->menus.built_rotates = rotates;
     bool ports = app->input_state.ports_widget.port_count > 0;
@@ -148,10 +148,6 @@ void build_menus(App* app)
             if (menus_item_action(menu, item) == MenuAction::touch_controls && touch_shown)
             {
                 label = Str::quick_menu_hide_touch;
-            }
-            else if (menus_item_action(menu, item) == MenuAction::statistics && statistics_on)
-            {
-                label = Str::quick_menu_hide_statistics;
             }
             app->menus.texts.push_back(piccolo_text(&app->strings, label));
         }
@@ -201,7 +197,8 @@ void build_menus(App* app)
                 enabled = false;   // nothing to undo
             }
             int32_t submenu = menus_item_submenu(menu, item);
-            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled, submenu + 1});   // (RECENT is 0 in the bar)
+            bool checked = id == static_cast<int32_t>(MenuAction::statistics_off) + static_cast<int32_t>(statistics);
+            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled, submenu + 1, checked});   // (RECENT is 0 in the bar)
             text++;
             count++;
         }
@@ -478,8 +475,11 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::rotate:
             piccolo_window_rotate(&app->window, app->shell.window);   // as HOME's
             break;
-        case MenuAction::statistics:
-            statistics_toggle(app);
+        case MenuAction::statistics_off:
+        case MenuAction::statistics_fps:
+        case MenuAction::statistics_detailed:
+        case MenuAction::statistics_timing:
+            statistics_set(app, static_cast<uint32_t>(action) - static_cast<uint32_t>(MenuAction::statistics_off));
             app_enter_game(app);
             break;
         case MenuAction::cores:
@@ -545,7 +545,7 @@ void menus_update(App* app)
         app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
         app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
         app->menus.built_touch_shown != touch_device_visible(&app->input_state.touch_device) ||
-        app->menus.built_statistics_shown != statistics_shown(app) || app->menus.built_rotates != app_screen_rotates(app) ||
+        app->menus.built_statistics != piccolo_settings_statistics(&app->settings) || app->menus.built_rotates != app_screen_rotates(app) ||
         app->menus.built_ports != (app->input_state.ports_widget.port_count > 0) || app->menus.built_views != app_views_relevant(app))
     {
         build_menus(app);   // what shows with a game, GAME's SHOW or HIDE, TOOLS' widgets

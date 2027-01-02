@@ -81,10 +81,13 @@ enum class MenuAction
     game_core_settings,   // GAME > CORE SETTINGS, CONTROLS, PICTURE: the QUICK MENU's pages, for the game that runs
     game_controls,
     game_picture,
-    touch_controls,   // GAME > SHOW / HIDE INPUT OVERLAY (also QUICK MENU's, as the three below)
+    touch_controls,   // GAME > SHOW / HIDE INPUT OVERLAY (also QUICK MENU's, as ROTATE)
     edit_layout,      // TOOLS > INPUT OVERLAY MANAGER
     rotate,
-    statistics,
+    statistics_off,   // GAME > STATISTICS >: its levels, in PICCOLO_STATISTICS_*'s order
+    statistics_fps,
+    statistics_detailed,
+    statistics_timing,
     submenu,       // not an action: opens a menu (menus_item_submenu)
     separator,     // not an action: a line between items (its label isn't shown)
 };

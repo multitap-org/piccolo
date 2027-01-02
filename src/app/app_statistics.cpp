@@ -101,7 +101,7 @@ static bool statistics_button_pressed(OnscreenPad* pad, const FpsMeterRect* butt
 }
 
 // Kept as SETTINGS would.
-static void set_statistics(App* app, uint32_t statistics)
+void statistics_set(App* app, uint32_t statistics)
 {
     settings_set_enum(&app->settings, SettingLayer::global, PICCOLO_STATISTICS, statistics);
     save_settings(app);
@@ -124,33 +124,27 @@ static uint32_t statistics_of(FpsMeterLevel level)
 // The level's button: the next level, never OFF (it would take the button away).
 static void statistics_next_level(App* app)
 {
-    set_statistics(app, statistics_of(fps_meter_next_level(statistics_level(piccolo_settings_statistics(&app->settings)))));
+    statistics_set(app, statistics_of(fps_meter_next_level(statistics_level(piccolo_settings_statistics(&app->settings)))));
 }
 
 // The hotkey (F10): OFF, FPS, DETAILED, TIMING and OFF again (Andrés, 2026-12-20: "el hotkey sí tiene off").
 void statistics_hotkey(App* app)
 {
     uint32_t statistics = piccolo_settings_statistics(&app->settings);
-    set_statistics(app, statistics >= PICCOLO_STATISTICS_TIMING ? PICCOLO_STATISTICS_OFF : statistics + 1);
+    statistics_set(app, statistics >= PICCOLO_STATISTICS_TIMING ? PICCOLO_STATISTICS_OFF : statistics + 1);
 }
 
-bool statistics_shown(const App* app)
-{
-    return piccolo_settings_statistics(&app->settings) != PICCOLO_STATISTICS_OFF;
-}
-
-// The overlay's square, the GAME menu and the QUICK MENU: OFF, or the level it had (FPS, whose
-// card has the level's button, before any).
+// The overlay's square: OFF, or the level it had (FPS, whose card has the level's button, before any).
 void statistics_toggle(App* app)
 {
     uint32_t statistics = piccolo_settings_statistics(&app->settings);
-    if (statistics_shown(app))
+    if (statistics != PICCOLO_STATISTICS_OFF)
     {
         app->picture.fps_last_level = statistics;
-        set_statistics(app, PICCOLO_STATISTICS_OFF);
+        statistics_set(app, PICCOLO_STATISTICS_OFF);
         return;
     }
-    set_statistics(app, app->picture.fps_last_level);
+    statistics_set(app, app->picture.fps_last_level);
 }
 
 constexpr float STATISTICS_DRAG_FROM = 3.0f;   // retro pixels a finger moves before the card follows (else a tap)
