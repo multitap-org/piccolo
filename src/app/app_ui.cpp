@@ -29,35 +29,26 @@
 #include "frame_timing.h"
 #include "app_join.h"
 #include "button_guide.h"
-#include "input_devices.h"
 #include "libretro_input.h"
 #include "input_layouts.h"
-#include "input_sdl_mapping.h"
-#include "input_net.h"
 #include "input_window.h"
 #include "libretro.h"
 #include "map_window.h"
 #include "menus.h"
 #include "mobile_home.h"
 #include "net_access.h"
-#include "net_guest.h"
-#include "net_host.h"
 #include "net_service.h"
 #include "net_share_link.h"
 #include "app_overlay.h"
 #include "onscreen_pad.h"
 #include "pair_window.h"
-#include "pairing.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "retro_ui_controls.h"   // retro_ui_window_take_closed_all
 #include "piccolo_version.h"
 #include "ports_widget.h"
-#include "pad_pictures.h"
 #include "quick_menu.h"
 #include "remapper.h"
-#include "remapper_widget.h"
-#include "core_config_editors.h"
 #include "safe_start_window.h"
 #include "settings.h"
 #include "settings_error_window.h"
@@ -215,9 +206,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     frame->dvr_now = SDL_GetTicks();
     dvr_widget_name_keys(&app->game.dvr, &app->input, &app->input_state.input_sdl, &app->files.layouts);
     dvr_widget_prepare(&app->game.dvr, &app->game.rewind, &app->strings, app->input_state.onscreen_pad.touch_screen,
-                       app->input_state.button_guide.driver == ButtonGuideDriver::gamepad ||
-                           app->input_state.button_guide.driver == ButtonGuideDriver::keyboard,
-                       frame->dvr_now);
+                       button_guide_has_buttons(&app->input_state.button_guide), frame->dvr_now);
     // The core downloader: pick up what finished; the catalog sees
     // installed or removed cores right away.
     core_updater_poll(&app->settings_state.core_updater);
@@ -299,8 +288,7 @@ static void phone_view(const App* app, bool main_menu, MobileHomeState* state)
     state->load_game_id = static_cast<int32_t>(MenuAction::load_game);
     state->clear_recents_id = static_cast<int32_t>(MenuAction::clear_recents);
     state->front = state->home_shown && nothing_open && !state->menu_shown && !ui_toolkit_has_popup();
-    ButtonGuideDriver driver = app->input_state.button_guide.driver;
-    state->keys = driver == ButtonGuideDriver::gamepad || driver == ButtonGuideDriver::keyboard;
+    state->keys = button_guide_has_buttons(&app->input_state.button_guide);
     state->menus = app->menus.bar.data();
     state->menu_count = 1 + menus_count();
 }
@@ -379,10 +367,7 @@ static void quick_remote_view(App* app, UiView* view)
     {
         net_service_lock(&app->net_service);
     }
-    net_window_state(&view->quick_net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
-                     net_discovery_failed_port(app),
-                     app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
-                     net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
+    net_shown(app, access, link, &view->quick_net);
     quick->net = &view->quick_net;
     if (access != nullptr)
     {
@@ -622,8 +607,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     if (view->share_shown)
     {
         const NetShareLinkStatus* share_link = share_link_status(app);
-        ButtonGuideDriver driver = app->input_state.button_guide.driver;
-        bool by_keys = driver == ButtonGuideDriver::gamepad || driver == ButtonGuideDriver::keyboard;
+        bool by_keys = button_guide_has_buttons(&app->input_state.button_guide);
         file_manager_window_state(&view->share, &app->share.file_manager_window, &app->share.browser, &app->strings,
                                   settings_get_text(&app->settings, PICCOLO_NET_NAME), share_link, &view->share_line,
                                   app->share.pad_alternate, by_keys);
@@ -816,12 +800,6 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         save_settings(app);   // EDIT LAYOUT's FILL / BORDER / LABELS / BACKGROUND
     }
     app->picture.fps_places = actions->fps_places;
-    continue_card_press(app, actions->continue_pressed);
-    if (actions->continue_tile >= 0)
-    {
-        continue_card_choose(app, static_cast<uint32_t>(actions->continue_tile));
-    }
-    continue_panel_page(&app->continue_card.panel, actions->continue_page);
     if (actions->rotate && game_has_keyboard(app))
     {
         rotate_widget_hide(&app->input_state.rotate_widget);
@@ -994,15 +972,12 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     case QuickMenuPress::shader_params:
         app->modes.params.open = true;
         break;
+    // The in-game widgets: the same ways in as their hotkeys (over QUICK MENU).
     case QuickMenuPress::screen_manager:
-        app_open_widget(app, UiLayer::screen_manager);
+        app_toggle_widget(app, UiLayer::screen_manager);   // (QUICK MENU is on top: it opens)
         break;
-    // GAME's in-game widgets: the same ways in as their hotkeys (over QUICK MENU).
     case QuickMenuPress::port_manager:
         app_toggle_widget(app, UiLayer::ports);   // (QUICK MENU is on top: it opens)
-        break;
-    case QuickMenuPress::screen_manager_widget:
-        app_views_screen_manager(app);
         break;
     case QuickMenuPress::pair_code:
     case QuickMenuPress::pair_device:

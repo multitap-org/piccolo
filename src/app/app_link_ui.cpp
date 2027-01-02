@@ -242,7 +242,7 @@ static void open_link_cable(App* app, uint32_t count, bool asked, int32_t port, 
 // The controller holding START on `port` (-1: none).
 static int32_t start_on_port(const App* app, uint32_t port)
 {
-    uint32_t start = static_cast<uint32_t>(InputAction::pad_start);
+    uint32_t start = input_action_index(InputAction::pad_start);
     for (size_t c = 0; c < app->input.controllers.size(); c++)
     {
         uint32_t index = static_cast<uint32_t>(c);

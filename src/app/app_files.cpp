@@ -249,7 +249,7 @@ std::string content_file(const char* content_path)
 
 // The core/game layers follow what runs: core = the core's short name,
 // game = the content file's name (the same names the save files use).
-const char* content_folder_name(const App* app)
+const char* running_folder_name(const App* app)
 {
     const std::string* section = &app->files.option_store.directory_section;
     size_t at = section->find("/dir:");
@@ -270,7 +270,7 @@ void update_settings_context(App* app)
         }
     }
     // The folder as the core options name it (core_options_store.h).
-    const char* folder = app->game.game_name[0] != '\0' ? content_folder_name(app) : "";
+    const char* folder = app->game.game_name[0] != '\0' ? running_folder_name(app) : "";
     settings_set_context(&app->settings, app->game.core_name, app->game.game_name, folder);
     level_widget_rebase(&app->picture.levels);   // its VOLUME isn't a change the player made
 }

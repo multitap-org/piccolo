@@ -104,14 +104,6 @@ static void link_qr(QrView* view, const GuestSession* session, std::string* out)
     }
 }
 
-static void net_shown(App* app, NetAccess* access, NetWindowState* net)
-{
-    const NetShareLinkStatus* link = share_link_status(app);
-    net_window_state(net, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
-                     net_discovery_failed_port(app), app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
-                     net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
-}
-
 static void remote_view(App* app, RemoteShown* shown, WebQuickRemote* remote)
 {
     netplay_room_fill(app, &shown->guest);
@@ -216,7 +208,7 @@ static void network_view(App* app, NetworkShown* shown, WebNetworkView* view)
         {
             net_service_lock(&app->net_service);
         }
-        net_shown(app, app->net.running ? &app->net_service.access : nullptr, &shown->net);
+        net_shown(app, app->net.running ? &app->net_service.access : nullptr, share_link_status(app), &shown->net);
         if (app->net.running)
         {
             net_service_unlock(&app->net_service);

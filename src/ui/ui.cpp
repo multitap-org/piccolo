@@ -6,7 +6,6 @@
 
 #include "platform.h"
 
-#include "continue_view.h"
 #include "game_view.h"
 #include "ports_view.h"
 #include "touch_ui.h"
@@ -123,20 +122,6 @@ static int32_t draw_menu_bar(const UiView* view, const UiWindows* windows, Retro
     bool pointed = view->tour_shown && view->tour.target == TourTarget::menu_item;
     return retro_ui_menu_bar(pixel_font, scale, view->menus, view->menu_count, view->open_menu,
                              pointed ? view->tour.item : RETRO_UI_MENU_NONE, pointed ? &windows->tour->spot : nullptr);
-}
-
-// The CONTINUE card on the empty screen: a panel behind every window and
-// menu (drawn back before the backdrop, which goes further back), under the
-// menu bar. Returns what was pressed, chosen or paged.
-static ContinueViewAction draw_continue_panel(const UiView* view, RetroUiFont* pixel_font, int32_t scale)
-{
-    if (!view->continue_card.shown)
-    {
-        return ContinueViewAction{};
-    }
-    float bar = view->menu_shown ? retro_ui_menu_bar_height(scale) : 0.0f;
-    return continue_view_draw_panel(pixel_font, scale, &view->continue_card.card, bar, view->screen_width,
-                                    view->screen_height);
 }
 
 // The QUICK MENU panel being drawn, nullptr: none (or the desktop's window,
@@ -268,11 +253,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     // The ports' tabs, behind every window (they peek while the menu is up).
     ports_widget_draw_tabs(windows->ports, &view->ports_tabs, pixel_font, scale);
     draw_hud(view, pixel_font);
-    ContinueViewAction continue_action = draw_continue_panel(view, pixel_font, scale);
-    actions->continue_pressed = continue_action.pressed;
-    actions->continue_tile = continue_action.tile_chosen;
-    actions->continue_page = continue_action.page_delta;
-    draw_menu_backdrop(view, pixel_font, scale);   // (after the tabs and the card: behind them and every window)
+    draw_menu_backdrop(view, pixel_font, scale);   // (after the tabs: behind them and every window)
     actions->menu_picked = draw_menu_bar(view, windows, pixel_font, scale);
     // The phone: HOME behind every window (a page covers it), the ☰ sidebar
     // over it (never up with a window). SETTINGS' pages and INPUT's are drawn

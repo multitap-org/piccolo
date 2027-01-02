@@ -9,7 +9,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "input_hold.h"
+#include "input_bindings.h"
 #include "key_text.h"
 #include "mobile_home.h"
 #include "onscreen_pad.h"
@@ -228,13 +228,13 @@ void app_tour_input(App* app, InputFrame* frame)
         app->tour.skip_since_ms = 0;
         return;
     }
-    uint32_t back = static_cast<uint32_t>(InputAction::ui_back);
+    uint32_t back = input_action_index(InputAction::ui_back);
     TourPress press = TourPress::none;
-    if (frame->pressed[static_cast<uint32_t>(InputAction::ui_accept)] || frame->pressed[static_cast<uint32_t>(InputAction::ui_right)])
+    if (frame->pressed[input_action_index(InputAction::ui_accept)] || frame->pressed[input_action_index(InputAction::ui_right)])
     {
         press = TourPress::next;
     }
-    else if (frame->pressed[static_cast<uint32_t>(InputAction::ui_left)])
+    else if (frame->pressed[input_action_index(InputAction::ui_left)])
     {
         press = TourPress::back;
     }

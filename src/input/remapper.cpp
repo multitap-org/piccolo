@@ -227,19 +227,6 @@ void remapper_update(Remapper* remapper, InputSystem* input, uint64_t now_ms, ui
     }
 }
 
-RemapperEventRule remapper_controller_event(const Remapper* remapper, bool game_running, uint32_t controller)
-{
-    RemapperEventRule rule;
-    if (remapper_open_now(remapper) && controller != remapper->controller)
-    {
-        rule.card = false;   // another controller is being mapped
-        rule.may_open = false;
-        return rule;
-    }
-    rule.may_open = !game_running && !remapper_open_now(remapper);
-    return rule;
-}
-
 bool remapper_core_has(const InputSystem* input, bool macros)
 {
     size_t total = macros ? input->macros.size() : input->combos.size();

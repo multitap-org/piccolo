@@ -330,22 +330,6 @@ static const CoreCatalogEntry* core_for_file(const App* app, const char* path)
     return nullptr;
 }
 
-// The folder a content path is in, by name ("games" for
-// ".../games/Tetris.gb" and ".../games/gb.zip#Tetris.gb"): SCOPED SAVES'
-// folder layer, as core_session.cpp names it.
-static std::string content_folder_name(const char* content_path)
-{
-    std::string path = content_file(content_path);
-    size_t end = path.find_last_of('/');
-    if (end == std::string::npos || end == 0)
-    {
-        return "";
-    }
-    size_t start = path.find_last_of('/', end - 1);
-    start = start == std::string::npos ? 0 : start + 1;
-    return path.substr(start, end - start);
-}
-
 // The save file `choice`'s start reads (and writes): the host's name for it
 // (libretro_host_set_memory_files), <saves>/<SCOPED SAVES' folder>/<game>.srm
 // with this start's SAVES and SCOPED SAVES. "" when saves aren't kept. The
@@ -360,8 +344,9 @@ static std::string start_save_path(const App* app, const FilePickerChoice* choic
     {
         return "";
     }
-    std::string folder = content_folder_name(choice->content_path);
-    std::string saves_folder = core_session_saves_folder(saves_scope(app), core, folder.c_str(), game);
+    char folder[LIBRETRO_PATH_MAX] = {};
+    core_session_folder_name(choice->content_path, folder, sizeof(folder));
+    std::string saves_folder = core_session_saves_folder(saves_scope(app), core, folder, game);
     std::string path = app->session.saves_directory;
     if (!saves_folder.empty())
     {
@@ -388,6 +373,17 @@ bool app_open_locked_picker(App* app, const char* folder, const char* core_path,
         return false;
     }
     return true;
+}
+
+// The core and the game to start at the top of the next loop, as LOAD GAME's
+// (see pending_start). An empty `content_path`: the core without content.
+void request_start(App* app, const char* core_path, const char* content_path)
+{
+    FilePickerChoice choice;
+    std::snprintf(choice.core_path, sizeof(choice.core_path), "%s", core_path);
+    std::snprintf(choice.content_path, sizeof(choice.content_path), "%s", content_path);
+    app->game.pending_start = choice;
+    app->game.has_pending_start = true;
 }
 
 // A file the page opened (app_loop_on_open, the browser): kept in
@@ -430,10 +426,9 @@ void app_open_file(void* data, const char* path)
         set_status(app, piccolo_text(&app->strings, Str::status_no_core_for_file));
         return;
     }
-    app->game.pending_start = FilePickerChoice{};
-    core_catalog_path(&app->game.catalog, core, app->game.pending_start.core_path, sizeof(app->game.pending_start.core_path));
-    std::snprintf(app->game.pending_start.content_path, sizeof(app->game.pending_start.content_path), "%s", content.c_str());
-    app->game.has_pending_start = true;   // started at the top of the next frame, like LOAD GAME
+    char core_path[LIBRETRO_PATH_MAX] = {};
+    core_catalog_path(&app->game.catalog, core, core_path, sizeof(core_path));
+    request_start(app, core_path, content.c_str());
     if (PICCOLO_BROWSER)
     {
         app->web.shell.opened_save = start_save_path(app, &app->game.pending_start);
@@ -473,12 +468,7 @@ bool hard_reset(App* app)
     {
         return false;
     }
-    app->game.pending_start = FilePickerChoice{};
-    std::snprintf(app->game.pending_start.core_path, sizeof(app->game.pending_start.core_path), "%s",
-                  app->files.marker_core_path.c_str());
-    std::snprintf(app->game.pending_start.content_path, sizeof(app->game.pending_start.content_path), "%s",
-                  app->files.marker_content_path.c_str());
-    app->game.has_pending_start = true;
+    request_start(app, app->files.marker_core_path.c_str(), app->files.marker_content_path.c_str());
     app->savestates.resume_skip = true;   // starting over: no AUTO state (it's still saved as the game stops)
     return true;
 }

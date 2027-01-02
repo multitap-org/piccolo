@@ -11,11 +11,14 @@
 #include "remapper_widget.h"   // RemapperDriver
 
 struct App;
+struct ButtonGuide;
 struct ButtonGuideBarState;
 struct HudStack;
 
 void button_guide_update(App* app, const InputFrame* frame);
 void button_guide_fill(const App* app, ButtonGuideBarState* state);
+int32_t guide_gamepad(const App* app);
+bool button_guide_has_buttons(const ButtonGuide* guide);
 // The game is in front and nobody is on a port.
 bool app_controller_plays(const App* app, uint32_t controller);
 bool app_nobody_plays(const App* app);

@@ -9,7 +9,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "continue_panel.h"
 #include "continue_window.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
@@ -21,7 +20,6 @@
 #include "pairing.h"
 #include "piccolo_settings.h"
 #include "ports_widget.h"
-#include "remap_controls.h"
 #include "remap_prompt.h"
 #include "remapper.h"
 #include "settings.h"
@@ -31,7 +29,6 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_input.h"
-#include "app_join.h"
 #include "app_pair.h"
 #include "app_shaders.h"
 #include "app_slots.h"
@@ -929,13 +926,6 @@ static bool do_back(App* app, UiBack back, bool close_only)
     switch (back)
     {
         case UiBack::none:
-            // Nothing else open: the desktop's CONTINUE card, if SHOW RECENTS
-            // opened it, closes (the empty screen again).
-            if (app->continue_card.panel.opened && !ui_toolkit_has_popup())
-            {
-                app->continue_card.panel.opened = false;
-                return true;
-            }
             return false;
         case UiBack::cancel_grab:
             cancel_grabs(app);

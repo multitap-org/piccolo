@@ -222,7 +222,7 @@ void update_mouse_grab(App* app, const InputFrame* frame, bool ui_up)
 {
     AppInputState* state = &app->input_state;
     bool playing = game_running(app);
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_grab_mouse)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_grab_mouse)])
     {
         state->mouse_released = state->mouse_grabbed;
         state->mouse_asked = !state->mouse_grabbed;

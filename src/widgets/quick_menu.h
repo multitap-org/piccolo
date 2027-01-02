@@ -129,9 +129,8 @@ enum class QuickMenuPress
     pair_device,  // ... PAIR A DEVICE
     netplay,      // NETPLAY: its window (over the menu)
     invite,       // the browser's page shows NETPLAY's room: the link's title and picture
-    screen_manager,   // PICTURE > SCREEN LAYOUT: SCREEN MANAGER (over the menu), writing at SCOPE
+    screen_manager,   // GAME's widgets and PICTURE > SCREEN LAYOUT: SCREEN MANAGER, as its hotkey (over the menu)
     port_manager,     // GAME's widgets: PORT MANAGER, as its hotkey (over the menu)
-    screen_manager_widget,   // ... SCREEN MANAGER, as its hotkey (over the menu)
     touch_controls,   // GAME: SHOW / HIDE INPUT OVERLAY
     edit_layout,           // EDIT LAYOUT: the touch controls' editor
     rotate,           // ... ROTATE

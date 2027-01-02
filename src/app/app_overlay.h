@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "overlay_window.h"
+#include "pad_extras.h"
 #include "touch_scopes.h"
 
 struct App;
@@ -23,6 +24,11 @@ struct AppOverlay
     TouchScopes              scopes;               // whose layout is loaded
     bool                     playing = false;      // last frame
     OverlayChoices           choices;
+    // What `choices` and the buttons' names were made from (app_overlay_update):
+    bool                     editing = false;      // EDIT LAYOUT was open last frame
+    bool                     picking = false;      // ...and OVERLAY BUTTON over it
+    std::string              language;
+    PadExtras                named;                // the buttons as they were then
     std::vector<std::string> keys_down;            // the keys the core was told are held
 };
 

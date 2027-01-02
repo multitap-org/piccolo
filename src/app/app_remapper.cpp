@@ -22,7 +22,6 @@
 #include "piccolo_text.h"
 #include "ports_widget.h"
 #include "remap_controls.h"
-#include "remap_edit.h"
 #include "remap_presets.h"
 #include "remapper.h"
 #include "remapper_widget.h"
@@ -220,13 +219,12 @@ void app_remapper_view(App* app, UiView* view)
     state->game_scope = remapper_game_scope(remapper, input);
     // The override boxes (Andrés, 2026-12-17): a remap of the core's that changes
     // something, and this game's own.
-    if (remapper->controller < input->controllers.size() && remapper->port < INPUT_PORT_COUNT)
+    if (remapper->port < INPUT_PORT_COUNT)
     {
         const InputCoreProfile* core =
             input_core_profile(input, input->core_name.c_str(), "", input->port_devices[remapper->port], id.c_str());
         state->core_remap = core != nullptr && (core->custom || !core->overrides.empty() || !core->combos.empty());
     }
-    state->game_remap = state->game_scope;
     uint32_t namer = controller;
     state->driver = app_remapper_driver(app, &namer);
     const InputSdl* sdl = &app->input_state.input_sdl;
@@ -356,9 +354,8 @@ void app_remapper_apply(App* app, RemapperWidgetAction* action, uint64_t now_ms)
     {
         remap_wizard_press(&remapper->wizard, &app->input, action->wizard, now_ms);
     }
-    core_config_window_apply(config, &app->input_state.remapper_capture,
-                                                         &app->input_state.remapper_recorder, &action->config, &app->input,
-                                                         app->session.host, &app->settings, now_ms);
+    core_config_window_apply(config, &app->input_state.remapper_capture, &app->input_state.remapper_recorder, &action->config,
+                             &app->input, app->session.host, &app->settings, now_ms);
     if (action->set_device)
     {
         set_controls(app);   // the new device's buttons

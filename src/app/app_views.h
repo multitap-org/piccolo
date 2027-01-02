@@ -141,8 +141,6 @@ void app_views_quick_switch(App* app, int32_t direction);
 // The layout card, while it shows.
 void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms);
 
-// SCREEN MANAGER's hotkey (F7): opens it, or closes it when it's up.
-void app_views_screen_manager(App* app);
 // QUICK MENU > PICTURE > SCREEN LAYOUT: opens it, writing at the row's SCOPE.
 // Opens SCREEN MANAGER's state (app_open_widget): false (and a card saying
 // so) when fewer than two views have a picture.

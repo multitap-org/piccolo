@@ -17,6 +17,9 @@
 #include "session_switch.h"
 
 struct App;
+struct NetAccess;
+struct NetShareLinkStatus;
+struct NetWindowState;
 
 // The network service: what app_net.cpp keeps between frames (app->net).
 struct AppNet
@@ -71,6 +74,10 @@ bool net_enabled_now(const App* app);
 bool net_internet_now(const App* app);
 uint16_t net_listen_failed_port(const App* app);
 uint16_t net_discovery_failed_port(const App* app);
+// What NETWORK and PAIR show of it, in SETTINGS, the QUICK MENU and the browser's
+// page. `access` (nullptr: off) is read, so the network lock is held; `link`:
+// another piccolo's devices (nullptr: none).
+void net_shown(const App* app, const NetAccess* access, const NetShareLinkStatus* link, NetWindowState* state);
 
 // Once per loop
 void net_update(App* app);

@@ -156,7 +156,7 @@ bool remap_controls_mouse_plays(const LibretroInputInfo* info, unsigned device, 
 static void joypad_described(const LibretroInputInfo* info, uint32_t port, const Localization* strings,
                              std::vector<RemapControl>* controls)
 {
-    uint32_t first_stick = static_cast<uint32_t>(InputAction::pad_left_x_plus);
+    uint32_t first_stick = input_action_index(InputAction::pad_left_x_plus);
     for (uint32_t d = 0; d < info->descriptor_count; d++)
     {
         const LibretroInputDescriptor* descriptor = &info->descriptors[d];
@@ -230,7 +230,7 @@ static void undescribed(unsigned base, bool walk, const Localization* strings, s
     {
         add_named(controls, static_cast<InputAction>(b), strings, PAD_NAMES[b]);
     }
-    uint32_t first_stick = static_cast<uint32_t>(InputAction::pad_left_x_plus);
+    uint32_t first_stick = input_action_index(InputAction::pad_left_x_plus);
     for (uint32_t s = 0; s < 8; s++)
     {
         add_named(controls, static_cast<InputAction>(first_stick + s), strings, STICK_NAMES[s]);

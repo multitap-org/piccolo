@@ -135,8 +135,8 @@ static void update_shader_params(App* app)
 // Loads what each shader stage should hold when it changes: stage 0 = pass 0,
 // stage 1 = the preset setting, or piccolo's final scale for `filter` when
 // there's none (or it failed). Then pass 0's parameters from the settings,
-// only the ones that changed (`original`: as with COLOR off). A preset that fails isn't retried every frame.
-void update_shader_stages(App* app, ViewportFilter filter, bool original)
+// only the ones that changed. A preset that fails isn't retried every frame.
+void update_shader_stages(App* app, ViewportFilter filter)
 {
     // Vulkan's presets need librashader; OpenGL ES's are ours.
     if (app->shell.api == GpuApi::vulkan && !app->shaders.library.loaded)
@@ -197,7 +197,7 @@ void update_shader_stages(App* app, ViewportFilter filter, bool original)
     }
     for (uint32_t i = 0; i < PICCOLO_PASS0_CONTROL_COUNT; i++)
     {
-        float value = piccolo_pass0_value(&app->settings, i, original);
+        float value = piccolo_pass0_value(&app->settings, i);
         if (app->shaders.pass0_stale || value != app->shaders.pass0_applied[i])
         {
             video_output_set_param(&app->picture.video, &app->shaders.library, &app->shell, 0, PICCOLO_PASS0_CONTROLS[i].param, value);
@@ -205,7 +205,7 @@ void update_shader_stages(App* app, ViewportFilter filter, bool original)
         }
     }
     float profile[PICTURE_PROFILE_PARAM_COUNT] = {};
-    piccolo_color_profile_params(&app->settings, original, profile);
+    piccolo_color_profile_params(&app->settings, profile);
     for (uint32_t i = 0; i < PICTURE_PROFILE_PARAM_COUNT; i++)
     {
         if (app->shaders.pass0_stale || profile[i] != app->shaders.profile_applied[i])

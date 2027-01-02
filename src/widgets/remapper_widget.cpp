@@ -401,7 +401,7 @@ static float small_width(const Screen* s, const char* label)
 // (Andrés, 2026-12-17).
 static void remap_boxes(const Screen* s, const RemapperWidgetState* state, float right, float y)
 {
-    bool lit[2] = {state->core_remap, state->game_remap};
+    bool lit[2] = {state->core_remap, state->game_scope};
     uint32_t colors[2] = {s->ui.palette.override_core, s->ui.palette.override_game};
     constexpr float SQUARE = 6.0f;   // the settings' squares
     float box = text_width(s, "W") + 4.0f;

@@ -67,6 +67,34 @@ bool app_filter_on_top(const App* app)
     return (top == UiLayer::load_game || top == UiLayer::choose_folder) && file_picker_shows_filter(&app->settings_state.picker);
 }
 
+// The first gamepad that can drive the menus, or -1.
+static int32_t first_ui_gamepad(const App* app)
+{
+    for (size_t c = 0; c < app->input.controllers.size(); c++)
+    {
+        if (drives_ui(app, static_cast<int32_t>(c)))
+        {
+            return static_cast<int32_t>(c);
+        }
+    }
+    return -1;
+}
+
+// The gamepad that drives the menus (the guide's), or -1: another thing drives, or it is gone.
+int32_t guide_gamepad(const App* app)
+{
+    const ButtonGuide* guide = &app->input_state.button_guide;
+    bool there = guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
+                 static_cast<size_t>(guide->gamepad) < app->input.controllers.size();
+    return there ? guide->gamepad : -1;
+}
+
+// A gamepad or the keyboard drives the menus, not a finger or the mouse.
+bool button_guide_has_buttons(const ButtonGuide* guide)
+{
+    return guide->driver == ButtonGuideDriver::gamepad || guide->driver == ButtonGuideDriver::keyboard;
+}
+
 // Who drives the menus now (the line at the bottom, and the help bars).
 void button_guide_update(App* app, const InputFrame* frame)
 {
@@ -84,15 +112,11 @@ void button_guide_update(App* app, const InputFrame* frame)
     }
     use.mouse = ui_toolkit_mouse_used();
     use.gamepad_ok = drives_ui(app, guide->gamepad);
-    for (size_t c = 0; c < app->input.controllers.size() && use.gamepad_there < 0; c++)
-    {
-        use.gamepad_there = drives_ui(app, static_cast<int32_t>(c)) ? static_cast<int32_t>(c) : -1;
-    }
+    use.gamepad_there = first_ui_gamepad(app);
     button_guide_follow(guide, &use);
-    bool nav = guide->driver == ButtonGuideDriver::gamepad || guide->driver == ButtonGuideDriver::keyboard;
     // A phone too: a tap shows the row's help in the bar, never a tooltip
     // (Andrés, 2026-12-20: the bar in place of tooltips on mobile).
-    ui_toolkit_set_help_bar(nav || app->phone_ui);
+    ui_toolkit_set_help_bar(button_guide_has_buttons(guide) || app->phone_ui);
 }
 
 // The keyboard's controller, or -1.
@@ -109,15 +133,20 @@ static int32_t keyboard_controller(const App* app)
     return -1;
 }
 
-// A gamepad connected here, whether it joined or not (not the on-screen pad,
-// nor the network's, nor what only looks like one): its controller, or -1.
+// A gamepad connected here: not the on-screen pad, nor the network's, nor what only looks like one.
+static bool is_physical_gamepad(const App* app, uint32_t controller)
+{
+    const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[controller].device_id);
+    return device != nullptr && device->connected && device->kind == InputDeviceKind::gamepad && !device->game_only &&
+           !device->retropad && !input_devices_ignored(device);
+}
+
+// The first one connected here, whether it joined or not: its controller, or -1.
 static int32_t physical_gamepad(const App* app)
 {
     for (size_t c = 0; c < app->input.controllers.size(); c++)
     {
-        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
-        if (device != nullptr && device->connected && device->kind == InputDeviceKind::gamepad && !device->game_only &&
-            !device->retropad && !input_devices_ignored(device))
+        if (is_physical_gamepad(app, static_cast<uint32_t>(c)))
         {
             return static_cast<int32_t>(c);
         }
@@ -131,10 +160,8 @@ static int32_t waiting_gamepad(const App* app)
 {
     for (size_t c = 0; c < app->input.controllers.size(); c++)
     {
-        const InputDevice* device = input_devices_find_const(&app->input.devices, app->input.controllers[c].device_id);
-        if (device != nullptr && device->connected && device->kind == InputDeviceKind::gamepad && !device->game_only &&
-            !device->retropad && !input_devices_ignored(device) &&
-            input_controller_port(&app->input, static_cast<uint32_t>(c)) == INPUT_NO_PORT)
+        uint32_t controller = static_cast<uint32_t>(c);
+        if (is_physical_gamepad(app, controller) && input_controller_port(&app->input, controller) == INPUT_NO_PORT)
         {
             return static_cast<int32_t>(c);
         }
@@ -262,16 +289,10 @@ static bool adjust_panel_up(const App* app)
 // names), the remapped one when none does.
 RemapperDriver app_remapper_driver(const App* app, uint32_t* controller)
 {
-    const ButtonGuide* guide = &app->input_state.button_guide;
     const Remapper* remapper = &app->input_state.remapper;
     *controller = remapper->controller;
-    int32_t driving = -1;
-    if (guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
-        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
-    {
-        driving = guide->gamepad;
-    }
-    else if (guide->driver == ButtonGuideDriver::keyboard)
+    int32_t driving = guide_gamepad(app);
+    if (app->input_state.button_guide.driver == ButtonGuideDriver::keyboard)
     {
         driving = keyboard_controller(app);
     }
@@ -304,20 +325,11 @@ void app_input_keyboard_key_name(const App* app, InputAction action, char* out, 
 void app_input_driver_key_name(const App* app, InputAction action, char* out, size_t out_size)
 {
     out[0] = '\0';
-    const ButtonGuide* guide = &app->input_state.button_guide;
-    int32_t pad = -1;
-    if (guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
-        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
+    int32_t pad = guide_gamepad(app);
+    if (pad < 0 && app->input_state.button_guide.driver != ButtonGuideDriver::keyboard && app->phone_ui &&
+        !app->input_state.keyboard_there)
     {
-        pad = guide->gamepad;
-    }
-    else if (guide->driver != ButtonGuideDriver::keyboard && app->phone_ui && !app->input_state.keyboard_there)
-    {
-        // A finger on a phone without a keyboard: the pad that can drive the menus, if any.
-        for (size_t c = 0; c < app->input.controllers.size() && pad < 0; c++)
-        {
-            pad = drives_ui(app, static_cast<int32_t>(c)) ? static_cast<int32_t>(c) : -1;
-        }
+        pad = first_ui_gamepad(app);   // a finger on a phone without a keyboard: the pad that can drive the menus, if any
     }
     if (pad < 0)
     {
@@ -482,11 +494,7 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
     if (app->phone_ui && (guide->driver == ButtonGuideDriver::mouse || guide->driver == ButtonGuideDriver::none))
     {
         // A finger has no line of its own: the pad that can drive, else the keyboard.
-        shown_pad = -1;
-        for (size_t c = 0; c < app->input.controllers.size() && shown_pad < 0; c++)
-        {
-            shown_pad = drives_ui(app, static_cast<int32_t>(c)) ? static_cast<int32_t>(c) : -1;
-        }
+        shown_pad = first_ui_gamepad(app);
         state->driver = shown_pad >= 0   ? ButtonGuideDriver::gamepad
                         : keyboard_there ? ButtonGuideDriver::keyboard
                                          : ButtonGuideDriver::none;

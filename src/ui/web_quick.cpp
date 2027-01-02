@@ -27,7 +27,7 @@ static const QuickButton BUTTONS[] = {
     {"quick:reload", "game", QuickMenuPress::hard_reset, Str::quick_menu_hard_reset, Str::quick_menu_hard_reset_help, false},
     {"quick:close_game", "game", QuickMenuPress::close_game, Str::quick_menu_close_game, Str::quick_menu_close_game_help, false},
     {"quick:ports", "widgets", QuickMenuPress::port_manager, Str::ports_title, Str::quick_menu_port_manager_help, true},
-    {"quick:screen_manager", "widgets", QuickMenuPress::screen_manager_widget, Str::screen_manager_title, Str::quick_menu_screen_manager_help, true},
+    {"quick:screen_manager", "widgets", QuickMenuPress::screen_manager, Str::screen_manager_title, Str::quick_menu_screen_manager_help, true},
     {"quick:dvr", "widgets", QuickMenuPress::dvr, Str::quick_menu_dvr, Str::quick_menu_dvr_help, true},
     {"state:save", "states", QuickMenuPress::save, Str::quick_menu_save, Str::quick_menu_save_help, false},
     {"state:load", "states", QuickMenuPress::load, Str::quick_menu_load, Str::quick_menu_load_help, false},
@@ -97,7 +97,7 @@ static bool button_shown(const WebQuickView* view, const QuickButton* button)
     {
         return view->state->ports;
     }
-    if (button->press == QuickMenuPress::screen_manager_widget || button->press == QuickMenuPress::screen_manager)
+    if (button->press == QuickMenuPress::screen_manager)
     {
         return view->state->views;
     }

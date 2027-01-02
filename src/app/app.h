@@ -99,7 +99,7 @@ struct App
     AppFiles         files;
     AppMenus         menus;
     AppGame          game;
-    AppContinue      continue_card;   // the last game closed, on the empty screen (app_continue.h)
+    AppContinue      continue_card;   // the last game closed: HOME's card, RECENT GAMES (app_continue.h)
     AppSavestates    savestates;
     AppScreenshots   screenshots;
     AppGuest         guest;

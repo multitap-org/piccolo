@@ -238,34 +238,6 @@ msgctxt "continue_short_yesterday"
 msgid "YESTERDAY"
 msgstr "AYER"
 
-msgctxt "continue_hint_enter"
-msgid "A / ENTER:"
-msgstr "A / ENTER:"
-
-msgctxt "continue_hint_games"
-msgid "▼: OTHER GAMES"
-msgstr "▼: OTROS JUEGOS"
-
-msgctxt "continue_hint_show"
-msgid "SHOW"
-msgstr "MOSTRAR"
-
-msgctxt "continue_hint_here"
-msgid "HERE"
-msgstr "AQUÍ"
-
-msgctxt "continue_hint_back"
-msgid "▲: BACK"
-msgstr "▲: VOLVER"
-
-msgctxt "continue_hint_games_list"
-msgid "▶: OTHER GAMES"
-msgstr "▶: OTROS JUEGOS"
-
-msgctxt "continue_hint_back_list"
-msgid "◀: BACK"
-msgstr "◀: VOLVER"
-
 msgctxt "continue_played_today"
 msgid "PLAYED TODAY AT"
 msgstr "JUGADO HOY A LAS"

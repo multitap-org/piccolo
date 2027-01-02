@@ -400,13 +400,13 @@ constexpr uint32_t PICCOLO_PASS0_CONTROL_COUNT = 10;
 extern const PiccoloPass0Control PICCOLO_PASS0_CONTROLS[PICCOLO_PASS0_CONTROL_COUNT];
 
 // What control `index` gives pass 0: its setting, or its neutral value (its
-// default) with COLOR off or `original` (HOLD: ORIGINAL). The settings keep their values.
-float piccolo_pass0_value(const Settings* settings, uint32_t index, bool original);
+// default) with COLOR off. The settings keep their values.
+float piccolo_pass0_value(const Settings* settings, uint32_t index);
 
 // The color profile's pass 0 parameters (frontends-common's
 // picture_color_profile_params, named by PICTURE_PROFILE_PARAM_NAMES): the
-// chosen profile's numbers and the strength. NONE's with COLOR off or `original`.
-void piccolo_color_profile_params(const Settings* settings, bool original, float values[PICTURE_PROFILE_PARAM_COUNT]);
+// chosen profile's numbers and the strength. NONE's with COLOR off.
+void piccolo_color_profile_params(const Settings* settings, float values[PICTURE_PROFILE_PARAM_COUNT]);
 
 // Bytes for a device name, the end included. It is the network's limit
 // (NET_DEVICE_NAME_MAX + 1, net_trust.h; main.cpp checks they agree): settings

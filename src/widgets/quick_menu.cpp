@@ -425,7 +425,7 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
                                                           : Str::quick_menu_screen_manager_one);
         if (quick_item(ui, menu, frame, "##screen_manager", x, y, width, &screens))
         {
-            action->press = QuickMenuPress::screen_manager_widget;
+            action->press = QuickMenuPress::screen_manager;
         }
         y += step;
     }

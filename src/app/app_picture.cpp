@@ -45,7 +45,6 @@
 #include "app_pair.h"
 #include "app_remapper.h"
 #include "app_shaders.h"
-#include "app_share.h"
 #include "app_ui_modes.h"
 #include "ui_themes.h"
 
@@ -232,7 +231,7 @@ void prepare_game_picture(App* app, UiView* view)
     }
 
     // The stages first: the single picture and each view use them.
-    update_shader_stages(app, input.filter, false);
+    update_shader_stages(app, input.filter);
 
     // A game whose views piccolo lays out (a DS's screens): one image per view, each through its
     // own chain; the cursors live on the whole area and find their view (app_views_point).

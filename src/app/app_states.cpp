@@ -364,39 +364,6 @@ bool save_state_with_thumbnail(App* app)
     return saved;
 }
 
-// QUICK SAVE / QUICK LOAD: the quick slot, whatever slot is selected.
-bool quick_save(App* app)
-{
-    if (!game_running(app))
-    {
-        return false;   // report_session would show the session's last message
-    }
-    uint32_t selected = app->session.state_slot;
-    app->session.state_slot = QUICK_SLOT;
-    bool saved = save_state_with_thumbnail(app);
-    app->session.state_slot = selected;
-    report_session(app, saved, true);
-    return saved;
-}
-
-bool quick_load(App* app)
-{
-    if (!game_running(app))
-    {
-        return false;
-    }
-    if (app_second_refuse_rewind(app))
-    {
-        return false;
-    }
-    uint32_t selected = app->session.state_slot;
-    app->session.state_slot = QUICK_SLOT;
-    bool loaded = load_state_keeping_undo(app);
-    app->session.state_slot = selected;
-    report_session(app, loaded, true);
-    return loaded;
-}
-
 // SAVE STATE / LOAD STATE in the selected slot and their undos, each said
 // with a card wherever it was asked (Andrés, 2026-12-02): true when it
 // worked. Where the UI goes afterwards is the caller's: QUICK MENU stays for
@@ -421,6 +388,25 @@ bool load_slot(App* app)
     }
     bool loaded = load_state_keeping_undo(app);
     report_session(app, loaded, true);
+    return loaded;
+}
+
+// QUICK SAVE / QUICK LOAD: the same on the quick slot, whatever slot is selected.
+bool quick_save(App* app)
+{
+    uint32_t selected = app->session.state_slot;
+    app->session.state_slot = QUICK_SLOT;
+    bool saved = save_slot(app);
+    app->session.state_slot = selected;
+    return saved;
+}
+
+bool quick_load(App* app)
+{
+    uint32_t selected = app->session.state_slot;
+    app->session.state_slot = QUICK_SLOT;
+    bool loaded = load_slot(app);
+    app->session.state_slot = selected;
     return loaded;
 }
 

@@ -108,7 +108,7 @@ void update_settings_context(App* app);
 // The file a content path is in: the path itself, or its archive for "<archive>#<inside>".
 std::string content_file(const char* content_path);
 // The running content's folder, its name only ("": none).
-const char* content_folder_name(const App* app);
+const char* running_folder_name(const App* app);
 void save_core_options(App* app);
 void save_after_options_windows(App* app);
 

@@ -123,7 +123,7 @@ struct UiView
     HudArea          hud_area = {};     // retro pixels
     uint64_t         hud_now_ms = 0;
     int32_t          hud_scale = 1;     // HUD SIZE's: the cards' window pixels per retro pixel (the frame rate's too)
-    ContinuePanelView continue_card;  // the CONTINUE card on the empty screen
+    ContinuePanelView continue_card;  // the CONTINUE card: the phone's HOME and the desktop's window point to it
     uint32_t         backdrop = 0;   // ARGB behind the windows: BACKGROUND, at 100 - BACKGROUND TRANSPARENCY (alpha 0: none)
 
     // The menu bar (messages are HUD cards: message_widget.h).
@@ -262,9 +262,6 @@ struct UiActions
     int32_t                  menu_picked = -1;   // the menu bar's item id (-1: none)
     MobileHomeAction         mobile_home = {};   // the phone's HOME and ☰ (their picks are the bar's ids)
     FpsMeterPlaces          fps_places = {};   // where STATISTICS' card and its buttons were drawn
-    ContinueViewButton       continue_pressed = ContinueViewButton::none;   // the CONTINUE card's button
-    int32_t                  continue_tile = -1;   // ... the shelf's tile chosen (on the page shown)
-    int32_t                  continue_page = 0;    // ... the shelf's page arrows (-1 / +1)
     SettingsWindowAction     settings = {};
     FilePickerAction         picker = {};
     QuickMenuAction          quick = {};
@@ -297,7 +294,7 @@ struct UiActions
 };
 
 // All the frame's drawing, back to front: the game, the menu snow, the touch
-// gamepad, the ports' tabs, the HUD, the CONTINUE card, the backdrop, the menu bar, the
+// gamepad, the ports' tabs, the HUD, the backdrop, the menu bar, the
 // windows, the debug window, the FPS meter, the scrollbars, the cursor.
 // Between the toolkit's begin and end of frame.
 void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, int32_t scale, UiActions* actions);

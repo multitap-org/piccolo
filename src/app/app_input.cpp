@@ -18,7 +18,6 @@
 
 #include "app_links.h"
 #include "app_shell.h"
-#include "continue_panel.h"
 #include "core_config_window.h"
 #include "core_session.h"
 #include "dvr_widget.h"
@@ -42,7 +41,6 @@
 
 #include "app_background.h"
 #include "app_button_guide.h"
-#include "app_continue.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_guest.h"
@@ -69,17 +67,17 @@
 static void handle_rewind(App* app, const InputFrame* frame)
 {
     bool other = false;
-    for (uint32_t a = static_cast<uint32_t>(InputAction::hotkey_enable) + 1; a < INPUT_ACTION_COUNT; a++)
+    for (uint32_t a = input_action_index(InputAction::hotkey_enable) + 1; a < INPUT_ACTION_COUNT; a++)
     {
         InputAction action = static_cast<InputAction>(a);
         other = other || (frame->pressed[a] && action != InputAction::hotkey_rewind &&
                           action != InputAction::hotkey_fast_forward && action != InputAction::hotkey_slow_motion);
     }
-    bool held = frame->held[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app) && !other;
+    bool held = frame->held[input_action_index(InputAction::hotkey_rewind)] && game_has_keyboard(app) && !other;
     if (app_second_rewind_off(app))
     {
         // Linked: no rewind and no DVR (the game can't go back alone).
-        if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_rewind)] && game_has_keyboard(app))
+        if (frame->pressed[input_action_index(InputAction::hotkey_rewind)] && game_has_keyboard(app))
         {
             app_second_refuse_rewind(app);
         }
@@ -168,7 +166,7 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
     handle_rewind(app, frame);
     // One menu key (Andrés, 2026-12-06 and 2026-12-21): MENU opens the menu
     // that fits (QUICK MENU had a hotkey of its own before).
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_menu)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_menu)])
     {
         if (app->remote.headless_noise)
         {
@@ -179,110 +177,110 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
             app_menu_key(app);
         }
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_ports)] && app->input_state.ports_widget.port_count > 0)
+    if (frame->pressed[input_action_index(InputAction::hotkey_ports)] && app->input_state.ports_widget.port_count > 0)
     {
         app_toggle_widget(app, UiLayer::ports);
     }
     // The DVR. The hotkey only opens
     // it: the ways out are the DVR's own, held (Andrés, 2026-12-02).
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_dvr)] && game_running(app))
+    if (frame->pressed[input_action_index(InputAction::hotkey_dvr)] && game_running(app))
     {
         app_open_widget(app, UiLayer::dvr);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_save_state)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_save_state)])
     {
         save_state_from(app);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_load_state)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_load_state)])
     {
         load_state_from(app);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_slots)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_slots)])
     {
         app_toggle_widget(app, UiLayer::slots);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_slot_previous)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_slot_previous)])
     {
         app_slots_step(app, -1);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_slot_next)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_slot_next)])
     {
         app_slots_step(app, 1);
     }
     // (A gamepad's: the keyboard's key never gets this far while the game has it, app_handle_events.)
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_game_focus)] && game_has_keyboard(app))
+    if (frame->pressed[input_action_index(InputAction::hotkey_game_focus)] && game_has_keyboard(app))
     {
         set_game_focus(app, !app->input_state.game_focus);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_undo_save_state)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_undo_save_state)])
     {
         undo_save_from(app);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_undo_load_state)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_undo_load_state)])
     {
         undo_load_from(app);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_volume_up)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_volume_up)])
     {
         step_volume(app, 1);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_volume_down)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_volume_down)])
     {
         step_volume(app, -1);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_in)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_zoom_in)])
     {
         step_zoom(app, 1);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_out)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_zoom_out)])
     {
         step_zoom(app, -1);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_zoom_auto)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_zoom_auto)])
     {
         step_zoom(app, 0);
     }
     // SCREEN MANAGER (F7) and QUICK SWITCH (Page Up / Page Down): only with views laid out.
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_screen_manager)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_screen_manager)])
     {
-        app_views_screen_manager(app);
+        app_toggle_widget(app, UiLayer::screen_manager);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_quick_switch_previous)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_quick_switch_previous)])
     {
         app_views_quick_switch(app, -1);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_quick_switch_next)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_quick_switch_next)])
     {
         app_views_quick_switch(app, 1);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_screenshot)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_screenshot)])
     {
         take_screenshot(app);   // the menus stay as they are (they're not in the picture)
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_session)] && game_running(app))
+    if (frame->pressed[input_action_index(InputAction::hotkey_session)] && game_running(app))
     {
         session_widget_show(&app->input_state.session_widget, SDL_GetTicks());
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_statistics)] && game_running(app))
+    if (frame->pressed[input_action_index(InputAction::hotkey_statistics)] && game_running(app))
     {
         statistics_hotkey(app);
     }
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_touch_controls)] && game_running(app))
+    if (frame->pressed[input_action_index(InputAction::hotkey_touch_controls)] && game_running(app))
     {
         app_show_touch_controls(app, !touch_device_visible(&app->input_state.touch_device), false);
     }
     // (Not a letter typed in a text field.)
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_fullscreen)] && !ui_toolkit_wants_text())
+    if (frame->pressed[input_action_index(InputAction::hotkey_fullscreen)] && !ui_toolkit_wants_text())
     {
         toggle_fullscreen(app);
     }
     // In the menus too, where the theme shows (Andrés, 2026-12-28).
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_next_theme)] && !ui_toolkit_wants_text())
+    if (frame->pressed[input_action_index(InputAction::hotkey_next_theme)] && !ui_toolkit_wants_text())
     {
         app_next_theme(app);
     }
     // HELP, and its own key closes it.
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_help)] && !ui_toolkit_wants_text())
+    if (frame->pressed[input_action_index(InputAction::hotkey_help)] && !ui_toolkit_wants_text())
     {
         if (ui_top(&app->ui) == UiLayer::help)
         {
@@ -294,12 +292,12 @@ static void app_handle_hotkeys(App* app, const InputFrame* frame)
         }
     }
     // RESET (testing round 3; nothing bound by default): the core's own reset.
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_reset)])
+    if (frame->pressed[input_action_index(InputAction::hotkey_reset)])
     {
         soft_reset(app);
     }
     // PAUSE: the player's own pause; what's up stays up.
-    if (frame->pressed[static_cast<uint32_t>(InputAction::hotkey_pause)] && game_running(app))
+    if (frame->pressed[input_action_index(InputAction::hotkey_pause)] && game_running(app))
     {
         toggle_user_pause(app);
     }
@@ -336,12 +334,11 @@ void app_input_release_ui_keys(App* app)
     }
 }
 
-static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, bool ui_up)
+static void drive_ui_with_gamepads(App* app, const InputFrame* frame, bool ui_up)
 {
-    const InputFrame* frame = source_frame;
     for (size_t i = 0; i < UI_KEY_COUNT; i++)
     {
-        uint32_t action = static_cast<uint32_t>(UI_KEYS[i].action);
+        uint32_t action = input_action_index(UI_KEYS[i].action);
         bool down = ui_up && frame->gamepad_held[action];
         if (down != app->input_state.ui_keys_down[i])
         {
@@ -353,7 +350,7 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     // (ui_mode.h): a tap closes an open list, else goes up a page in what is on
     // top; held (or SELECT by itself), HOLD TO CLOSE WINDOW, it closes what is on top.
     // The desktop's menu bar over a game leaves with its dropdown (app_menu_bar_only).
-    uint32_t back = static_cast<uint32_t>(InputAction::ui_back);
+    uint32_t back = input_action_index(InputAction::ui_back);
     bool back_down = ui_up && frame->gamepad_held[back];
     bool hold_down = ui_up && (back_down || frame->gamepad_enable_alone);
     uint64_t now = SDL_GetTicks();
@@ -393,8 +390,8 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     // SCOPE; held, RESET ALL: every row of the page off the SCOPE (Andrés,
     // 2026-12-17). ALTERNATE: the screen's secondary action.
     bool typing = ui_toolkit_wants_text();
-    uint32_t reset_index = static_cast<uint32_t>(InputAction::ui_reset);
-    uint32_t alternate_index = static_cast<uint32_t>(InputAction::ui_alternate);
+    uint32_t reset_index = input_action_index(InputAction::ui_reset);
+    uint32_t alternate_index = input_action_index(InputAction::ui_alternate);
     bool reset_down = ui_up && (frame->gamepad_held[reset_index] || (!typing && frame->held[reset_index]));
     InputTapHoldEvent reset_event =
         input_tap_hold_update(&app->input_state.ui_reset_button, reset_down, now, INPUT_LONG_PRESS_MS);
@@ -454,12 +451,11 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
     quick->reset_row = quick_up && reset_tap;
     quick->reset_held = quick_up && reset_held;
     // ...RESET named in PRESET's help as the pad that drives names it (none: the help names no button).
-    const ButtonGuide* guide = &app->input_state.button_guide;
+    int32_t driving = guide_gamepad(app);
     quick->reset_button[0] = '\0';
-    if (quick_up && guide->driver == ButtonGuideDriver::gamepad && guide->gamepad >= 0 &&
-        static_cast<size_t>(guide->gamepad) < app->input.controllers.size())
+    if (quick_up && driving >= 0)
     {
-        app_input_action_name(app, static_cast<uint32_t>(guide->gamepad), InputAction::ui_reset, false, quick->reset_button);
+        app_input_action_name(app, static_cast<uint32_t>(driving), InputAction::ui_reset, false, quick->reset_button);
     }
     // The windows' settings rows (SETTINGS, INPUT...): the same, in the window that has the focus.
     // (The desktop's QUICK MENU window has such rows too: PICTURE's, CORE OPTIONS'.)
@@ -482,53 +478,6 @@ static void drive_ui_with_gamepads(App* app, const InputFrame* source_frame, boo
         open.open_menu = true;
         mobile_home_apply(home, &open);
     }
-    // The CONTINUE card, while nothing covers it: the directions move its
-    // focus (buttons, the shelf's tiles or the list's rows), ACCEPT / Enter presses
-    // the button (RESUME over a newer save: held) or chooses the tile that has it.
-    if (bar_alone && !app->phone_ui && frame->joined_port == INPUT_NO_PORT && !ui_toolkit_wants_text() &&
-        continue_card_active(app))
-    {
-        ContinuePanel* panel = &app->continue_card.panel;
-        if (frame->pressed[static_cast<uint32_t>(InputAction::ui_up)])
-        {
-            continue_panel_key(panel, ContinueKey::up);
-        }
-        if (frame->pressed[static_cast<uint32_t>(InputAction::ui_down)])
-        {
-            continue_panel_key(panel, ContinueKey::down);
-        }
-        if (frame->pressed[static_cast<uint32_t>(InputAction::ui_left)])
-        {
-            continue_panel_key(panel, ContinueKey::left);
-        }
-        if (frame->pressed[static_cast<uint32_t>(InputAction::ui_right)])
-        {
-            continue_panel_key(panel, ContinueKey::right);
-        }
-        uint32_t accept = static_cast<uint32_t>(InputAction::ui_accept);
-        bool holds = continue_panel_focused_holds(panel);
-        // (It starts with a press on it, not with a key held since before.)
-        bool held = holds && frame->held[accept] && (frame->pressed[accept] || panel->hold.since_ms != 0);
-        if (input_hold_update(&panel->hold, held, SDL_GetTicks(), INPUT_LONG_PRESS_MS))
-        {
-            continue_card_press(app, ContinueViewButton::resume);
-        }
-        if (frame->pressed[accept] && !holds)
-        {
-            if (panel->focus_tile >= 0)
-            {
-                continue_card_choose(app, static_cast<uint32_t>(panel->focus_tile));
-            }
-            else
-            {
-                continue_card_press(app, continue_panel_focused_button(panel));
-            }
-        }
-    }
-    else
-    {
-        input_hold_reset(&app->continue_card.panel.hold);
-    }
 }
 
 // MAP CONTROLLER offered: once per session for a controller SDL doesn't
@@ -542,7 +491,7 @@ static void offer_mapping(App* app, const InputFrame* frame)
     // During a game, or with the remapper open, a controller's arrival opens
     // nothing (Andrés, 2026-12-04: only the card); an unknown one is offered
     // once the game is over.
-    bool may_offer = remapper_controller_event(&app->input_state.remapper, game_running(app), UINT32_MAX).may_open;
+    bool may_offer = !game_running(app) && !remapper_open_now(&app->input_state.remapper);
     if (may_offer && !map_window_open_now(map))
     {
         for (size_t u = 0; u < app->input_state.input_sdl.unmapped.size(); u++)
@@ -711,7 +660,7 @@ bool gamepad_on_a_port(const App* app)
 // network, the on-screen pad (ui_derive's CONTROLLERS cause).
 static void follow_what_plays(App* app)
 {
-    uint32_t pad_actions = static_cast<uint32_t>(InputAction::pad_turbo);   // the RetroPad's buttons and sticks
+    uint32_t pad_actions = input_action_index(InputAction::pad_turbo);   // the RetroPad's buttons and sticks
     for (size_t c = 0; c < app->input.controllers.size(); c++)
     {
         const InputController* controller = &app->input.controllers[c];
@@ -1048,21 +997,14 @@ void app_update_input(App* app)
         // The ports' tabs show who left; the game goes on (joining again is
         // just START). Only when that was the last gamepad and nobody was
         // playing with the keyboard or the on-screen pad (played_with_gamepad)
-        // does it pause (the setting) and CONTROLS (the ports' board) open,
-        // where a controller joins again (Andrés, testing round 3; no message).
+        // does it pause (the setting).
         // (ui_derive's CONTROLLERS cause; it lifts by itself when one is back.)
         // During a game only the card (Andrés, 2026-12-04): PORT MANAGER no
         // longer opens by itself; the pause (the setting) stays.
-        RemapperEventRule rule = remapper_controller_event(&app->input_state.remapper, game_running(app),
-                                                           static_cast<uint32_t>(frame.left_controller));
         if (game_running(app) && settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT) &&
             app->game.played_with_gamepad && !gamepad_on_a_port(app))
         {
             SDL_Log("Paused: the last gamepad playing went away");
-            if (rule.may_open && ui_top(&app->ui) == UiLayer::none && app->input_state.ports_widget.port_count > 0)
-            {
-                app_open_widget(app, UiLayer::ports);
-            }
         }
     }
     follow_what_plays(app);
@@ -1174,16 +1116,16 @@ void app_update_input(App* app)
     update_port_pings(app);
     // Escape on the DVR opened over a menu: back to that menu (Andrés,
     // 2026-12-21: PORT MANAGER's DVR); over the game, to the game as before.
-    uint32_t escape = static_cast<uint32_t>(InputAction::ui_back);
-    if (frame.keyboard_pressed[escape] && ui_up)
+    uint32_t back_index = input_action_index(InputAction::ui_back);
+    if (frame.keyboard_pressed[back_index] && ui_up)
     {
         app->input_state.escape_since_ms = SDL_GetTicks();   // a hold starts, whatever the tap does
     }
     if (ui_top(&app->ui) == UiLayer::dvr && app->ui.count > 1 && app->game.dvr.open && !app->game.dvr.asking &&
-        frame.keyboard_pressed[escape])
+        frame.keyboard_pressed[back_index])
     {
         app_close_to_under(app, UiLayer::dvr);   // BACK TO NOW
-        frame.keyboard_pressed[escape] = false;   // (this press is done)
+        frame.keyboard_pressed[back_index] = false;   // (this press is done)
     }
     // The DVR reads its buttons itself (before the hotkeys: the one that
     // opens it doesn't act in it the same frame).
@@ -1209,7 +1151,6 @@ void app_update_input(App* app)
     // Escape in the UI: a tap goes back a page (an open list or popup is the
     // toolkit's: it closes on the same key); held, back to the game (Andrés,
     // 2026-12-21).
-    uint32_t back_index = static_cast<uint32_t>(InputAction::ui_back);
     // (The wizard reads its own BACK; a field being typed in takes Escape.)
     if (frame.keyboard_pressed[back_index] && !board_was_open && !dvr_was_open && !wizard_was_open &&
         (!ui_toolkit_has_popup() || app_menu_bar_only(app)) && !ui_toolkit_wants_text())
@@ -1233,8 +1174,8 @@ void app_update_input(App* app)
     int page = 0;
     if (ui_up && !ui_toolkit_wants_text())
     {
-        page = frame.pressed[static_cast<uint32_t>(InputAction::ui_page_right)] ? 1
-             : frame.pressed[static_cast<uint32_t>(InputAction::ui_page_left)]  ? -1 : 0;
+        page = frame.pressed[input_action_index(InputAction::ui_page_right)] ? 1
+             : frame.pressed[input_action_index(InputAction::ui_page_left)]  ? -1 : 0;
     }
     // SCREEN MANAGER: PAGE LEFT / RIGHT are QUICK SWITCH's (Page Up / Page Down), the primary view back and on.
     if (page != 0 && ui_top(&app->ui) == UiLayer::screen_manager)
@@ -1251,7 +1192,7 @@ void app_update_input(App* app)
         net_fast_forward = net_fast_forward || app->remote.fast_forward[i];
         net_slow_motion = net_slow_motion || app->remote.slow_motion[i];
     }
-    bool forward_held = frame.held[static_cast<uint32_t>(InputAction::hotkey_fast_forward)] || net_fast_forward;
+    bool forward_held = frame.held[input_action_index(InputAction::hotkey_fast_forward)] || net_fast_forward;
     bool fast_forward = hold_latch_update(&app->input_state.forward_latch, forward_held, game_has_keyboard(app), SDL_GetTicks());
     fast_forward = fast_forward && game_running(app);
     if (fast_forward && app_second_refuse_speed(app, true))
@@ -1260,7 +1201,7 @@ void app_update_input(App* app)
         app->input_state.forward_latch.on = false;
     }
     app->session.fast_forward_held = fast_forward;
-    bool slow_motion = game_running(app) && (frame.held[static_cast<uint32_t>(InputAction::hotkey_slow_motion)] || net_slow_motion);
+    bool slow_motion = game_running(app) && (frame.held[input_action_index(InputAction::hotkey_slow_motion)] || net_slow_motion);
     app->session.slow_motion_held = slow_motion && !app_second_refuse_speed(app, false);
     if (app->session.host != nullptr)
     {
@@ -1272,8 +1213,7 @@ void app_update_input(App* app)
 
 bool app_hud_touch(const App* app)
 {
-    ButtonGuideDriver driver = app->input_state.button_guide.driver;
-    return app->input_state.onscreen_pad.touch_screen && driver != ButtonGuideDriver::gamepad && driver != ButtonGuideDriver::keyboard;
+    return app->input_state.onscreen_pad.touch_screen && !button_guide_has_buttons(&app->input_state.button_guide);
 }
 
 // The key is `action`'s on a keyboard.
@@ -1442,16 +1382,9 @@ void app_handle_events(App* app)
         }
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !game_focus_now(app))   // GAME FOCUS: the game's keys
         {
-            switch (rewind_measuring(app) ? SDLK_UNKNOWN : event.key.key)
+            if (event.key.key == SDLK_RETURN && (event.key.mod & SDL_KMOD_ALT) && !rewind_measuring(app))
             {
-                case SDLK_RETURN:
-                    if (event.key.mod & SDL_KMOD_ALT)
-                    {
-                        toggle_fullscreen(app);
-                    }
-                    break;
-                default:
-                    break;
+                toggle_fullscreen(app);
             }
         }
     }

@@ -10,6 +10,7 @@
 #include "button_names.h"
 #include "help_sections.h"
 #include "help_window.h"
+#include "input_bindings.h"
 #include "piccolo_text.h"
 
 #include "app_button_guide.h"
@@ -64,12 +65,12 @@ void app_help_keys(const App* app, HelpKeys* keys)
         app_input_keyboard_key_name(app, DIRECTIONS[i], keyboard[i], sizeof(keyboard[i]));
         app_input_gamepad_key_name(app, DIRECTIONS[i], gamepad[i], sizeof(gamepad[i]));
     }
-    HelpKeyNames* move = &keys->names[static_cast<uint32_t>(InputAction::ui_up)];
+    HelpKeyNames* move = &keys->names[input_action_index(InputAction::ui_up)];
     direction_names(&app->strings, keyboard, move->keyboard, sizeof(move->keyboard));
     direction_names(&app->strings, gamepad, move->gamepad, sizeof(move->gamepad));
     char left[BUTTON_GUIDE_NAME_MAX] = {};
     char right[BUTTON_GUIDE_NAME_MAX] = {};
-    HelpKeyNames* tabs = &keys->names[static_cast<uint32_t>(InputAction::ui_page_left)];
+    HelpKeyNames* tabs = &keys->names[input_action_index(InputAction::ui_page_left)];
     app_input_keyboard_key_name(app, InputAction::ui_page_left, left, sizeof(left));
     app_input_keyboard_key_name(app, InputAction::ui_page_right, right, sizeof(right));
     button_names_pair(left, right, tabs->keyboard, sizeof(tabs->keyboard));
