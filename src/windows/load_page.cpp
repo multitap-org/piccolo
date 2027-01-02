@@ -96,7 +96,7 @@ static float draw_answers(const TouchUi* ui, const DeviceGameWindowState* state,
     return top;
 }
 
-// The texts, the files and the meter: their height, and drawn when `draw`.
+// The texts and the meter: their height, and drawn when `draw`.
 static float texts(const TouchUi* ui, const DeviceGameWindowState* state, float top, bool draw)
 {
     const RetroUiPalette* palette = &ui->palette;
@@ -112,14 +112,6 @@ static float texts(const TouchUi* ui, const DeviceGameWindowState* state, float 
         }
         y += touch_ui_text_wrapped_height(ui, width, line, TouchText::normal) + GAP;
     }
-    for (size_t i = 0; i < state->files.size(); i++)
-    {
-        if (draw)
-        {
-            touch_ui_text_fit(ui, x, y, width, state->files[i].c_str(), palette->text_disabled, TouchText::normal);
-        }
-        y += touch_ui_text_height(ui, TouchText::normal) + GAP;
-    }
     if (state->bar)
     {
         if (draw)
@@ -131,6 +123,29 @@ static float texts(const TouchUi* ui, const DeviceGameWindowState* state, float 
         y += METER + GAP + touch_ui_text_height(ui, TouchText::normal) + GAP;
     }
     return y - top;
+}
+
+// The missing files, in rows: a gamepad goes up to them from the answers, and the list follows it.
+static void draw_files(LoadPage* page, const TouchUi* ui, const DeviceGameWindowState* state, float top, float room)
+{
+    float x = content_x(ui);
+    float width = content_width(ui);
+    TouchFocus focus;
+    TouchUi list = *ui;
+    list.focus = &focus;
+    touch_ui_push_clip(ui, x, top, width, room);
+    for (size_t i = 0; i < state->files.size(); i++)
+    {
+        char id[32];
+        std::snprintf(id, sizeof(id), "##file%u", static_cast<unsigned>(i));
+        TouchRow row;
+        row.name = state->files[i].c_str();
+        touch_ui_row(&list, id, x, top + static_cast<float>(i) * (TOUCH_ROW_ONE_LINE + GAP) - page->scroll, width, TOUCH_ROW_ONE_LINE, &row);
+    }
+    float height = static_cast<float>(state->files.size()) * (TOUCH_ROW_ONE_LINE + GAP) - GAP;
+    touch_ui_keep_focus_in_view(&focus, top, room, &page->scroll);
+    touch_ui_drag_scroll(ui, &page->drag, x, top, width, room, height, &page->scroll);
+    touch_ui_pop_clip();
 }
 
 void load_page_device_game_draw(LoadPage* page, const DeviceGameWindowState* state, RetroUiFont* pixel_font, int32_t scale,
@@ -146,15 +161,19 @@ void load_page_device_game_draw(LoadPage* page, const DeviceGameWindowState* sta
     {
         action->answer = DeviceGameAnswered::cancel;
     }
-    // In the middle of what is left; a long list of files scrolls.
+    // In the middle of what is left; over the files when it has them.
     float top = touch_header_bottom(&ui) + MARGIN;
-    float room = bottom - top;
     float height = texts(&ui, state, 0.0f, false);
-    float y = height < room ? top + std::floor((room - height) * 0.5f) : top - page->scroll;
-    touch_ui_push_clip(&ui, 0.0f, top, touch_ui_width(&ui), room);
-    texts(&ui, state, y, true);
-    touch_ui_drag_scroll(&ui, &page->drag, content_x(&ui), top, content_width(&ui), room, height, &page->scroll);
-    touch_ui_pop_clip();
+    if (state->files.empty())
+    {
+        float spare = bottom - top - height;
+        texts(&ui, state, spare > 0.0f ? top + std::floor(spare * 0.5f) : top, true);
+    }
+    else
+    {
+        texts(&ui, state, top, true);
+        draw_files(page, &ui, state, top + height + GAP, bottom - top - height - GAP);
+    }
     touch_ui_end_screen();
 }
 
