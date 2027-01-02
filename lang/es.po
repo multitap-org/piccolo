@@ -1039,8 +1039,8 @@ msgid "WAIT FOR PRESENT"
 msgstr "ESPERAR LA PRESENTACIÓN"
 
 msgctxt "setting_wait_for_present_help"
-msgid "Don't start the next frame until the previous one is on screen (or, where the GPU can't tell, until the GPU has finished this one)."
-msgstr "No empezar el frame siguiente hasta que el anterior esté en pantalla (o, donde la GPU no puede saberlo, hasta que la GPU termine este)."
+msgid "Don't start the next frame until the previous one is on screen (or, where the GPU can't tell, until the GPU has finished it)."
+msgstr "No empezar el frame siguiente hasta que el anterior esté en pantalla (o, donde la GPU no puede saberlo, hasta que la GPU lo termine)."
 
 msgctxt "setting_frame_delay"
 msgid "FRAME DELAY (MS)"
