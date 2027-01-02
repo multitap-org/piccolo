@@ -185,6 +185,7 @@ set(PICCOLO_SOURCES
     src/app/app_debug.cpp
     src/app/app_cache.cpp
     src/app/app_devices.cpp
+    src/app/app_load.cpp
     src/app/app_rollback.cpp
     src/app/app_second.cpp
     src/app/app_link_ui.cpp
@@ -257,6 +258,7 @@ set(PICCOLO_SOURCES
     src/windows/devices_window.cpp
     src/windows/pair_window.cpp
     src/windows/device_game_window.cpp
+    src/windows/load_core_window.cpp
     src/windows/safe_start_window.cpp
     src/windows/link_cable_window.cpp
     src/windows/overlay_window.cpp

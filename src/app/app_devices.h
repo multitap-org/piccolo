@@ -32,6 +32,7 @@ struct AppDevices
     FilePickerChoice choice = {};
     std::string      device_name;
     bool             file_only = false;    // LOAD GAME looks inside an archive: nothing starts
+    bool             to_load = false;      // `file_only` is for FILE MANAGER's LOAD (app_load.h), not LOAD GAME
     bool             resume_skip = false;  // `choice` was asked with RESTART (AppSavestates::resume_skip)
     bool             link_busy = false;    // FILE MANAGER was copying: the other device wasn't asked
     uint64_t         free_bytes = 0;       // the failure was no_space: what this device has
@@ -57,6 +58,7 @@ const char* app_devices_own_folder(const App* app, const char* content_path);
 
 // LOAD GAME
 void app_devices_picker(App* app);
+void app_devices_bring_archive(App* app, const char* address, bool to_load);
 
 // The connection: who uses it now, and letting it go
 bool app_devices_busy(const App* app);

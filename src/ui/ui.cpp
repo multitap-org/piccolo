@@ -359,6 +359,10 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         map_window_draw(windows->map, &view->map, pixel_font, scale, &actions->map);
     }
+    if (view->load_core_shown)
+    {
+        load_core_window_draw(&view->load_core, pixel_font, scale, &actions->load_core);
+    }
     if (view->device_game_shown)
     {
         device_game_window_draw(&view->device_game, pixel_font, scale, &actions->device_game);

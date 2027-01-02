@@ -113,6 +113,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->input_state.input_window.open;
         case UiLayer::map_controller:
             return map_window_open_now(&app->input_state.map_window);
+        case UiLayer::load_core:
+            return app->load.core_open;
         case UiLayer::device_game:
             return app_devices_window_open(app);
         case UiLayer::safe_start:
@@ -232,6 +234,9 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::map_controller:
             map_window_close(&app->input_state.map_window, &app->input);
+            break;
+        case UiLayer::load_core:
+            app->load.core_open = false;   // as its CANCEL
             break;
         case UiLayer::device_game:
             app_devices_cancel(app);   // as its CANCEL

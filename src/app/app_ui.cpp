@@ -51,6 +51,7 @@
 #include "remapper.h"
 #include "safe_start_window.h"
 #include "app_devices.h"
+#include "app_load.h"
 #include "settings.h"
 #include "settings_error_window.h"
 #include "settings_window.h"
@@ -231,6 +232,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
         const NetShareLinkStatus* share_link = share_link_status(app);
         app->share.file_manager_window.mirror_folders = settings_get_bool(&app->settings, PICCOLO_SHARE_MIRROR_FOLDERS);
         share_browser_update(&app->share.browser, &app->share.folders, share_link);
+        app->share.file_manager_window.can_load = app_load_possible(app);
     }
     // TOOLS > PAIR... (PAIR WITH A HOST on FILE MANAGER's connection). Also while
     // closed: a request opens it. However it opened (the menu, FILE MANAGER's PAIR,
@@ -648,6 +650,11 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     frame->input_was_open = app->input_state.input_window.open;
     map_window_state(&view->map, &app->input_state.map_window, &app->strings, &app->files.layouts, frame->map_now);
 
+    view->load_core_shown = app->load.core_open;
+    if (view->load_core_shown)
+    {
+        app_load_core_state(app, &view->load_core);
+    }
     view->device_game_shown = app_devices_window_open(app);
     if (view->device_game_shown)
     {
@@ -1041,6 +1048,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         {
             share_pair(app, share_request == FileManagerWindowRequest::pair_internet);
         }
+        if (actions->share.load)
+        {
+            app_load_pressed(app);
+        }
         if (actions->share.mirror_folders_set &&
             settings_set_bool(&app->settings, SettingLayer::global, PICCOLO_SHARE_MIRROR_FOLDERS,
                               actions->share.mirror_folders))
@@ -1087,6 +1098,10 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     {
         save_settings(app);   // SETTINGS tab
         save_input_window_changes(app);
+    }
+    if (view->load_core_shown)
+    {
+        app_load_core_apply(app, &actions->load_core);
     }
     if (view->device_game_shown)
     {

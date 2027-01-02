@@ -50,6 +50,7 @@
 #include "retro_ui.h"
 #include "retro_ui_font.h"
 #include "device_game_window.h"
+#include "load_core_window.h"
 #include "safe_start_window.h"
 #include "link_cable_window.h"
 #include "screen_manager_window.h"
@@ -177,6 +178,8 @@ struct UiView
     NetplayWindowState      netplay = {};
     InputWindowState        input = {};
     MapWindowState          map = {};
+    bool                    load_core_shown = false;
+    LoadCoreWindowState     load_core = {};
     bool                    device_game_shown = false;
     DeviceGameWindowState   device_game = {};
     bool                    safe_start_shown = false;
@@ -281,6 +284,7 @@ struct UiActions
     NetplayWindowAction      netplay = {};
     InputWindowAction        input = {};
     MapWindowAction          map = {};
+    LoadCoreWindowAction     load_core = {};
     DeviceGameWindowAction   device_game = {};
     SafeStartWindowAction    safe_start = {};
     SettingsErrorWindowAction settings_error = {};

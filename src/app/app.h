@@ -46,6 +46,7 @@
 #include "app_shaders.h"
 #include "app_cache.h"
 #include "app_devices.h"
+#include "app_load.h"
 #include "app_share.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
@@ -109,6 +110,7 @@ struct App
     AppNetplay       netplay;         // TOOLS > NETPLAY: its window, lists and core (app_netplay.h)
     AppRollback      rollback;        // NETPLAY's ROLLBACK mode, hosted or joined (app_rollback.h)
     AppShare         share;
+    AppLoad          load;            // FILE MANAGER's LOAD (app_load.h)
     AppCache         cache;           // GAME CACHE: its size, CLEAR (app_cache.h)
     AppDevices       devices;         // games of other devices on their way here (app_devices.h)
     AppPair          pair;    // TOOLS > PAIR (app_pair.h)

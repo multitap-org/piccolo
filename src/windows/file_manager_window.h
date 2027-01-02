@@ -128,6 +128,7 @@ struct FileManagerWindow
     ShareConnect connect;   // the right pane's piccolo, picked and connected to
 
     bool      with_companions = true;      // WITH ITS SAVE AND N STATES
+    bool      can_load = false;            // LOAD: one game is picked in the pane in focus (the caller's, app_load.h)
     bool      mirror_folders = true;       // MIRROR FOLDER STRUCTURE (the caller's, from the setting)
 
     // RENAME / NEW FOLDER: the name typed, in the pane that had the focus.
@@ -202,6 +203,7 @@ struct FileManagerWindowAction
     FileManagerWindowPaneAction remote;                  // the right pane
     FileManagerDevice           device = FileManagerDevice::none;
     int32_t                     device_row = -1;
+    bool                        load = false;            // LOAD the game picked (app_load.h)
     bool                        copy = false;            // COPY from the pane in focus
     bool                        move = false;            // MOVE from the pane in focus
     bool                        rename = false;          // RENAME (or F2): its window opens

@@ -551,6 +551,11 @@ static void draw_buttons(const FileManagerWindow* window, const ShareBrowser* br
     bool to_remote = !remote;
     FileManagerCan can = can_do(window, browser, right_shown);
 
+    if (action_button(piccolo_text(strings, Str::picker_load), piccolo_text(strings, Str::fm_load_help), window->can_load, 0.0f))
+    {
+        action->load = true;
+    }
+    retro_ui_same_line();
     const char* copy = piccolo_text(strings, to_remote ? Str::fm_copy_right : Str::fm_copy_left);
     const char* move = piccolo_text(strings, to_remote ? Str::fm_move_right : Str::fm_move_left);
     if (action_button(copy, piccolo_text(strings, Str::fm_copy_help), can.copy, 0.0f))
@@ -935,6 +940,11 @@ void file_manager_window_draw_actions(FileManagerWindow* window, const ShareBrow
     std::snprintf(copy_to, sizeof(copy_to), piccolo_text(strings, Str::fm_copy_to), other);
     std::snprintf(move_to, sizeof(move_to), piccolo_text(strings, Str::fm_move_to), other);
     bool done = false;
+    if (action_button(piccolo_text(strings, Str::picker_load), piccolo_text(strings, Str::fm_load_help), window->can_load, width))
+    {
+        action->load = true;
+        done = true;
+    }
     if (action_button(copy_to, piccolo_text(strings, Str::fm_copy_help), can.copy, width))
     {
         action->copy = true;

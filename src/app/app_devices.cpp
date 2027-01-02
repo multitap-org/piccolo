@@ -26,6 +26,7 @@
 #include "app_cache.h"
 #include "app_files.h"
 #include "app_game.h"
+#include "app_load.h"
 #include "app_share.h"
 
 // A cartridge over the home network is here before anyone would read the
@@ -141,7 +142,7 @@ static void forget_waiting(App* app)
 {
     if (app->devices.waiting)
     {
-        if (app->devices.file_only)
+        if (app->devices.file_only && !app->devices.to_load)
         {
             file_picker_give_archive(&app->settings_state.picker, app->devices.choice.content_path, "");   // it didn't come
         }
@@ -190,6 +191,12 @@ static void arrived(App* app)
     AppDevices* devices = &app->devices;
     device_game_stop(&devices->game);   // (it ended: nothing to wait for)
     devices->waiting = false;
+    if (devices->file_only && devices->to_load)
+    {
+        std::string address = devices->choice.content_path;
+        app_load_content(app, address.c_str(), devices->status.content_path.c_str());
+        return;
+    }
     if (devices->file_only)
     {
         file_picker_give_archive(&app->settings_state.picker, devices->choice.content_path, devices->status.content_path.c_str());
@@ -406,13 +413,15 @@ static void give_folder(App* app, const DeviceBrowseStatus* listed)
     file_picker_give_folder(&app->settings_state.picker, listed->address.c_str(), state, &entries);
 }
 
-// An archive LOAD GAME wants to look inside: only its file, no save, no start.
-static void bring_archive(App* app, const char* address)
+// An archive to look inside, for LOAD GAME or for FILE MANAGER's LOAD
+// (`to_load`): only its file, no save, no start.
+void app_devices_bring_archive(App* app, const char* address, bool to_load)
 {
     forget_waiting(app);
     app->devices.choice = FilePickerChoice{};
     std::snprintf(app->devices.choice.content_path, sizeof(app->devices.choice.content_path), "%s", address);
     app->devices.file_only = true;
+    app->devices.to_load = to_load;
     begin(app, false);
 }
 
@@ -437,7 +446,7 @@ void app_devices_picker(App* app)
     if (archive != nullptr && !(devices->waiting && devices->file_only))
     {
         std::string address = archive;
-        bring_archive(app, address.c_str());
+        app_devices_bring_archive(app, address.c_str(), false);
     }
     const char* folder = file_picker_wanted_folder(picker);
     if (folder == nullptr || device_game_busy(&devices->game))
