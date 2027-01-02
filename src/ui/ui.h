@@ -51,6 +51,7 @@
 #include "retro_ui_font.h"
 #include "device_game_window.h"
 #include "load_core_window.h"
+#include "load_page.h"
 #include "safe_start_window.h"
 #include "link_cable_window.h"
 #include "screen_manager_window.h"
@@ -230,6 +231,7 @@ struct UiWindows
     NetWindow*         network = nullptr;   // SETTINGS > NETWORK
     DevicesWindow*     devices = nullptr;   // TOOLS > DEVICES
     FilePicker*        picker = nullptr;
+    LoadPage*          load_page = nullptr;   // nullptr: the core and the copy are windows, not a page
     QuickMenu*         quick = nullptr;
     ImageWindow*       image = nullptr;     // QUICK MENU > PICTURE > ADVANCED
     ParamsWindow*      params = nullptr;

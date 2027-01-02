@@ -1270,7 +1270,9 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
     std::string archive;
     std::string folder;
     bool in_archive = directory != nullptr && split_archive_path(directory, &archive, &folder);
-    if (in_archive || (directory != nullptr && host_fs_is_directory(directory)))
+    // (Another device's: nothing here to look at, file_picker_offer_devices goes there.)
+    bool other_device = directory != nullptr && device_address_is(directory);
+    if (in_archive || other_device || (directory != nullptr && host_fs_is_directory(directory)))
     {
         set_directory(picker, directory);
     }

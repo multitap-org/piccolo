@@ -61,6 +61,6 @@ struct DeviceGameWindowAction
 };
 
 void device_game_window_state(DeviceGameWindowState* state, const DeviceGameWindowFacts* facts, const Localization* strings);
-// The same everywhere: centered on the desktop, a page's modal on a phone, a console or a TV.
+// On the desktop. A phone, a console or a TV has a page instead (load_page.h).
 void device_game_window_draw(const DeviceGameWindowState* state, RetroUiFont* pixel_font, int32_t scale,
                              DeviceGameWindowAction* action);

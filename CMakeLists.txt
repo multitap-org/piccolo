@@ -241,6 +241,7 @@ set(PICCOLO_SOURCES
     src/windows/file_manager_window.cpp
     src/windows/file_picker.cpp
     src/windows/load_game_page.cpp
+    src/windows/load_page.cpp
     src/windows/load_game_rules.cpp
     src/windows/netplay_room.cpp
     src/windows/netplay_room_text.cpp

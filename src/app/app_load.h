@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "load_core_window.h"
+#include "load_page.h"
 
 struct App;
 
@@ -19,6 +20,7 @@ struct AppLoad
     std::string          content;             // what it starts
     std::vector<int32_t> cores;
     int32_t              selected = 0;
+    LoadPage             page;                // CORE and the copy on a phone, a console or a TV
 };
 
 bool app_load_possible(const App* app);

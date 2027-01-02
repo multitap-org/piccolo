@@ -374,11 +374,25 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     if (view->load_core_shown)
     {
-        load_core_window_draw(&view->load_core, pixel_font, scale, &actions->load_core);
+        if (windows->load_page != nullptr)
+        {
+            load_page_core_draw(windows->load_page, &view->load_core, pixel_font, scale, &actions->load_core);
+        }
+        else
+        {
+            load_core_window_draw(&view->load_core, pixel_font, scale, &actions->load_core);
+        }
     }
     if (view->device_game_shown)
     {
-        device_game_window_draw(&view->device_game, pixel_font, scale, &actions->device_game);
+        if (windows->load_page != nullptr)
+        {
+            load_page_device_game_draw(windows->load_page, &view->device_game, pixel_font, scale, &actions->device_game);
+        }
+        else
+        {
+            device_game_window_draw(&view->device_game, pixel_font, scale, &actions->device_game);
+        }
     }
     // The questions: in the browser the page asks them (app_web_question).
     if (view->safe_start_shown && !PICCOLO_BROWSER)

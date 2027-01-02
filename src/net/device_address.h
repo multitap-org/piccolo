@@ -29,3 +29,6 @@ bool device_address_key(const char* address, uint8_t* key);
 
 // The device's key and the path on it. False if it isn't a whole address.
 bool device_address_split(const char* address, uint8_t* key, std::string* path);
+
+// For the log: "/ROMS/gba/Metroid Fusion.gba", without the device's key.
+const char* device_address_log_path(const char* address);

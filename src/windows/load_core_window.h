@@ -12,6 +12,7 @@
 //   |                            [LOAD] [CANCEL] |
 //   +--------------------------------------------+
 //
+// On the desktop; a phone, a console or a TV has a page instead (load_page.h).
 // Split like every window: the state is what app_load.cpp has, the drawing
 // records what was pressed, app_load.cpp acts on it.
 

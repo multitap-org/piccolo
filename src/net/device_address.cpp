@@ -51,3 +51,9 @@ bool device_address_split(const char* address, uint8_t* key, std::string* path)
     path->erase(0, 1);   // the '/'
     return true;
 }
+
+const char* device_address_log_path(const char* address)
+{
+    const char* slash = device_address_is(address) ? std::strchr(address, '/') : address;
+    return slash != nullptr ? slash : "the device";
+}

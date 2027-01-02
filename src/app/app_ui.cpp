@@ -653,6 +653,10 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
         app_load_core_state(app, &view->load_core);
     }
     view->device_game_shown = app_devices_window_open(app);
+    if (!view->load_core_shown && !view->device_game_shown)
+    {
+        app->load.page = LoadPage{};   // the next time it comes up, its focus and its list start over
+    }
     if (view->device_game_shown)
     {
         app_devices_window_state(app, &view->device_game);
@@ -756,6 +760,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->network = &app->settings_state.net_window;
     windows->devices = &app->settings_state.devices_window;
     windows->picker = &app->settings_state.picker;
+    windows->load_page = app->phone_ui ? &app->load.page : nullptr;
     windows->quick = &app->modes.quick_menu;
     windows->image = &app->modes.image;
     windows->params = &app->modes.params;

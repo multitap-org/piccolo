@@ -20,6 +20,7 @@
 #include "link_saves.h"
 #include "remap_prompt.h"
 #include "core_catalog.h"
+#include "device_address.h"
 #include "file_picker.h"
 #include "input_bindings.h"
 #include "input_devices.h"
@@ -311,6 +312,10 @@ static Str error_text(LinkConsoleError error)
 // Console 1's game folder (an archive's: the folder it's in).
 static std::string game_folder(const App* app)
 {
+    if (device_address_is(app->files.marker_content_path.c_str()))
+    {
+        return "";   // its file is in the cache: the first game folder instead
+    }
     std::string path = content_file(app->session.host->content_path);
     size_t slash = path.find_last_of("/\\");
     return slash == std::string::npos ? std::string() : path.substr(0, slash);

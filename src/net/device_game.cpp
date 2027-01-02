@@ -12,6 +12,7 @@
 #include "content_archive.h"
 #include "content_cache.h"
 #include "content_cache_source.h"
+#include "device_address.h"
 #include "device_saves.h"
 #include "game_file_list.h"
 #include "host_fs.h"
@@ -659,7 +660,8 @@ static bool run_steps(DeviceGame* game)
         {
             return fail_answer(game, answer, work.main_name);
         }
-        host_log(LogLevel::info, "Device game: %s can't be looked at, its copy here starts", work.origin.c_str());
+        host_log(LogLevel::info, "Device game: %s can't be looked at, its copy here starts",
+                 device_address_log_path(work.origin.c_str()));
         work.copy = cached;
         work.offline = true;
         return finish(&work);
@@ -687,7 +689,7 @@ static void run(DeviceGame* game)
         std::lock_guard<std::mutex> guard(game->lock);
         game->status.step = ready ? DeviceGameStep::ready : DeviceGameStep::failed;
     }
-    host_log(LogLevel::info, "Device game: %s %s", game->request.address.c_str(), ready ? "is ready" : "isn't ready");
+    host_log(LogLevel::info, "Device game: %s %s", device_address_log_path(game->request.address.c_str()), ready ? "is ready" : "isn't ready");
     // The cache reads with SDL on this thread, which SDL didn't start: its
     // per-thread data (the error buffer) is freed only when asked.
     SDL_CleanupTLS();

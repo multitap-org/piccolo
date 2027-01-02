@@ -35,6 +35,10 @@ static void test_address()
           "address: starts with its device's");
     check(!device_address_is("/roms/gba/Game.gba") && !device_address_is("") && !device_address_is(nullptr),
           "address: a local path isn't one");
+    check(std::strcmp(device_address_log_path(address.c_str()), "/ROMS/gba/Game #1.gba") == 0 &&
+              std::strcmp(device_address_log_path("/roms/x.gba"), "/roms/x.gba") == 0 &&
+              std::strchr(device_address_log_path(device_address_prefix(key).substr(0, 20).c_str()), ':') == nullptr,
+          "the log never has a device's key");
     check(!device_address_split("device:12/ROMS/x.gba", back, &path) &&
               !device_address_split(device_address_prefix(key).c_str(), back, &path),
           "address: a short key or no path isn't a whole one");
