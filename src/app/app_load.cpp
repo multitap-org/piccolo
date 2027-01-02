@@ -66,11 +66,13 @@ void app_load_pressed(App* app)
     bool other_device = false;
     std::string path = picked_file(app, &other_device);
     std::string content;
+    uint64_t size = 0;
+    uint64_t mtime = 0;
     if (other_device)
     {
         content = app->share.connected_device + path;
     }
-    else if (net_share_resolve_get(&app->share.folders, path.c_str(), &content, nullptr, nullptr) != NetShareStatus::ok)
+    else if (net_share_resolve_get(&app->share.folders, path.c_str(), &content, &size, &mtime) != NetShareStatus::ok)
     {
         return;   // gone meanwhile: the pane lists again by itself
     }
