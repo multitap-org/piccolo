@@ -16,10 +16,12 @@
 #include "content_cache_source.h"
 #include "core_session.h"
 #include "device_address.h"
+#include "file_picker.h"
 #include "host_fs.h"
 #include "libretro_host.h"
 #include "net_share_link.h"
 #include "piccolo_settings.h"
+#include "piccolo_text.h"
 
 #include "app_cache.h"
 #include "app_files.h"
@@ -55,6 +57,7 @@ static bool link_copies(App* app)
 
 static DeviceGameSource source_for(App* app, const uint8_t* key)
 {
+    device_browse_stop(&app->devices.browse);   // one connection, one worker on it: `link` is about to change
     DeviceGameSource nobody;
     nobody.connect = nobody_connects;
     app->devices.link_busy = link_copies(app);
@@ -95,7 +98,6 @@ static void begin(App* app, bool without_save)
     uint8_t key[NET_KEY_SIZE] = {};
     device_address_key(address, key);
     app_cache_wait(app);
-    device_browse_stop(&devices->browse);   // one connection, one worker on it
     DeviceGameSource source = source_for(app, key);
     devices->device_name = name_of(app, key, content_file(address).c_str());
 
@@ -139,6 +141,10 @@ static void forget_waiting(App* app)
 {
     if (app->devices.waiting)
     {
+        if (app->devices.file_only)
+        {
+            file_picker_give_archive(&app->settings_state.picker, app->devices.choice.content_path, "");   // it didn't come
+        }
         device_game_stop(&app->devices.game);
         app->devices.waiting = false;
         app->devices.resume_skip = false;
@@ -184,6 +190,11 @@ static void arrived(App* app)
     AppDevices* devices = &app->devices;
     device_game_stop(&devices->game);   // (it ended: nothing to wait for)
     devices->waiting = false;
+    if (devices->file_only)
+    {
+        file_picker_give_archive(&app->settings_state.picker, devices->choice.content_path, devices->status.content_path.c_str());
+        return;
+    }
     devices->here_address = devices->choice.content_path;
     devices->here_path = devices->status.content_path;
     devices->here_folder = devices->status.own_folder;
@@ -269,6 +280,190 @@ std::string app_devices_file(const App* app, const char* content_path)
 const char* app_devices_own_folder(const App* app, const char* content_path)
 {
     return app->devices.here_address == content_path ? app->devices.here_folder.c_str() : "";
+}
+
+// --- LOAD GAME --------------------------------------------------------------
+
+// Every device we paired with that can have games, and if it can be reached.
+static void list_devices(App* app, std::vector<FilePickerDevice>* devices)
+{
+    devices->clear();
+    net_share_link_status(&app->share.link, &app->share.status);
+    const NetShareLinkStatus* status = &app->share.status;
+    for (size_t i = 0; i < status->paired_devices.size(); i++)
+    {
+        const NetTrustedDevice* paired = &status->paired_devices[i];
+        if (paired->kind == NetAppKind::piccoletto)
+        {
+            continue;   // a phone's gamepad: no games in it
+        }
+        FilePickerDevice device;
+        device.name = paired->name;
+        device.address = device_address_prefix(paired->key);
+        device.address.pop_back();   // the device alone, without the '/'
+        Str state = Str::picker_not_connected;
+        for (size_t f = 0; f < status->found.size(); f++)
+        {
+            const NetFoundDevice* found = &status->found[f];
+            if (found->key_id_known && std::memcmp(found->key_id, paired->key, NET_DISCOVERY_KEY_ID_SIZE) == 0)
+            {
+                state = Str::picker_on_network;
+            }
+        }
+        if (state == Str::picker_not_connected && i < status->paired_online.size() && status->paired_online[i] != 0)
+        {
+            state = Str::net_online;
+        }
+        device.lit = state != Str::picker_not_connected;
+        device.state = piccolo_text(&app->strings, state);
+        devices->push_back(device);
+    }
+}
+
+static const ContentCacheSource* copy_of(const std::vector<ContentCacheSource>* copies, const std::string* address)
+{
+    for (size_t i = 0; i < copies->size(); i++)
+    {
+        if ((*copies)[i].origin == *address)
+        {
+            return &(*copies)[i];
+        }
+    }
+    return nullptr;
+}
+
+// What was listed, as LOAD GAME shows it: a device's root has only its game
+// folders (not its saves or states).
+static void listed_entries(const DeviceBrowseStatus* listed, const std::vector<ContentCacheSource>* copies,
+                           std::vector<FilePickerRemoteFile>* entries)
+{
+    bool root = listed->address.find('/') == std::string::npos;
+    for (size_t i = 0; i < listed->entries.size(); i++)
+    {
+        const NetShareEntry* entry = &listed->entries[i];
+        if (root && entry->kind != NetShareKind::games)
+        {
+            continue;
+        }
+        FilePickerRemoteFile file;
+        file.name = entry->name;
+        file.folder = entry->kind != NetShareKind::file;
+        file.address = listed->address + "/" + entry->name;
+        file.size = entry->size;
+        file.cached = !file.folder && copy_of(copies, &file.address) != nullptr;
+        entries->push_back(file);
+    }
+}
+
+// The device is away: every game of it that can start from the cache.
+static void cached_entries(const std::vector<ContentCacheSource>* copies, std::vector<FilePickerRemoteFile>* entries)
+{
+    for (size_t i = 0; i < copies->size(); i++)
+    {
+        const ContentCacheSource* copy = &(*copies)[i];
+        FilePickerRemoteFile file;
+        size_t slash = copy->origin.rfind('/');
+        file.name = slash == std::string::npos ? copy->origin : copy->origin.substr(slash + 1);
+        file.address = copy->origin;
+        for (size_t f = 0; f < copy->files.size(); f++)
+        {
+            file.size += copy->files[f].size;
+        }
+        file.cached = true;
+        entries->push_back(file);
+    }
+}
+
+static void give_folder(App* app, const DeviceBrowseStatus* listed)
+{
+    uint8_t key[NET_KEY_SIZE] = {};
+    std::vector<ContentCacheSource> copies;
+    if (device_address_key(listed->address.c_str(), key))
+    {
+        content_cache_source_list(app->session.cache_directory, device_address_prefix(key).c_str(), &copies);
+    }
+    std::vector<FilePickerRemoteFile> entries;
+    FilePickerRemoteState state = FilePickerRemoteState::listed;
+    switch (listed->answer)
+    {
+        case DeviceGameAnswer::ok:
+            listed_entries(listed, &copies, &entries);
+            break;
+        case DeviceGameAnswer::not_allowed:
+            state = FilePickerRemoteState::refused;
+            break;
+        case DeviceGameAnswer::not_found:
+            state = FilePickerRemoteState::not_found;
+            break;
+        case DeviceGameAnswer::away:
+        case DeviceGameAnswer::failed:
+        case DeviceGameAnswer::no_space:   // (not a listing's)
+        case DeviceGameAnswer::cancelled:
+            state = FilePickerRemoteState::away;
+            cached_entries(&copies, &entries);
+            break;
+    }
+    file_picker_give_folder(&app->settings_state.picker, listed->address.c_str(), state, &entries);
+}
+
+// An archive LOAD GAME wants to look inside: only its file, no save, no start.
+static void bring_archive(App* app, const char* address)
+{
+    forget_waiting(app);
+    app->devices.choice = FilePickerChoice{};
+    std::snprintf(app->devices.choice.content_path, sizeof(app->devices.choice.content_path), "%s", address);
+    app->devices.file_only = true;
+    begin(app, false);
+}
+
+// Every loop, before LOAD GAME's listing: the devices in FOLDER, and the
+// folder or the archive it waits for.
+void app_devices_picker(App* app)
+{
+    AppDevices* devices = &app->devices;
+    FilePicker* picker = &app->settings_state.picker;
+    if (!picker->open || !picker->remote.offered)
+    {
+        device_browse_stop(&devices->browse);   // closed meanwhile (nothing, when it isn't looking)
+        devices->browsed.clear();
+        return;
+    }
+    if (!app->net.identity_unreadable && start_share_link(app))
+    {
+        net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
+        list_devices(app, &picker->remote.devices);
+    }
+    const char* archive = file_picker_wanted_archive(picker);
+    if (archive != nullptr && !(devices->waiting && devices->file_only))
+    {
+        std::string address = archive;
+        bring_archive(app, address.c_str());
+    }
+    const char* folder = file_picker_wanted_folder(picker);
+    if (folder == nullptr || device_game_busy(&devices->game))
+    {
+        return;
+    }
+    if (devices->browsed != folder)
+    {
+        uint8_t key[NET_KEY_SIZE] = {};
+        device_address_key(folder, key);
+        DeviceGameSource source = source_for(app, key);
+        devices->browsed = folder;
+        device_browse_start(&devices->browse, &source, folder);
+        return;
+    }
+    DeviceBrowseStatus listed;
+    device_browse_take(&devices->browse, &listed);
+    if (listed.step == DeviceBrowseStep::done || listed.step == DeviceBrowseStep::failed)
+    {
+        devices->browsed.clear();
+        give_folder(app, &listed);
+    }
+    else if (listed.step == DeviceBrowseStep::idle)
+    {
+        devices->browsed.clear();   // (a game's copy stopped it: asked again)
+    }
 }
 
 // --- The connection, for FILE MANAGER ---------------------------------------

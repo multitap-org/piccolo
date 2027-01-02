@@ -207,18 +207,23 @@ static void draw_files(FilePicker* picker, const FilePickerState* state, LoadLis
         uint32_t index = picker->shown_files[i];
         bool picked = static_cast<int32_t>(index) == picker->selected_file;
         std::snprintf(id, sizeof(id), "##file%u", static_cast<unsigned>(index));
-        std::string shown = list_row_near(list, ROW) ? file_picker_row_name(picker->files[index].c_str(), false) : std::string();
+        // A game of another device has its size under its name.
+        float tall = index < picker->remote.files.size() ? TOUCH_ROW_TWO_LINES : ROW;
+        bool in_view = list_row_near(list, tall);
+        std::string shown = in_view ? file_picker_row_name(picker->files[index].c_str(), false) : std::string();
+        std::string detail = in_view ? file_picker_row_detail(picker, index, strings) : std::string();
         TouchRow row;
         row.name = shown.c_str();
+        row.detail = detail.empty() ? nullptr : detail.c_str();
         row.selected = picked;
         row.action = piccolo_text(strings, Str::picker_load);
         row.second = state->selected_archive ? piccolo_text(strings, Str::picker_browse) : nullptr;
         row.focus_action = picked && picker->focus_load;
-        if (row.focus_action && list_row_near(list, ROW))
+        if (row.focus_action && in_view)
         {
             picker->focus_load = false;
         }
-        TouchRowTap tap = list_row(list, id, &row, ROW);
+        TouchRowTap tap = list_row(list, id, &row, tall);
         if (tap == TouchRowTap::action)
         {
             action->press = FilePickerPress::load;
@@ -249,7 +254,7 @@ static void draw_files(FilePicker* picker, const FilePickerState* state, LoadLis
     }
     else if (picker->shown_files.empty() && picker->shown_folders.empty())
     {
-        touch_ui_text(&list->ui, list->x, list->y + GAP, piccolo_text(strings, file_picker_empty_text(picker)),
+        touch_ui_text(&list->ui, list->x, list->y + GAP, state->empty,
                       list->ui.palette.text_disabled, TouchText::normal);
         list_next(list, ROW);
     }
@@ -274,7 +279,7 @@ static bool place_row(FilePicker* picker, LoadList* list, const char* id, const 
     return tapped;
 }
 
-// FOLDER's list: the game folders, HOME, the volumes.
+// FOLDER's list: the game folders, HOME, the volumes, the other devices.
 static void draw_places(FilePicker* picker, const FilePickerState* state, LoadList* list, FilePickerAction* action)
 {
     char id[32];
@@ -302,6 +307,20 @@ static void draw_places(FilePicker* picker, const FilePickerState* state, LoadLi
         if (place_row(picker, list, id, volume, volume))
         {
             action->press = FilePickerPress::volume;
+            action->index = static_cast<int32_t>(i);
+        }
+    }
+    for (size_t i = 0; picker->remote.offered && i < picker->remote.devices.size(); i++)
+    {
+        const FilePickerDevice* device = &picker->remote.devices[i];
+        std::snprintf(id, sizeof(id), "##device%u", static_cast<unsigned>(i));
+        TouchRow row;
+        row.name = device->name.c_str();
+        row.detail = device->state;
+        row.opens = true;
+        if (list_row(list, id, &row, TOUCH_ROW_TWO_LINES) == TouchRowTap::row)
+        {
+            action->press = FilePickerPress::device;
             action->index = static_cast<int32_t>(i);
         }
     }

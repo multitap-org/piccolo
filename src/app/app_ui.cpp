@@ -182,6 +182,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     {
         settings_view_scope_quick_menu(&app->settings, &app->settings_state.scope);   // it never offers GLOBAL
     }
+    app_devices_picker(app);   // LOAD GAME: the other devices
     file_picker_update(&app->settings_state.picker, &app->game.catalog);
     // A page in a window of its own, or the panel (the browser's page draws it as one).
     app->modes.quick_menu.window = app_game_menu_on_bar(app) && !app->modes.quick_menu.page_draws;

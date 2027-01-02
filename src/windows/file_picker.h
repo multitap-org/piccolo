@@ -73,6 +73,39 @@
 
 constexpr size_t  FILE_PICKER_NAME_MAX    = 256;
 
+// Another device in FOLDER's list (LOAD GAME only, Andrés, 2027-01-01): its
+// game folders are browsed like the ones here. `directory` is then its
+// address (device_address.h): "device:" the devices, "device:<key>" its game
+// folders, "device:<key>/ROMS/gba" one of their folders.
+struct FilePickerDevice
+{
+    std::string name;
+    std::string address;       // "device:<key>"
+    const char* state = "";    // ON THIS NETWORK, ONLINE...
+    bool        lit = false;   // it can be reached now
+};
+
+// A file or a folder of another device, as it was listed.
+struct FilePickerRemoteFile
+{
+    std::string name;
+    std::string address;       // files
+    uint64_t    size = 0;
+    bool        folder = false;
+    bool        cached = false;   // a copy is in the cache
+};
+
+// The folder of another device asked for, and how that went.
+enum class FilePickerRemoteState
+{
+    none,        // nothing asked yet
+    asking,      // connecting, or listing
+    listed,
+    away,        // not connected: its games in the cache are listed
+    refused,     // it doesn't give us FILE TRANSFER
+    not_found,   // the folder isn't there any more
+};
+
 enum class FilePickerMode
 {
     game,            // LOAD GAME: a core and a file
@@ -88,6 +121,26 @@ enum class FilePickerPage
     places,       // FOLDER's list
     cores,        // the cores for the file picked
     standalone,   // STANDALONE CORES
+};
+
+enum class FilePickerPress;
+
+// What LOAD GAME knows of other devices. The app fills `devices` and answers
+// what is asked (app_devices.cpp): the picker never connects to anything.
+struct FilePickerRemote
+{
+    bool                              offered = false;   // file_picker_offer_devices
+    std::vector<FilePickerDevice>     devices;
+    FilePickerRemoteState             state = FilePickerRemoteState::none;
+    std::string                       folder;            // the folder `state` and `entries` are about
+    std::vector<FilePickerRemoteFile> entries;           // all of them
+    std::vector<FilePickerRemoteFile> files;             // the ones listed: picker->files, index by index
+    // An archive there is copied here before its inside is read: the one
+    // asked for, what was pressed on it, and the copy once it's here.
+    std::string                       wanted_archive;
+    FilePickerPress                   wanted_press = {};
+    std::string                       archive;
+    std::string                       archive_file;
 };
 
 struct FilePicker
@@ -154,6 +207,7 @@ struct FilePicker
     // (LOAD GAME · GAME BOY ADVANCE 2); empty: LOAD GAME's own.
     bool                 core_locked = false;
     std::string          title;
+    FilePickerRemote     remote;
 };
 
 // Opens the window in `directory` with `core_path` preselected (either may be
@@ -161,6 +215,19 @@ struct FilePicker
 // folder / the first usable core).
 void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char* directory, const char* core_path,
                       const std::vector<std::string>* game_folders);
+
+// After file_picker_open (and file_picker_on_page): FOLDER has other devices
+// too, and `directory` may be a folder of one (the last game's).
+void file_picker_offer_devices(FilePicker* picker, const char* directory);
+// The folder of another device the picker waits for (nullptr: none), and the
+// answer. `entries`: with `away`, its games in the cache, in any folder.
+const char* file_picker_wanted_folder(const FilePicker* picker);
+void file_picker_give_folder(FilePicker* picker, const char* address, FilePickerRemoteState state,
+                             const std::vector<FilePickerRemoteFile>* entries);
+// The archive of another device it waits for (nullptr: none), and its copy
+// here ("": it didn't come, or CANCEL).
+const char* file_picker_wanted_archive(const FilePicker* picker);
+void file_picker_give_archive(FilePicker* picker, const char* address, const char* file);
 
 // After file_picker_open (and file_picker_on_page): the CORE is `core_path`'s
 // and can't change; `title` is the window's (see core_locked). False when the
@@ -187,6 +254,8 @@ void file_picker_open_start_core(FilePicker* picker, const CoreCatalog* catalog)
 // `extension`: the presets this GPU path takes (".slangp" on Vulkan, ".glpreset" on OpenGL ES).
 void file_picker_open_shader(FilePicker* picker, const char* directory, const char* extension);
 
+// A file's size at the right of its row, and if it's in the cache (a file of another device; else "").
+std::string file_picker_row_detail(const FilePicker* picker, uint32_t file, const Localization* strings);
 // What an empty list says: why nothing is in it.
 Str file_picker_empty_text(const FilePicker* picker);
 
@@ -212,6 +281,7 @@ struct FilePickerState
     bool        standalone = false;          // some core starts alone: STANDALONE CORES shows (on_page)
     bool        selected_archive = false;    // the selected file is an archive (BROWSE)
     char        where[LIBRETRO_PATH_MAX + 300] = {};   // the line under the list
+    const char* empty = "";                  // what an empty list says
 };
 
 enum class FilePickerPress
@@ -220,6 +290,7 @@ enum class FilePickerPress
     core,          // a core from CORE (`index` into the catalog)
     game_folder,   // a game folder from FOLDER (`index`)
     home,          // HOME from FOLDER
+    device,        // another device from FOLDER (`index` into remote.devices)
     volume,        // an SD card / USB drive / drive from FOLDER (`index`)
     parent,        // ".."
     open_folder,   // a folder in the list (`index`)

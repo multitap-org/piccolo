@@ -955,6 +955,16 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS frontend_net host_common SDL3::SDL3
                      PASS "share connect: all checks passed")
 
+    # LOAD GAME on other devices: what it asks for, lists and picks, archives that come first; no GUI, no network.
+    piccolo_add_test(file_picker_devices
+                     SOURCES tests/file_picker_devices_test.cpp src/windows/file_picker.cpp src/windows/load_game_page.cpp
+                             src/windows/load_game_rules.cpp src/net/device_address.cpp src/ui/bytes_text.cpp
+                             src/ui/file_name_filter.cpp src/ui/ui_toolkit_imgui.cpp
+                     LIBS piccolo_logic frontend_common frontend_libretro host_libretro retroui frontend_net host_common SDL3::SDL3 imgui
+                          multitap_dep_miniz
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/file_picker_devices_test"
+                     PASS "file picker devices: all checks passed")
+
     # The window of a game on its way from another device: its copy and why it can't start, no GUI.
     piccolo_add_test(device_game_window
                      SOURCES tests/device_game_window_test.cpp src/windows/device_game_window.cpp src/ui/bytes_text.cpp

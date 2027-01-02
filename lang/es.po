@@ -8792,3 +8792,7 @@ msgstr "INTENTAR DE NUEVO"
 msgctxt "device_start_without"
 msgid "START WITHOUT IT"
 msgstr "ARRANCAR SIN ELLA"
+
+msgctxt "picker_folder_gone"
+msgid "THIS FOLDER IS NOT THERE ANY MORE."
+msgstr "ESTA CARPETA YA NO ESTÁ."

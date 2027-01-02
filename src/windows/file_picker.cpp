@@ -1,4 +1,6 @@
 #include "file_picker.h"
+#include "bytes_text.h"
+#include "device_address.h"
 #include "file_name_filter.h"
 
 #include <algorithm>   // std::sort (the names)
@@ -21,15 +23,23 @@
 #include "retro_ui_controls.h"
 #include "ui_toolkit.h"
 
+// The list of devices, as a folder (device_address.h: an address without its key).
+static const char* const DEVICE_LIST = "device:";
+
 // --- Folder paths -----------------------------------------------------------
 
 // archive_split_path (the text: ".zip#" / ".7z#") and the archive part is a
 // real file: a folder that happens to be named "pack.zip#old" is a folder.
+// (On another device the text has to do: nothing is asked here.)
 static bool split_archive_path(const char* path, std::string* archive, std::string* folder)
 {
     if (!archive_split_path(path, archive, folder))
     {
         return false;
+    }
+    if (device_address_is(archive->c_str()))
+    {
+        return true;
     }
     SDL_PathInfo info = {};
     return SDL_GetPathInfo(archive->c_str(), &info) && info.type == SDL_PATHTYPE_FILE;
@@ -145,11 +155,45 @@ static void go_to(FilePicker* picker, const char* directory)
     picker->listing_stale = true;
 }
 
+// On another device with nothing above but the devices: its game folders, or,
+// while it's away, the one list of its games.
+static bool device_top(const FilePicker* picker)
+{
+    std::string archive;
+    std::string folder;
+    return std::strchr(picker->directory, '/') == nullptr ||
+           (picker->remote.state == FilePickerRemoteState::away && !split_archive_path(picker->directory, &archive, &folder));
+}
+
+// On another device: up to its game folders, then to the devices ("device:";
+// on a page those are in FOLDER's list, as the other places).
+static bool go_up_on_device(FilePicker* picker)
+{
+    if (!device_top(picker))
+    {
+        char parent[LIBRETRO_PATH_MAX] = {};
+        std::snprintf(parent, sizeof(parent), "%s", picker->directory);
+        go_to_parent(parent);
+        go_to(picker, parent);
+        return true;
+    }
+    if (picker->on_page || std::strcmp(picker->directory, DEVICE_LIST) == 0)
+    {
+        return false;
+    }
+    go_to(picker, DEVICE_LIST);
+    return true;
+}
+
 // Up one folder. False (and it stays) at the top, or where the folder above
 // can't be read: on Android those above the shared storage, which showed as
 // empty with no way to tell why.
 static bool go_up(FilePicker* picker)
 {
+    if (device_address_is(picker->directory))
+    {
+        return go_up_on_device(picker);
+    }
     char parent[LIBRETRO_PATH_MAX] = {};
     std::snprintf(parent, sizeof(parent), "%s", picker->directory);
     go_to_parent(parent);
@@ -238,7 +282,8 @@ static void read_archive(FilePicker* picker, const std::string* archive)
 {
     if (picker->archive_path != *archive)
     {
-        picker->archive_readable = archive_list(archive->c_str(), &picker->archive_entries);   // failure: logged
+        const char* file = device_address_is(archive->c_str()) ? picker->remote.archive_file.c_str() : archive->c_str();
+        picker->archive_readable = archive_list(file, &picker->archive_entries);   // failure: logged
         picker->archive_path = *archive;
     }
 }
@@ -354,6 +399,62 @@ static void apply_filter(FilePicker* picker)
     }
 }
 
+static bool remote_before(const FilePickerRemoteFile& a, const FilePickerRemoteFile& b)
+{
+    return name_before(a.name, b.name);
+}
+
+// Is the archive of another device here, to be read?
+static bool archive_is_here(const FilePicker* picker, const std::string* archive)
+{
+    return !device_address_is(archive->c_str()) ||
+           (picker->remote.archive == *archive && !picker->remote.archive_file.empty());
+}
+
+// A folder of another device: what the app was told of it, or it's asked for.
+static void list_device(FilePicker* picker, const CoreCatalog* catalog, const LibretroCoreInfo* core)
+{
+    FilePickerRemote* remote = &picker->remote;
+    if (std::strcmp(picker->directory, DEVICE_LIST) == 0)
+    {
+        remote->state = FilePickerRemoteState::none;
+        remote->folder.clear();
+        for (size_t i = 0; i < remote->devices.size(); i++)
+        {
+            picker->folders.push_back(remote->devices[i].name);   // in the devices' order: a row is its device
+        }
+        return;
+    }
+    if (remote->folder != picker->directory)
+    {
+        remote->folder = picker->directory;
+        remote->state = FilePickerRemoteState::asking;
+        remote->entries.clear();
+    }
+    for (size_t i = 0; i < remote->entries.size(); i++)
+    {
+        const FilePickerRemoteFile* entry = &remote->entries[i];
+        if (entry->name.empty() || entry->name[0] == '.' || entry->name.size() >= FILE_PICKER_NAME_MAX)
+        {
+            continue;
+        }
+        if (entry->folder)
+        {
+            add_folder(picker, entry->name.c_str());
+        }
+        else if (listed_file(picker, catalog, core, entry->name.c_str()))
+        {
+            remote->files.push_back(*entry);
+        }
+    }
+    sort_names(&picker->folders);
+    std::sort(remote->files.begin(), remote->files.end(), remote_before);
+    for (size_t i = 0; i < remote->files.size(); i++)
+    {
+        picker->files.push_back(remote->files[i].name);
+    }
+}
+
 static void list_folder(FilePicker* picker, const CoreCatalog* catalog)
 {
     // Another folder: FILTER starts empty there.
@@ -368,6 +469,7 @@ static void list_folder(FilePicker* picker, const CoreCatalog* catalog)
     }
     picker->folders.clear();
     picker->files.clear();
+    picker->remote.files.clear();
     picker->selected_file = -1;
     picker->listing_stale = false;
 
@@ -376,9 +478,20 @@ static void list_folder(FilePicker* picker, const CoreCatalog* catalog)
     std::string folder;
     if (split_archive_path(picker->directory, &archive, &folder))
     {
+        if (!archive_is_here(picker, &archive))
+        {
+            picker->remote.wanted_archive = archive;   // the last game was inside it: LOAD GAME opens there
+            return;
+        }
         list_archive(picker, catalog, core, &archive, &folder);
         sort_names(&picker->folders);
         sort_names(&picker->files);
+        return;
+    }
+
+    if (device_address_is(picker->directory))
+    {
+        list_device(picker, catalog, core);
         return;
     }
 
@@ -444,11 +557,27 @@ static int32_t holding_game_folder(const FilePicker* picker)
     return best;
 }
 
+std::string file_picker_row_detail(const FilePicker* picker, uint32_t file, const Localization* strings)
+{
+    if (file >= picker->remote.files.size())
+    {
+        return "";
+    }
+    const FilePickerRemoteFile* entry = &picker->remote.files[file];
+    char size[32] = {};
+    bytes_text(entry->size, size, sizeof(size));
+    return entry->cached ? std::string(size) + " · " + piccolo_text(strings, Str::picker_in_cache) : std::string(size);
+}
+
 Str file_picker_empty_text(const FilePicker* picker)
 {
     if (!picker->folders.empty() || !picker->files.empty())
     {
         return Str::picker_no_match;   // FILTER hides them
+    }
+    if (device_address_is(picker->directory) && picker->remote.state == FilePickerRemoteState::away)
+    {
+        return Str::picker_no_cached;
     }
     // With a core chosen, the files are the ones it takes (on a page the core is asked after the file).
     bool by_core = picker->mode == FilePickerMode::game && !picker->show_all && picker->core_index >= 0 &&
@@ -499,10 +628,37 @@ static void shown_path(const char* directory, char* out, size_t size)
     out[length_without_separators(out, std::strlen(out))] = '\0';
 }
 
+// The device whose folder is shown (nullptr: none, or the list of devices).
+static const FilePickerDevice* device_shown(const FilePicker* picker)
+{
+    for (size_t i = 0; i < picker->remote.devices.size(); i++)
+    {
+        const std::string* address = &picker->remote.devices[i].address;
+        if (std::strncmp(picker->directory, address->c_str(), address->size()) == 0)
+        {
+            return &picker->remote.devices[i];
+        }
+    }
+    return nullptr;
+}
+
 // FOLDER's text: the game folder we're in (the longest, if they nest),
 // else HOME when we're right there, else where we are (in `shown`).
 static const char* folder_preview(const FilePicker* picker, const Localization* strings, char* shown, size_t shown_size)
 {
+    if (device_address_is(picker->directory))
+    {
+        const FilePickerDevice* device = device_shown(picker);
+        if (device == nullptr)
+        {
+            return piccolo_text(strings, Str::picker_other_devices);
+        }
+        // "Living room/ROMS/gba"
+        char path[LIBRETRO_PATH_MAX] = {};
+        shown_path(picker->directory, path, sizeof(path));
+        std::snprintf(shown, shown_size, "%s%s", device->name.c_str(), path + device->address.size());
+        return shown;
+    }
     int32_t best = holding_game_folder(picker);
     if (best >= 0)
     {
@@ -560,11 +716,65 @@ static bool selected_archive(const FilePicker* picker)
            !split_archive_path(picker->directory, &archive, &folder);
 }
 
+// The line under the list on another device. False: it says what it says here
+// (an archive whose copy is here).
+static bool where_on_device(const FilePicker* picker, const Localization* strings, char* where, size_t size)
+{
+    std::string archive;
+    std::string folder;
+    if (!device_address_is(picker->directory) || split_archive_path(picker->directory, &archive, &folder))
+    {
+        return false;
+    }
+    const FilePickerDevice* device = device_shown(picker);
+    const char* name = device != nullptr ? device->name.c_str() : "";
+    if (picker->selected_file >= 0)
+    {
+        bool is_archive = selected_archive(picker);
+        if (is_archive && archive_is_here(picker, &picker->remote.files[static_cast<size_t>(picker->selected_file)].address))
+        {
+            return false;
+        }
+        std::snprintf(where, size, "%s", piccolo_text(strings, is_archive ? Str::picker_remote_archive : Str::picker_remote_game));
+        return true;
+    }
+    if (device == nullptr)
+    {
+        std::snprintf(where, size, "%s", piccolo_text(strings, Str::picker_pick_device));
+        return true;
+    }
+    switch (picker->remote.state)
+    {
+        case FilePickerRemoteState::none:
+        case FilePickerRemoteState::asking:
+            std::snprintf(where, size, piccolo_text(strings, Str::device_connecting), name);
+            break;
+        case FilePickerRemoteState::listed:
+            std::snprintf(where, size, "%s",
+                          std::strchr(picker->directory, '/') == nullptr ? piccolo_text(strings, Str::picker_pick_folder) : "");
+            break;
+        case FilePickerRemoteState::away:
+            std::snprintf(where, size, piccolo_text(strings, Str::picker_offline), name);
+            break;
+        case FilePickerRemoteState::refused:
+            std::snprintf(where, size, piccolo_text(strings, Str::device_not_allowed), name);
+            break;
+        case FilePickerRemoteState::not_found:
+            std::snprintf(where, size, "%s", piccolo_text(strings, Str::picker_folder_gone));
+            break;
+    }
+    return true;
+}
+
 // The line under the list: where we are, or what LOAD does with the
 // selected archive.
 static void where_text(const FilePicker* picker, const LibretroCoreInfo* core, const Localization* strings, char* where,
                        size_t where_size)
 {
+    if (where_on_device(picker, strings, where, where_size))
+    {
+        return;
+    }
     if (selected_archive(picker))
     {
         const char* name = picker->files[static_cast<size_t>(picker->selected_file)].c_str();
@@ -630,6 +840,8 @@ void file_picker_state(FilePickerState* state, const FilePicker* picker, const C
         state->standalone = load_game_any_standalone(catalog) && !picker->core_locked;
     }
     where_text(picker, core, strings, state->where, sizeof(state->where));
+    bool asking = device_address_is(picker->directory) && picker->remote.state == FilePickerRemoteState::asking;
+    state->empty = asking ? "" : piccolo_text(strings, file_picker_empty_text(picker));   // (the line says it connects)
 }
 
 // --- Drawing ----------------------------------------------------------------
@@ -748,12 +960,14 @@ static void draw_folder_row(const FilePicker* picker, uint32_t folder, FilePicke
     }
 }
 
-static void draw_file_row(const FilePicker* picker, uint32_t file, FilePickerAction* action)
+static void draw_file_row(const FilePicker* picker, const Localization* strings, uint32_t file, FilePickerAction* action)
 {
     int32_t index = static_cast<int32_t>(file);
     bool selected = index == picker->selected_file;
     std::string shown = file_picker_row_name(picker->files[file].c_str(), false);
-    RetroUiClick click = retro_ui_list_item_click(file, shown.c_str(), selected);
+    std::string detail = file_picker_row_detail(picker, file, strings);
+    RetroUiClick click = detail.empty() ? retro_ui_list_item_click(file, shown.c_str(), selected)
+                                        : retro_ui_list_item_click_detail(file, shown.c_str(), selected, detail.c_str());
     if (click != RetroUiClick::none && !selected)
     {
         action->select_file = index;   // (a double click whose first one opened this folder only selects)
@@ -769,7 +983,7 @@ static void draw_file_row(const FilePicker* picker, uint32_t file, FilePickerAct
 // the names have the whole width (Andrés, 2026-12-26; the folders had a list of
 // their own at the right). Only the rows in view are drawn (thousands of files
 // stay smooth; keyboard / gamepad navigation still reaches them all).
-static void draw_list(FilePicker* picker, const Localization* strings, float height, FilePickerAction* action)
+static void draw_list(FilePicker* picker, const FilePickerState* state, float height, FilePickerAction* action)
 {
     bool from_top = picker->list_from_top;
     picker->list_from_top = false;
@@ -805,14 +1019,14 @@ static void draw_list(FilePicker* picker, const Localization* strings, float hei
             }
             else
             {
-                draw_file_row(picker, picker->shown_files[row - folders], action);
+                draw_file_row(picker, state->strings, picker->shown_files[row - folders], action);
             }
             retro_ui_pop_id();
         }
     }
     if (folders + files == 0 && picker->mode != FilePickerMode::folder)
     {
-        retro_ui_dim_text(piccolo_text(strings, file_picker_empty_text(picker)), nullptr);
+        retro_ui_dim_text(state->empty, nullptr);
     }
     retro_ui_end_list();
 }
@@ -982,13 +1196,28 @@ void file_picker_draw(FilePicker* picker, const FilePickerState* state, RetroUiF
                     action->index = static_cast<int32_t>(i);
                 }
             }
+            if (picker->remote.offered && !picker->remote.devices.empty())
+            {
+                retro_ui_separator_text(piccolo_text(strings, Str::picker_other_devices));
+                for (size_t i = 0; i < picker->remote.devices.size(); i++)
+                {
+                    const FilePickerDevice* device = &picker->remote.devices[i];
+                    retro_ui_next_choice_led(device->lit);
+                    std::string label = device->name + " · " + device->state;
+                    if (retro_ui_choice_item(item++, label.c_str(), false))
+                    {
+                        action->press = FilePickerPress::device;
+                        action->index = static_cast<int32_t>(i);
+                    }
+                }
+            }
             retro_ui_end_choice();
         }
         retro_ui_row_end(&folder_row);
         retro_ui_focus_past_here();   // the window opens with the focus in the list, not FILTER
 
         // Leaving room for two rows below.
-        draw_list(picker, strings, retro_ui_height_left() - retro_ui_line_step() * 2.0f, action);
+        draw_list(picker, state, retro_ui_height_left() - retro_ui_line_step() * 2.0f, action);
 
         // Where we are, or what LOAD does with the selected archive.
         retro_ui_dim_text(state->where, nullptr);
@@ -1022,6 +1251,7 @@ static void open_as(FilePicker* picker, FilePickerMode mode)
     picker->mode = mode;
     picker->on_page = false;
     picker->core_locked = false;
+    picker->remote = FilePickerRemote{};
     picker->title.clear();
     picker->filter_folder[0] = '\0';   // the filter typed the last time goes, in the same folder too
 }
@@ -1116,6 +1346,69 @@ void file_picker_on_page(FilePicker* picker)
     show_page(picker, FilePickerPage::files);
 }
 
+void file_picker_offer_devices(FilePicker* picker, const char* directory)
+{
+    picker->remote.offered = true;
+    if (device_address_is(directory))
+    {
+        go_to(picker, directory);
+    }
+}
+
+const char* file_picker_wanted_folder(const FilePicker* picker)
+{
+    bool asking = picker->open && picker->remote.state == FilePickerRemoteState::asking && picker->remote.folder == picker->directory;
+    return asking ? picker->directory : nullptr;
+}
+
+void file_picker_give_folder(FilePicker* picker, const char* address, FilePickerRemoteState state,
+                             const std::vector<FilePickerRemoteFile>* entries)
+{
+    if (picker->remote.folder == address)   // (else another folder was opened meanwhile)
+    {
+        picker->remote.state = state;
+        picker->remote.entries = *entries;
+        picker->listing_stale = true;
+    }
+}
+
+const char* file_picker_wanted_archive(const FilePicker* picker)
+{
+    return picker->open && !picker->remote.wanted_archive.empty() ? picker->remote.wanted_archive.c_str() : nullptr;
+}
+
+void file_picker_give_archive(FilePicker* picker, const char* address, const char* file)
+{
+    FilePickerRemote* remote = &picker->remote;
+    if (remote->wanted_archive != address)
+    {
+        return;
+    }
+    remote->wanted_archive.clear();
+    remote->archive = address;
+    remote->archive_file = file;
+    picker->archive_path.clear();   // (read again, if it was an older copy)
+    std::string archive;
+    std::string folder;
+    if (split_archive_path(picker->directory, &archive, &folder) && archive == address)
+    {
+        // Its inside was shown (or asked for, the last game's folder): out of it if it didn't come.
+        picker->listing_stale = true;
+        if (file[0] == '\0')
+        {
+            go_to_parent(picker->directory);
+            while (split_archive_path(picker->directory, &archive, &folder))
+            {
+                go_to_parent(picker->directory);
+            }
+        }
+    }
+    if (file[0] == '\0')
+    {
+        remote->wanted_press = FilePickerPress::none;
+    }
+}
+
 // On a page and on the desktop's window alike, a tap of the pad's CANCEL goes up a
 // folder (Andrés, 2026-12-04); a page's other pages go back to its files.
 bool file_picker_has_back(const FilePicker* picker)
@@ -1127,6 +1420,10 @@ bool file_picker_has_back(const FilePicker* picker)
     if (picker->on_page && picker->page != FilePickerPage::files)
     {
         return true;
+    }
+    if (device_address_is(picker->directory))
+    {
+        return !device_top(picker) || (!picker->on_page && std::strcmp(picker->directory, DEVICE_LIST) != 0);
     }
     char parent[LIBRETRO_PATH_MAX];
     std::snprintf(parent, sizeof(parent), "%s", picker->directory);
@@ -1183,6 +1480,35 @@ void file_picker_open_shader(FilePicker* picker, const char* directory, const ch
 
 // --- Apply ------------------------------------------------------------------
 
+// The content path of `file_name`, a file listed or one inside it
+// ("Pack.zip#Game.gba"). On another device a file has its own address: with
+// the device away, the ones listed come from several folders.
+static bool content_of(const FilePicker* picker, const char* file_name, char* out, size_t size)
+{
+    size_t selected = static_cast<size_t>(picker->selected_file);
+    if (picker->selected_file < 0 || selected >= picker->remote.files.size())
+    {
+        return join_path(picker->directory, file_name, out, size);
+    }
+    const FilePickerRemoteFile* file = &picker->remote.files[selected];
+    int written = std::snprintf(out, size, "%s%s", file->address.c_str(), file_name + file->name.size());
+    return written > 0 && static_cast<size_t>(written) < size;
+}
+
+// The selected archive has to come from its device before `press` is done: asked for.
+static bool archive_comes_first(FilePicker* picker, FilePickerPress press)
+{
+    size_t selected = static_cast<size_t>(picker->selected_file);
+    if (!selected_archive(picker) || selected >= picker->remote.files.size() ||
+        archive_is_here(picker, &picker->remote.files[selected].address))
+    {
+        return false;
+    }
+    picker->remote.wanted_archive = picker->remote.files[selected].address;
+    picker->remote.wanted_press = press;
+    return true;
+}
+
 // What's in the selected archive for the chosen core (see file_picker.h).
 static void peek_selected(FilePicker* picker, const CoreCatalog* catalog)
 {
@@ -1193,11 +1519,15 @@ static void peek_selected(FilePicker* picker, const CoreCatalog* catalog)
         return;
     }
     char path[LIBRETRO_PATH_MAX] = {};
-    if (!join_path(picker->directory, picker->files[static_cast<size_t>(picker->selected_file)].c_str(), path, sizeof(path)))
+    if (!content_of(picker, picker->files[static_cast<size_t>(picker->selected_file)].c_str(), path, sizeof(path)))
     {
         return;
     }
     std::string archive = path;
+    if (!archive_is_here(picker, &archive))
+    {
+        return;   // LOAD and BROWSE bring it first
+    }
     read_archive(picker, &archive);
     if (picker->on_page && !picker->core_locked)
     {
@@ -1212,7 +1542,7 @@ static void peek_selected(FilePicker* picker, const CoreCatalog* catalog)
 static void browse_selected(FilePicker* picker)
 {
     char next[LIBRETRO_PATH_MAX] = {};
-    if (join_path(picker->directory, picker->files[static_cast<size_t>(picker->selected_file)].c_str(), next, sizeof(next)) &&
+    if (content_of(picker, picker->files[static_cast<size_t>(picker->selected_file)].c_str(), next, sizeof(next)) &&
         std::strlen(next) + 1 < sizeof(next))
     {
         std::strcat(next, "#");
@@ -1234,7 +1564,7 @@ static bool pick_file(FilePicker* picker, const CoreCatalog* catalog, const char
     {
         return false;
     }
-    if (file_name != nullptr && !join_path(picker->directory, file_name, choice->content_path, sizeof(choice->content_path)))
+    if (file_name != nullptr && !content_of(picker, file_name, choice->content_path, sizeof(choice->content_path)))
     {
         return false;
     }
@@ -1252,6 +1582,10 @@ static bool load_selected(FilePicker* picker, const CoreCatalog* catalog, FilePi
         content_archive_core_takes_whole(selected_core(picker, catalog), name))
     {
         return pick_file(picker, catalog, name, choice);
+    }
+    if (archive_comes_first(picker, FilePickerPress::load))
+    {
+        return false;
     }
     if (picker->peek_loadable == 1)
     {
@@ -1271,6 +1605,10 @@ static bool load_core_after(FilePicker* picker, const CoreCatalog* catalog, File
     if (picker->core_locked)
     {
         return load_selected(picker, catalog, choice);   // the core is known: as the desktop's LOAD
+    }
+    if (archive_comes_first(picker, FilePickerPress::load))
+    {
+        return false;
     }
     std::string file = picker->files[static_cast<size_t>(picker->selected_file)];
     if (selected_archive(picker))
@@ -1326,7 +1664,16 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
         peek_selected(picker, catalog);
     }
     int32_t index = action->index;
-    switch (action->press)
+    FilePickerPress press = action->press;
+    if (press == FilePickerPress::none && picker->remote.wanted_press != FilePickerPress::none &&
+        picker->remote.wanted_archive.empty())
+    {
+        // The archive is here: what was pressed on it, now.
+        press = picker->remote.wanted_press;
+        picker->remote.wanted_press = FilePickerPress::none;
+        peek_selected(picker, catalog);
+    }
+    switch (press)
     {
     case FilePickerPress::none:
         break;
@@ -1364,6 +1711,13 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
             go_to(picker, picker->volumes[static_cast<size_t>(index)].c_str());
         }
         break;
+    case FilePickerPress::device:
+        if (index >= 0 && static_cast<size_t>(index) < picker->remote.devices.size())
+        {
+            picker->remote.folder.clear();   // picked again: asked again
+            go_to(picker, picker->remote.devices[static_cast<size_t>(index)].address.c_str());
+        }
+        break;
     case FilePickerPress::parent:
         if (!go_up(picker) && picker->on_page)
         {
@@ -1375,6 +1729,14 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
     case FilePickerPress::open_folder:
         if (index >= 0 && static_cast<size_t>(index) < picker->folders.size())
         {
+            if (std::strcmp(picker->directory, DEVICE_LIST) == 0)
+            {
+                if (static_cast<size_t>(index) < picker->remote.devices.size())
+                {
+                    go_to(picker, picker->remote.devices[static_cast<size_t>(index)].address.c_str());
+                }
+                break;
+            }
             char next[LIBRETRO_PATH_MAX] = {};
             if (join_path(picker->directory, picker->folders[static_cast<size_t>(index)].c_str(), next, sizeof(next)))
             {
@@ -1392,7 +1754,7 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
         }
         break;
     case FilePickerPress::browse:
-        if (selected_archive(picker))
+        if (selected_archive(picker) && !archive_comes_first(picker, FilePickerPress::browse))
         {
             browse_selected(picker);
             if (picker->on_page && picker->page != FilePickerPage::files)
@@ -1437,7 +1799,8 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
         break;
     }
     if (picker->on_page && picker->page == FilePickerPage::places &&
-        (action->press == FilePickerPress::game_folder || action->press == FilePickerPress::home || action->press == FilePickerPress::volume))
+        (action->press == FilePickerPress::game_folder || action->press == FilePickerPress::home || action->press == FilePickerPress::volume ||
+         action->press == FilePickerPress::device))
     {
         show_page(picker, FilePickerPage::files);   // picked: the list closes
     }

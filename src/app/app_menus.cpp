@@ -317,6 +317,7 @@ void handle_menu_action(App* app, MenuAction action)
             {
                 file_picker_on_page(&app->settings_state.picker);
             }
+            file_picker_offer_devices(&app->settings_state.picker, app->files.last_folder);
             break;
         }
         case MenuAction::resume:

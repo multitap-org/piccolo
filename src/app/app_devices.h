@@ -27,6 +27,7 @@ struct AppDevices
     DeviceGameLink   link;     // FILE MANAGER's connection, for either (one at a time)
     DeviceGameStatus status;   // the worker's, read once per loop
 
+    std::string      browsed;              // the folder `browse` was asked for ("": none)
     bool             waiting = false;      // `choice` waits for its files, or for an answer to why they can't come
     FilePickerChoice choice = {};
     std::string      device_name;
@@ -53,6 +54,9 @@ void app_devices_update(App* app);
 void app_devices_cancel(App* app);
 std::string app_devices_file(const App* app, const char* content_path);
 const char* app_devices_own_folder(const App* app, const char* content_path);
+
+// LOAD GAME
+void app_devices_picker(App* app);
 
 // The connection: who uses it now, and letting it go
 bool app_devices_busy(const App* app);
