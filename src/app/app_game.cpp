@@ -309,11 +309,11 @@ bool start_game(App* app, const FilePickerChoice* choice)
             }
         }
         save_last_used(app);
-        remember_recent(app, choice->core_path, choice->content_path);
         // Files extracted from archives and games of other devices: GAME
         // CACHE's SIZE LIMIT, never touching the game that just started.
         std::vector<std::string> open_games = {app->session.host->content_path};
         content_cache_trim(app->session.cache_directory, piccolo_settings_cache_limit(&app->settings), &open_games);
+        remember_recent(app, choice->core_path, choice->content_path);   // (after the trim: what left the cache is MISSING)
     }
     report_session(app, started, false);   // "Running ..." isn't news: the game shows
     return started;

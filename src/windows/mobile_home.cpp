@@ -131,6 +131,7 @@ static void draw_games(MobileHome* home, const TouchUi* ui, const MobileHomeStat
         TouchRow row;
         row.name = game->name;
         row.detail = game->core;
+        row.dim = game->dim;
         if (touch_ui_row(&list_ui, id, row_x, row_y, column_width, GAME_ROW, &row) == TouchRowTap::row)
         {
             action->chosen = i;

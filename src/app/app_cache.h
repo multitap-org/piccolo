@@ -18,6 +18,7 @@ struct AppCache
     std::atomic<bool>     ended{true};
     std::atomic<uint64_t> bytes{0};
     bool                  known = false;      // `bytes` was counted since SETTINGS opened
+    bool                  trimmed = false;    // the last pass took copies away: RECENT looks again
     bool                  was_open = false;   // SETTINGS, last loop
 };
 

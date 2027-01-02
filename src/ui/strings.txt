@@ -2067,6 +2067,7 @@ picker_remote_archive = THIS ARCHIVE IS COPIED TO THE CACHE TO LOOK INSIDE IT.
 picker_in_cache = IN THE CACHE
 picker_offline = %s IS NOT CONNECTED. ONLY ITS GAMES IN THE CACHE ARE SHOWN.
 picker_folder_gone = THIS FOLDER IS NOT THERE ANY MORE.
+recent_missing = MISSING
 picker_no_cached = NONE OF ITS GAMES ARE IN THE CACHE
 device_connecting = CONNECTING TO %s...
 device_copying = COPYING %s

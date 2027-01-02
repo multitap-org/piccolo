@@ -13,7 +13,10 @@
 #include "help_window.h"
 #include "bundled_files.h"
 #include "continue_window.h"
+#include "content_archive.h"
+#include "content_cache_source.h"
 #include "core_catalog.h"
+#include "device_address.h"
 #include "core_options_ui.h"
 #include "file_picker.h"
 #include "input_window.h"
@@ -170,7 +173,9 @@ static void build_menus(App* app, const MenuFacts* facts)
     }
     for (size_t i = 0; i < app->menus.recent_label_pointers.size(); i++)
     {
-        app->menus.items.push_back(RetroUiMenuItem{app->menus.recent_label_pointers[i], MENU_ID_RECENT + static_cast<int32_t>(i)});
+        RetroUiMenuItem item = {app->menus.recent_label_pointers[i], MENU_ID_RECENT + static_cast<int32_t>(i)};
+        item.dim = !app->menus.recent.games[app->menus.recent_shown[i]].missing.empty();
+        app->menus.items.push_back(item);
     }
     if (!app->menus.recent_label_pointers.empty())
     {
@@ -224,8 +229,43 @@ static void build_menus(App* app, const MenuFacts* facts)
     }
 }
 
+// The games of other devices whose copy left the cache: MISSING, and the
+// device it was last taken from. (The cache is read only if there's one.)
+static void mark_missing(App* app)
+{
+    std::vector<ContentCacheSource> copies;
+    bool listed = false;
+    for (size_t i = 0; i < app->menus.recent.games.size(); i++)
+    {
+        RecentGame* game = &app->menus.recent.games[i];
+        game->missing.clear();
+        if (!device_address_is(game->content_path.c_str()))
+        {
+            continue;
+        }
+        if (!listed)
+        {
+            content_cache_source_list(app->session.cache_directory, "device:", &copies);
+            listed = true;
+        }
+        std::string file = content_file(game->content_path.c_str());
+        bool here = false;
+        for (size_t c = 0; c < copies.size(); c++)
+        {
+            here = here || copies[c].origin == file;
+        }
+        if (!here)
+        {
+            game->missing = piccolo_text(&app->strings, Str::recent_missing);
+            game->missing += game->device.empty() ? std::string() : " · " + game->device;
+        }
+    }
+}
+
+// RECENT's texts again: after a start, a change in the cache, the language.
 void refresh_recent_labels(App* app)
 {
+    mark_missing(app);
     app->menus.recent_labels.clear();
     app->menus.recent_label_pointers.clear();
     app->menus.recent_shown.clear();
@@ -259,7 +299,8 @@ void refresh_recent_labels(App* app)
     for (size_t i = 0; i < app->menus.recent_labels.size(); i++)
     {
         app->menus.recent_label_pointers.push_back(app->menus.recent_labels[i].c_str());
-        app->menus.recent_rows.push_back(MobileGameRow{app->menus.recent_names[i].c_str(), app->menus.recent_cores[i].c_str()});
+        bool missing = !app->menus.recent.games[app->menus.recent_shown[i]].missing.empty();
+        app->menus.recent_rows.push_back(MobileGameRow{app->menus.recent_names[i].c_str(), app->menus.recent_cores[i].c_str(), missing});
     }
     MenuFacts facts = menu_facts(app);
     build_menus(app, &facts);
@@ -267,7 +308,8 @@ void refresh_recent_labels(App* app)
 
 void remember_recent(App* app, const char* core_path, const char* content_path)
 {
-    recent_games_add(&app->menus.recent, core_path, content_path);
+    const char* device = device_address_is(content_path) ? app->devices.device_name.c_str() : "";
+    recent_games_add(&app->menus.recent, core_path, content_path, device);
     // recent.cfg unreadable at start: the list is empty, saving it would replace the user's.
     if (!app->menus.recent_path.empty() && !app->files.recent_unreadable)
     {

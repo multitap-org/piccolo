@@ -8804,3 +8804,7 @@ msgstr "Arranca este juego sin copiarlo a las carpetas de este dispositivo."
 msgctxt "load_core_several"
 msgid "SEVERAL CORES CAN LOAD %s."
 msgstr "VARIOS CORES PUEDEN CARGAR %s."
+
+msgctxt "recent_missing"
+msgid "MISSING"
+msgstr "FALTA"

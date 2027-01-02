@@ -84,7 +84,8 @@ struct MobileHome
 struct MobileGameRow
 {
     const char* name = "";   // "Super Mario World (USA)", or NO GAME for a core alone
-    const char* core = "";   // "snes9x"
+    const char* core = "";   // "snes9x", or MISSING and its device
+    bool        dim = false; // missing
 };
 
 // What a tour's arrow points at here (MobileHomeState::point).

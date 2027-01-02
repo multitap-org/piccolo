@@ -52,7 +52,7 @@ static void names_at(const ContinuePanel* panel, const std::vector<ContinueRecor
     const ContinueRecord* record = record_at(panel, records, position);
     bool named = record != nullptr && !record->game_name.empty();
     std::snprintf(name, name_size, "%s", named ? record->game_name.c_str() : recent_name);
-    bool core_named = record != nullptr && !record->core_name.empty();
+    bool core_named = record != nullptr && !record->core_name.empty() && panel->games[game].missing.empty();
     std::snprintf(core, core_size, "%s", core_named ? record->core_name.c_str() : recent_core);
 }
 
@@ -199,7 +199,8 @@ static bool games_same(const std::vector<RecentGame>* a, const std::vector<Recen
     }
     for (size_t i = 0; i < a->size(); i++)
     {
-        if ((*a)[i].core_path != (*b)[i].core_path || (*a)[i].content_path != (*b)[i].content_path)
+        if ((*a)[i].core_path != (*b)[i].core_path || (*a)[i].content_path != (*b)[i].content_path ||
+            (*a)[i].missing != (*b)[i].missing)
         {
             return false;
         }
@@ -509,7 +510,9 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
         tile->aspect_width = tile_record != nullptr ? tile_record->aspect_width : 0;
         tile->aspect_height = tile_record != nullptr ? tile_record->aspect_height : 0;
         const ContinuePicture* picture = &panel->tile_pictures[i];
-        if (picture->scaled.shown && picture->raw.modified != 0)
+        // A missing game's tile has its box say so, in the picture's place.
+        bool here = panel->games[panel->order[position]].missing.empty();
+        if (here && picture->scaled.shown && picture->raw.modified != 0)
         {
             tile->texture = picture->scaled.texture.ui_texture;
             video_texture_uv_max(&picture->scaled.texture, &tile->u_max, &tile->v_max);

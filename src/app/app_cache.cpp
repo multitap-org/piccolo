@@ -15,6 +15,7 @@
 
 #include "app_devices.h"
 #include "app_game.h"
+#include "app_menus.h"
 
 static void count(AppCache* cache, std::string folder)
 {
@@ -60,6 +61,7 @@ static void start_trim(App* app, uint64_t most)
         keep.push_back(app->session.host->content_path);
     }
     cache->ended = false;
+    cache->trimmed = true;
     cache->worker = std::thread(trim, cache, std::string(app->session.cache_directory), most, keep);
 }
 
@@ -71,6 +73,11 @@ void app_cache_update(App* app)
     bool opened = open && !cache->was_open;
     bool closed = !open && cache->was_open;
     bool free = take_worker(cache);
+    if (free && cache->trimmed)
+    {
+        cache->trimmed = false;
+        refresh_recent_labels(app);
+    }
     if (opened && !free)
     {
         return;   // (the last one still runs: again at the next loop)
