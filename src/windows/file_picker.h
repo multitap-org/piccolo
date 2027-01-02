@@ -249,6 +249,13 @@ void file_picker_open_folder(FilePicker* picker, const char* directory, const st
 // Opens START CORE: STANDALONE CORES, none selected yet.
 void file_picker_open_start_core(FilePicker* picker, const CoreCatalog* catalog);
 
+// The catalog's order changes when it's read again (a core installed, updated
+// or removed), and the picker remembers cores by their place in it. So, around
+// a scan: the chosen core's file before ("" none), and after it that core in
+// its new place. Gone: as when the window opened. The lists of cores are made again.
+std::string file_picker_core_file(const FilePicker* picker, const CoreCatalog* catalog);
+void file_picker_cores_scanned(FilePicker* picker, const CoreCatalog* catalog, const char* core_file);
+
 // Opens the window to pick a shader preset, in `directory` (if it doesn't
 // exist: the home folder).
 // `extension`: the presets this GPU path takes (".slangp" on Vulkan, ".glpreset" on OpenGL ES).

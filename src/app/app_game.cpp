@@ -357,6 +357,14 @@ static std::string start_save_path(const App* app, const FilePickerChoice* choic
     return path + "/" + game + ".srm";
 }
 
+void app_scan_cores(App* app)
+{
+    FilePicker* picker = &app->settings_state.picker;
+    std::string core_file = file_picker_core_file(picker, &app->game.catalog);
+    core_catalog_scan(&app->game.catalog, game_running(app) ? app->session.host : nullptr);
+    file_picker_cores_scanned(picker, &app->game.catalog, core_file.c_str());
+}
+
 bool app_open_locked_picker(App* app, const char* folder, const char* core_path, const char* title_end)
 {
     FilePicker* picker = &app->settings_state.picker;

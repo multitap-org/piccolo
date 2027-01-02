@@ -242,6 +242,19 @@ static const LibretroCoreInfo* selected_core(const FilePicker* picker, const Cor
     return &catalog->entries[picker->core_index].info;
 }
 
+// The first core that loads games (the catalog lists usable cores first); -1: none.
+static int32_t first_core(const CoreCatalog* catalog)
+{
+    for (int32_t i = 0; i < catalog->count; i++)
+    {
+        if (load_game_loads_games(&catalog->entries[i].info))
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
 static void add_folder(FilePicker* picker, const char* name)
 {
     if (std::strlen(name) < FILE_PICKER_NAME_MAX)
@@ -1282,7 +1295,7 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
     }
 
     // The given core if it's in the catalog and loads games, else the first
-    // usable one that does (the catalog lists usable cores first).
+    // usable one that does.
     picker->core_index = -1;
     for (int32_t i = 0; i < catalog->count; i++)
     {
@@ -1294,13 +1307,7 @@ void file_picker_open(FilePicker* picker, const CoreCatalog* catalog, const char
             return;
         }
     }
-    for (int32_t i = 0; i < catalog->count && picker->core_index < 0; i++)
-    {
-        if (load_game_loads_games(&catalog->entries[i].info))
-        {
-            picker->core_index = i;
-        }
-    }
+    picker->core_index = first_core(catalog);
 }
 
 void file_picker_open_start_core(FilePicker* picker, const CoreCatalog* catalog)
@@ -1652,6 +1659,57 @@ static bool core_after_picked(FilePicker* picker, const CoreCatalog* catalog, in
     picker->core_index = index;
     bool alone = picker->page == FilePickerPage::standalone;
     return pick_file(picker, catalog, alone ? nullptr : picker->core_file.c_str(), choice);
+}
+
+std::string file_picker_core_file(const FilePicker* picker, const CoreCatalog* catalog)
+{
+    bool chosen = picker->open && picker->core_index >= 0 && picker->core_index < catalog->count;
+    return chosen ? catalog->entries[picker->core_index].file_name : "";
+}
+
+void file_picker_cores_scanned(FilePicker* picker, const CoreCatalog* catalog, const char* core_file)
+{
+    if (!picker->open)
+    {
+        return;
+    }
+    picker->core_index = -1;
+    for (int32_t i = 0; i < catalog->count && picker->core_index < 0; i++)
+    {
+        if (std::strcmp(catalog->entries[i].file_name, core_file) == 0 && catalog->entries[i].info.usable)
+        {
+            picker->core_index = i;
+        }
+    }
+    if (picker->mode == FilePickerMode::start_core)
+    {
+        load_game_standalone(catalog, &picker->cores);
+        return;
+    }
+    if (picker->mode != FilePickerMode::game)
+    {
+        return;   // no core to choose
+    }
+    if (picker->core_index < 0 && !picker->on_page && !picker->core_locked)
+    {
+        picker->core_index = first_core(catalog);
+        picker->listing_stale = true;   // the files are the ones this core takes
+    }
+    if (picker->page == FilePickerPage::standalone)
+    {
+        load_game_standalone(catalog, &picker->cores);
+    }
+    else if (picker->page == FilePickerPage::cores)
+    {
+        if (picker->browse_offered)
+        {
+            load_game_archive_cores(catalog, picker->core_file.c_str(), &picker->cores);
+        }
+        else
+        {
+            load_game_cores_for(catalog, picker->core_file.c_str(), &picker->cores);
+        }
+    }
 }
 
 bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const CoreCatalog* catalog,

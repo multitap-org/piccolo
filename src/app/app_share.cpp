@@ -129,7 +129,7 @@ static void set_folders(App* app, const NetShareFolderPaths* paths)
 void open_file_manager_window(App* app)
 {
     // LOAD's cores, as LOAD GAME reads them when it opens.
-    core_catalog_scan(&app->game.catalog, game_running(app) ? app->session.host : nullptr);
+    app_scan_cores(app);
     share_local_ops_start(&app->share.local_ops);
     if (start_share_link(app))
     {

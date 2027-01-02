@@ -352,7 +352,7 @@ void handle_menu_action(App* app, MenuAction action)
             return;
         case MenuAction::load_game:
         {
-            core_catalog_scan(&app->game.catalog, game_running(app) ? app->session.host : nullptr);
+            app_scan_cores(app);
             std::vector<std::string> game_folders;
             piccolo_settings_game_folders(&app->settings, &game_folders);
             std::string folder = app_devices_open_folder(app, app->files.last_folder);
@@ -376,7 +376,7 @@ void handle_menu_action(App* app, MenuAction action)
             break;
         case MenuAction::start_core:
             // STANDALONE CORES (the desktop): a core started without a game.
-            core_catalog_scan(&app->game.catalog, game_running(app) ? app->session.host : nullptr);
+            app_scan_cores(app);
             file_picker_open_start_core(&app->settings_state.picker, &app->game.catalog);
             break;
         case MenuAction::close_game:

@@ -296,8 +296,8 @@ static void ask_host(App* app, uint64_t now_ms)
 // installed of each. `name`: only those of this library name (nullptr: all).
 void app_join_installed_cores(App* app, const char* name, std::vector<LinkJoinInstalled>* installed)
 {
-    CoreCatalog* catalog = &app->game.catalog;
-    core_catalog_scan(catalog, app->session.host);
+    const CoreCatalog* catalog = &app->game.catalog;
+    app_scan_cores(app);
     installed->clear();
     for (int32_t i = 0; i < catalog->count; i++)
     {

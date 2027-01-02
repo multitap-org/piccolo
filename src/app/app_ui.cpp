@@ -216,7 +216,7 @@ void app_ui_update(App* app, AppUiFrame* frame, UiView* view)
     if (app->settings_state.core_updater.cores_changed)
     {
         app->settings_state.core_updater.cores_changed = false;
-        core_catalog_scan(&app->game.catalog, game_running(app) ? app->session.host : nullptr);
+        app_scan_cores(app);
     }
     cores_window_update(&app->settings_state.cores_window, &app->settings_state.core_updater);
     if (app->settings_state.cores_window.open)

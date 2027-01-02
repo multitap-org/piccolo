@@ -324,7 +324,7 @@ static std::string game_folder(const App* app)
 // LOAD A DIFFERENT GAME: LOAD GAME for the console, its CORE the game's.
 static void open_load_game(App* app, uint32_t console)
 {
-    core_catalog_scan(&app->game.catalog, app->session.host);
+    app_scan_cores(app);
     std::string folder = game_folder(app);
     char name[64] = {};
     app_link_ui_console_name(app, console, true, name, sizeof(name));

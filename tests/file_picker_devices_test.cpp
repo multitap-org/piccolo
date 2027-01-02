@@ -278,6 +278,59 @@ static void test_archive(const std::string& scratch)
     check(asks(&picker, ROMS), "archive: it didn't come, so its folder");
 }
 
+// The cores' folder read again with the window open: a new core goes first.
+static void scan_with_new_core(FilePicker* picker, const char* file, const char* name, const char* extensions)
+{
+    std::string chosen = file_picker_core_file(picker, &g_catalog);
+    add_core(file, name, extensions);
+    CoreCatalogEntry added = g_catalog.entries[g_catalog.count - 1];
+    for (int32_t i = g_catalog.count - 1; i > 0; i--)
+    {
+        g_catalog.entries[i] = g_catalog.entries[i - 1];
+    }
+    g_catalog.entries[0] = added;
+    file_picker_cores_scanned(picker, &g_catalog, chosen.c_str());
+}
+
+static void remove_first_core(void)
+{
+    for (int32_t i = 1; i < g_catalog.count; i++)
+    {
+        g_catalog.entries[i - 1] = g_catalog.entries[i];
+    }
+    g_catalog.count--;
+}
+
+// A core installed or removed while LOAD GAME is open: the chosen one stays chosen.
+static void test_cores_scanned(void)
+{
+    FilePicker picker;
+    std::vector<std::string> none;
+    file_picker_open(&picker, &g_catalog, "", "/cores/mgba.so", &none);
+    scan_with_new_core(&picker, "aaa.so", "AAA", "gba");
+    check(picker.core_index == 1 && file_picker_core_file(&picker, &g_catalog) == "mgba.so", "cores read again: the same core, in its new place");
+
+    picker.core_index = 0;
+    std::string chosen = file_picker_core_file(&picker, &g_catalog);
+    picker.listing_stale = false;
+    remove_first_core();
+    file_picker_cores_scanned(&picker, &g_catalog, chosen.c_str());
+    check(file_picker_core_file(&picker, &g_catalog) == "mgba.so" && picker.listing_stale, "the chosen core removed: the first one, its files listed");
+
+    // On a page: the question is up when another core arrives.
+    file_picker_on_page(&picker);
+    picker.page = FilePickerPage::cores;
+    picker.core_file = "Game.gba";
+    picker.cores.assign(1, 0);
+    scan_with_new_core(&picker, "aaa.so", "AAA", "gba");
+    check(picker.core_index == -1 && picker.cores.size() == 2 && picker.cores[1] == 1, "on a page: both cores are offered, each in its place");
+    remove_first_core();
+
+    FilePicker closed;
+    closed.core_index = 0;
+    check(file_picker_core_file(&closed, &g_catalog).empty(), "closed: no core to keep");
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2)
@@ -292,5 +345,6 @@ int main(int argc, char** argv)
     test_up();
     test_away();
     test_archive(argv[1]);
+    test_cores_scanned();
     return test_result("file picker devices: all checks passed");
 }

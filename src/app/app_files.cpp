@@ -134,7 +134,7 @@ void apply_folders(App* app)
         std::string cache_path = app->paths.root + "/core_info_cache.cfg";
         uint64_t began_ns = SDL_GetTicksNS();
         core_catalog_init(&app->game.catalog, cores.c_str(), cache_path.c_str());
-        core_catalog_scan(&app->game.catalog, nullptr);
+        app_scan_cores(app);
         app_start_log("core catalog", began_ns);   // (at start; again when CORES moves)
     }
 }
