@@ -1,4 +1,4 @@
-// QUICK MENU > NETPLAY: the way to TOOLS > NETPLAY's window (the rooms), and
+// QUICK MENU > NETPLAY: the way to the rooms' pages (netplay_panel.h), and
 // PAIRING (one's own devices), the panel's drawing of what TOOLS > PAIR and
 // SETTINGS > NETWORK > DEVICES do: their states, actions and applies
 // (mockup: piccolo-agents docs/mockups/x1-quick-menu, 1).
@@ -180,22 +180,57 @@ static void ask_unsigned(QuickMenu* menu, NetCaps cap, const char* name, const u
 // ---------------------------------------------------------------------------
 // The tab
 
-// The rooms have no pages of their own here (Andrés, 2026-12-30: the panel's
-// lagged behind the window's, without its modes): the window opens over the panel.
+// HOST THIS GAME and JOIN A ROOM, or the room that is up: each opens its page
+// in this same panel (netplay_pages.h; Andrés, 2027-01-01).
+static float draw_room_rows(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
+                            float width, float y, QuickMenuAction* action)
+{
+    const Localization* strings = state->strings;
+    bool first = menu->sub_from == QuickMenuSub::none;
+    if (state->room_mode != nullptr)
+    {
+        SidePanelItem room;
+        room.label = state->room_name;
+        room.help = piccolo_text(strings, Str::netplay_room_help);
+        room.value = state->room_mode;
+        room.value_beside = true;
+        room.focus_now = first;
+        if (quick_item(ui, menu, frame, "##room", x, y, width, &room))
+        {
+            action->press = QuickMenuPress::netplay_room;
+        }
+        return y + STEP;
+    }
+    const char* ids[2] = {"##host", "##join"};
+    const Str labels[2] = {Str::guests_host_game, Str::netplay_join_a_room};
+    const Str helps[2] = {Str::netplay_host_help, Str::netplay_join_help};
+    const QuickMenuPress presses[2] = {QuickMenuPress::netplay_host, QuickMenuPress::netplay_join};
+    for (uint32_t i = 0; i < 2; i++)
+    {
+        SidePanelItem entry;
+        entry.label = piccolo_text(strings, labels[i]);
+        entry.help = piccolo_text(strings, helps[i]);
+        entry.opens = true;
+        entry.focus_now = first && i == 0;
+        if (quick_item(ui, menu, frame, ids[i], x, y, width, &entry))
+        {
+            action->press = presses[i];
+        }
+        y += STEP;
+    }
+    return y;
+}
+
 static float draw_hub(const TouchUi* ui, QuickMenu* menu, const QuickMenuState* state, SidePanelFrame* frame, float x,
                       float width, float y, QuickMenuAction* action)
 {
     const Localization* strings = state->strings;
-    SidePanelItem room;
-    room.label = piccolo_text(strings, Str::quick_menu_room);
-    room.help = piccolo_text(strings, Str::quick_menu_room_help);
-    room.detail = state->room_mode;
-    room.focus_now = menu->sub_from == QuickMenuSub::none;
-    if (quick_item(ui, menu, frame, "##room", x, y, width, &room))
-    {
-        action->press = QuickMenuPress::netplay;
-    }
-    y += STEP;
+    char running[600] = {};
+    quick_running_text(state, running, sizeof(running));
+    y = dim(ui, running, x, width, y);
+    y = draw_room_rows(ui, menu, state, frame, x, width, y, action);
+    touch_ui_rect(ui, x, y + SIDE_PANEL_GAP, width, 1.0f, ui->palette.field_face);   // the rooms, then one's own devices
+    y += 1.0f + 3.0f * SIDE_PANEL_GAP;
     SidePanelItem pairing;
     pairing.label = piccolo_text(strings, Str::quick_menu_pairing);
     pairing.help = piccolo_text(strings, Str::quick_menu_pairing_help);

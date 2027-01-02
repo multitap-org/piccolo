@@ -7,6 +7,7 @@
 #include "platform.h"
 
 #include "game_view.h"
+#include "netplay_panel.h"
 #include "ports_view.h"
 #include "touch_ui.h"
 
@@ -208,6 +209,7 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     // The phone UI's screens end above the button guide (the QUICK MENU has its own row for it).
     windows->quick->panel.touch_guide = view->guide.strip;
     windows->mobile_home->panel.touch_guide = view->guide.strip;   // the one panel's MAIN MENU and TOOLS, alike
+    windows->netplay->panel.side.touch_guide = view->guide.strip;
     bool strip = view->guide.strip && quick_menu_drawn(view, windows) == nullptr;
     // (Two lines upright when one doesn't fit, at UI HELP SIZE: the height the guide had last frame.)
     float guide_lines = retro_ui_guide_height() > 0.0f ? retro_ui_guide_height() : SIDE_PANEL_GUIDE;
@@ -349,7 +351,18 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     }
     if (view->netplay_shown && window_shown(view, UiLayer::netplay))
     {
-        netplay_window_draw(windows->netplay, &view->netplay, pixel_font, scale, &actions->netplay);
+        if (windows->netplay->panel.on)
+        {
+            netplay_panel_draw(windows->netplay, &view->netplay, pixel_font, scale, &actions->netplay);
+        }
+        else
+        {
+            netplay_window_draw(windows->netplay, &view->netplay, pixel_font, scale, &actions->netplay);
+        }
+    }
+    else if (view->netplay_shown)
+    {
+        windows->netplay->panel.covered = true;
     }
     if (!input_hosted && window_shown(view, UiLayer::input))
     {

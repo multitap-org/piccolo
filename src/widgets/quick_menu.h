@@ -127,7 +127,9 @@ enum class QuickMenuPress
     shader_params,    // PICTURE: the PARAMETERS window, at PICTURE's scope
     pair_code,    // NETPLAY > PAIRING: GENERATE PAIRING CODE
     pair_device,  // ... PAIR A DEVICE
-    netplay,      // NETPLAY: its window (over the menu)
+    netplay_host,   // NETPLAY: HOST THIS GAME's page (over the menu; netplay_pages.h)
+    netplay_join,   // ... JOIN A ROOM's
+    netplay_room,   // ... the room that is up
     invite,       // the browser's page shows NETPLAY's room: the link's title and picture
     screen_manager,   // GAME's widgets and PICTURE > SCREEN LAYOUT: SCREEN MANAGER, as its hotkey (over the menu)
     port_manager,     // GAME's widgets: PORT MANAGER, as its hotkey (over the menu)
@@ -283,7 +285,8 @@ struct QuickMenuState
     const PairWindowState* pair = nullptr;         // ... and the process
     const PairWindow*      pair_window = nullptr;
     const Pairing*         pairing = nullptr;
-    const char*            room_mode = nullptr;    // the MODE of the room open now (nullptr: none)
+    const char*            room_mode = nullptr;    // the MODE of the room that is up, ours or joined (nullptr: none)
+    char                   room_name[128] = {};    // ... and its name, "YOUR ROOM"
 };
 
 struct QuickMenuAction

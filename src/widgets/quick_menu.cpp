@@ -196,7 +196,7 @@ static void quick_fit_picture(float width, float room_height, float aspect, floa
 }
 
 // What runs: "GAME - CORE" (the pixel font draws it in capitals).
-static void quick_running_text(const QuickMenuState* state, char* out, size_t out_size)
+void quick_running_text(const QuickMenuState* state, char* out, size_t out_size)
 {
     if (state->game_name[0] != '\0')
     {

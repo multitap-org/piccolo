@@ -1,7 +1,9 @@
 #pragma once
 
 // TOOLS > NETPLAY (Andrés, 2026-12-29; the mockup docs/mockups/netplay-flow):
-// one window, no tabs, made of sections that fold. What this device is doing
+// one window, no tabs, made of sections that fold. It is the desktop's: on
+// phones, TVs and consoles the same things are pages of the one panel
+// (netplay_pages.h), with the same state, actions and texts (netplay_text.h). What this device is doing
 // picks the ones that show (netplay_view), and each section only draws itself:
 //
 //                              GAME ROOMS  HOST THIS GAME  JOINING  ROOM
@@ -48,7 +50,7 @@
 // NetplayWindowAction, and the app does what was asked.
 //
 // FILTER is a field that unfolds its four choices under it, not a list with
-// lists inside: on a phone's page each list is a page of its own.
+// lists inside.
 
 #include <cstdint>
 #include <string>
@@ -59,28 +61,21 @@
 #include "link_join.h"
 #include "localization.h"
 #include "net_guest.h"
+#include "netplay_pages.h"
 #include "netplay_room.h"
 #include "qr_view.h"
 #include "retro_ui_font.h"
 
-// What this device is doing, so which sections show.
-enum class NetplayView
-{
-    looking,    // GAME ROOMS, and HOST THIS GAME while a game runs
-    joining,    // JOINING
-    hosting,    // ROOM, ours
-    guest,      // ROOM, somebody else's
-};
-
 struct NetplayWindow
 {
     bool open = false;
+    NetplayPanel panel;                   // `panel.on`: pages of the one panel, and nothing below but `filter` and its lists
     bool rooms_open = true;               // GAME ROOMS isn't folded (the lists are asked for only then)
     bool filter_open = false;             // FILTER's rows are unfolded under it
     bool qr_open = false;                 // SHOW QR's window
     NetplayView shown = NetplayView::looking;   // drawn last
     bool entering = false;                // the window opened, or `shown` changed: this frame puts the focus where it's of use
-    uint32_t join_focus = 0;              // JOINING: the step whose button had the focus last (JOIN_FOCUS_*)
+    NetplayJoinFocus join_focus = NetplayJoinFocus::none;   // JOINING: the step whose button had the focus last
     QrView qr;
     GameRoomFilter filter;
     bool     picked = false;              // a room is picked
@@ -168,6 +163,10 @@ struct NetplayWindowState
     NetplayRoomState    room;
     NetplayJoinState    join;
     NetplayGuestState   guest;                   // its seat names are `room`'s
+    // The panel's (netplay_panel.h).
+    PanelStrip          strip;                   // the QUICK MENU's tabs when it is under it, NETPLAY's lit
+    PanelLevel          level = PanelLevel::none;   // the tab lit at the strip's foot: TOOLS without a game
+    bool                panel_was_up = false;    // another level was up: it doesn't slide in
 };
 
 enum class NetplayWindowPress
@@ -181,7 +180,8 @@ enum class NetplayWindowPress
     join,         // JOINING's JOIN ROOM
     cancel,       // JOINING's CANCEL
     leave,        // LEAVE ROOM
-    closed,       // the window's X
+    closed,       // the window's X, the panel's too
+    back,         // the panel's ◀
 };
 
 struct NetplayWindowAction
@@ -189,6 +189,8 @@ struct NetplayWindowAction
     NetplayWindowPress press = NetplayWindowPress::none;
     GameRoom           room;       // pick_room
     NetplayRoomAction  hosted;     // HOST THIS GAME and our ROOM
+    PanelLevel         foot = PanelLevel::none;   // the panel: a tab of the strip's foot
+    int32_t            level_tab = -1;            // ... a QUICK MENU's tab (QuickMenuPage)
 };
 
 // What this device is doing: a join on its way comes first (an invite link

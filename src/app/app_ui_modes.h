@@ -42,7 +42,7 @@ void app_enter_main_menu(App* app);
 PanelLevel app_panel_level(const App* app);
 void app_panel_switch(App* app, PanelLevel level);
 void app_panel_close_all(App* app);
-void app_panel_strip(const App* app, PanelStrip* strip);   // SETTINGS' strip
+void app_panel_strip(const App* app, PanelStrip* strip);   // SETTINGS' strip, and NETPLAY's
 void app_panel_quick_page(App* app, int32_t page);         // ... a tab of it tapped: the QUICK MENU on that page
 bool quick_menu_up(const App* app);
 bool quick_menu_drawn_here(const App* app);   // ... and piccolo draws it, not the browser's page

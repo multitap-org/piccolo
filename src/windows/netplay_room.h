@@ -2,8 +2,8 @@
 
 // The netplay room this device hosts, as the user sees it, with no window of
 // its own (Andrés, 2026-12-29; the mockup docs/mockups/netplay-flow, 2A to
-// 2D). NETPLAY's window (netplay_window.h; the QUICK MENU opens it too) and
-// the browser's page (web_quick_remote.cpp) draw the same room from this:
+// 2D). NETPLAY's window (netplay_window.h), its pages in the one panel
+// (netplay_panel.h) and the browser's page (web_quick_remote.cpp) draw the same room from this:
 //
 // - netplay_room_state fills what they show from the NetAccess: who is in,
 //   who asks to join, why no room can be created;
