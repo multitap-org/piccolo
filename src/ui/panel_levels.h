@@ -15,6 +15,8 @@
 //                list; a page with pages of its own (VIDEO, INPUT) has a PAGE
 //                combo at its top that picks among them (settings_pages.h).
 //                The strip keeps the level it came from (the QUICK MENU's tabs)
+//   NETPLAY      the rooms' pages (netplay_pages.h; Andrés, 2027-01-01), over the
+//                QUICK MENU with its NETPLAY tab lit; without a game over TOOLS
 //   TOOLS        the tools that need no game, a plain list like MAIN MENU's,
 //                no tabs of its own (Andrés, 2026-12-21); each opens its window,
 //                as from the menu bar. PORT MANAGER, SCREEN MANAGER and GAME DVR
@@ -61,7 +63,7 @@ struct PanelFootTab
     UiIcon     glyph = UiIcon::none;
 };
 
-// The tabs up SETTINGS' strip: those of the level it came from (the QUICK MENU's,
+// The tabs up SETTINGS' strip, and NETPLAY's: those of the level it came from (the QUICK MENU's,
 // Andrés 2026-12-20: SETTINGS is the gear at the foot, not a tab per page). A tab
 // tapped goes back to that level on its page (`page`: the QUICK MENU's QuickMenuPage).
 constexpr uint32_t PANEL_STRIP_TABS_MAX = 12;
@@ -70,6 +72,7 @@ struct PanelStripTab
 {
     UiIcon  glyph = UiIcon::none;
     bool    enabled = true;
+    bool    open = false;   // lit: what shows now belongs to it (NETPLAY's pages)
     int32_t page = 0;
 };
 

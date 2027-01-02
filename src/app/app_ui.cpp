@@ -357,10 +357,7 @@ static void quick_remote_view(App* app, UiView* view)
     quick->pair = &view->pair;   // (filled with PAIR's own, below)
     quick->pair_window = &app->pair.window;
     quick->pairing = &app->pair.pairing;
-    if (app->guest.session.live)
-    {
-        quick->room_mode = piccolo_text(&app->strings, netplay_room_mode_name(app->guest.session.live_mode));
-    }
+    app_netplay_room_name(app, &quick->room_mode, quick->room_name, sizeof(quick->room_name));
     if (!quick_menu_pairing_up(menu))
     {
         return;
@@ -565,7 +562,6 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     {
         phone_view(app, main_menu, &view->mobile_home);
     }
-    app->modes.panel_last = app_panel_level(app);   // what the one panel shows this frame (none: it isn't up)
     ports_widget_state(&view->ports_tabs, &app->strings, view->menu_shown, false, false, SDL_GetTicks());
     view->ports_tabs.waiting = app_nobody_plays(app);
     view->ports_tabs.front = app->phone_ui && main_menu;   // HOME and the pages are windows over the whole screen
@@ -644,6 +640,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     {
         app_netplay_fill(app, &view->netplay);
     }
+    app->modes.panel_last = app_panel_level(app);   // what the one panel shows this frame (none: it isn't up)
     input_window_state(&view->input, &app->input, &app->input_state.input_sdl, &app->strings, &app->settings, app->game.core_name,
                        app->game.game_name, &app->files.layouts, frame->input_now);
     view->input.scope = &app->settings_state.scope.layer;
@@ -1000,8 +997,14 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
         pair_window_open_panel(&app->pair.window, &app->pair.pairing, mode);
         break;
     }
-    case QuickMenuPress::netplay:
-        handle_menu_action(app, MenuAction::guests);
+    case QuickMenuPress::netplay_host:
+        app_open_netplay(app, NetplayPage::host);
+        break;
+    case QuickMenuPress::netplay_join:
+        app_open_netplay(app, NetplayPage::rooms);
+        break;
+    case QuickMenuPress::netplay_room:
+        app_open_netplay(app, NetplayPage::none);
         break;
     case QuickMenuPress::invite:
         guest_prepare(app);

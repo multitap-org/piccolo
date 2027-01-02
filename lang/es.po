@@ -5808,6 +5808,46 @@ msgctxt "guests_no_internet"
 msgid "INTERNET DISCOVERY IS OFF"
 msgstr "LA BÚSQUEDA POR INTERNET ESTÁ APAGADA"
 
+msgctxt "netplay_join_a_room"
+msgid "JOIN A ROOM"
+msgstr "ENTRAR A UNA SALA"
+
+msgctxt "netplay_host_help"
+msgid "CREATES A ROOM SO OTHER PLAYERS CAN JOIN THIS GAME."
+msgstr "CREA UNA SALA PARA QUE OTROS JUGADORES ENTREN A ESTE JUEGO."
+
+msgctxt "netplay_join_help"
+msgid "SHOWS THE ROOMS THAT OTHER PLAYERS HAVE OPEN."
+msgstr "MUESTRA LAS SALAS QUE OTROS JUGADORES TIENEN ABIERTAS."
+
+msgctxt "netplay_room_help"
+msgid "SHOWS THE ROOM AND WHO IS IN IT."
+msgstr "MUESTRA LA SALA Y QUIÉN ESTÁ EN ELLA."
+
+msgctxt "netplay_players_help"
+msgid "HOW MANY GUESTS CAN PLAY, EACH ON A PORT OF ITS OWN."
+msgstr "CUÁNTOS INVITADOS PUEDEN JUGAR, CADA UNO EN SU PROPIO PUERTO."
+
+msgctxt "netplay_spectators_help"
+msgid "HOW MANY GUESTS CAN WATCH THE GAME WITHOUT PLAYING."
+msgstr "CUÁNTOS INVITADOS PUEDEN VER EL JUEGO SIN JUGAR."
+
+msgctxt "netplay_seats_help"
+msgid "CHANGES HOW MANY GUESTS CAN PLAY AND HOW MANY CAN WATCH."
+msgstr "CAMBIA CUÁNTOS INVITADOS PUEDEN JUGAR Y CUÁNTOS PUEDEN VER."
+
+msgctxt "netplay_one_player"
+msgid "%d PLAYER"
+msgstr "%d JUGADOR"
+
+msgctxt "netplay_many_players"
+msgid "%d PLAYERS"
+msgstr "%d JUGADORES"
+
+msgctxt "netplay_player_help"
+msgid "SHOWS THIS PLAYER, WITH KICK AND BAN."
+msgstr "MUESTRA A ESTE JUGADOR, CON ECHAR Y BLOQUEAR."
+
 msgctxt "guests_make"
 msgid "CREATE ROOM"
 msgstr "CREAR SALA"
@@ -7644,14 +7684,6 @@ msgstr "Vincular"
 msgctxt "quick_menu_pairing_help"
 msgid "Your own devices. They stay linked."
 msgstr "Tus propios dispositivos. Quedan enlazados."
-
-msgctxt "quick_menu_room"
-msgid "Host or join a room"
-msgstr "Crear una sala o entrar"
-
-msgctxt "quick_menu_room_help"
-msgid "Hosts a room for this game with the mode you choose, or joins another one."
-msgstr "Crea una sala para este juego con el modo que elijas, o entra en otra."
 
 msgctxt "quick_menu_host_help"
 msgid "Creates a room for this game and shows who is in it."

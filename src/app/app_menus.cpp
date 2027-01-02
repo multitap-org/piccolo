@@ -538,6 +538,11 @@ void handle_menu_action(App* app, MenuAction action)
             pair_window_open(&app->pair.window, &app->pair.pairing);   // app_ui_update starts FILE MANAGER's connection
             break;
         case MenuAction::guests:
+            if (app->phone_ui && !PICCOLO_BROWSER && game_running(app))
+            {
+                app_open_quick_page(app, QuickMenuPage::remote);   // its NETPLAY tab: HOST THIS GAME is there too
+                break;
+            }
             open_netplay_window(app);
             break;
         case MenuAction::devices:

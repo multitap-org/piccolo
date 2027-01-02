@@ -30,6 +30,8 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_input.h"
+#include "app_join.h"
+#include "app_netplay.h"
 #include "app_pair.h"
 #include "app_shaders.h"
 #include "app_slots.h"
@@ -309,7 +311,12 @@ static bool layer_has_page(const App* app, UiLayer layer)
         case UiLayer::tour:
             return app->tour.widget.at > 0;
         case UiLayer::netplay:
-            return app->netplay.window.qr_open;   // SHOW QR's window over it
+        {
+            // SHOW QR's window over it; in the one panel, a page up, or out of a join (the rooms again).
+            const NetplayPanel* panel = &app->netplay.window.panel;
+            bool page = netplay_page_parent(panel->page) != NetplayPage::none || panel->page == NetplayPage::joining;
+            return panel->on ? page : app->netplay.window.qr_open;
+        }
         default:
             return false;
     }
@@ -326,6 +333,10 @@ static bool layer_page_up(App* app, UiLayer layer)
     {
         case UiLayer::netplay:
             app->netplay.window.qr_open = false;
+            if (app->netplay.window.panel.on && !netplay_panel_back(&app->netplay.window.panel))
+            {
+                app_join_cancel(app);
+            }
             return true;
         case UiLayer::quick_menu:
             return quick_menu_back(&app->modes.quick_menu);
@@ -505,14 +516,25 @@ PanelLevel app_panel_level(const App* app)
                 return PanelLevel::none;   // HOME alone
             }
             return app->input_state.mobile_home.level;
+        case UiLayer::netplay:
+            if (!app->netplay.window.panel.on)
+            {
+                return PanelLevel::none;
+            }
+            return ui_is_open(&app->ui, UiLayer::quick_menu) ? PanelLevel::quick_menu : PanelLevel::tools;
         default:
             return PanelLevel::none;
     }
 }
 
-// SETTINGS (its pages and INPUT's) closes, as its ◀ closes it.
-static void close_settings_level(App* app)
+// What is over the panel's other levels closes, as its ◀ closes it: SETTINGS
+// (its pages and INPUT's) and NETPLAY's pages.
+static void close_level_over(App* app)
 {
+    if (app_netplay_panel_up(app))
+    {
+        app_close(app, UiLayer::netplay);   // (a room stays open)
+    }
     if (app->input_state.input_window.open)
     {
         app_close(app, UiLayer::input);
@@ -534,7 +556,7 @@ void app_panel_switch(App* app, PanelLevel level)
     {
         return;
     }
-    close_settings_level(app);
+    close_level_over(app);
     MobileHome* home = &app->input_state.mobile_home;
     if (game_running(app))
     {
@@ -558,14 +580,14 @@ void app_panel_strip(const App* app, PanelStrip* strip)
     }
 }
 
-// A tab of that strip: SETTINGS (a page and its list) closes, the QUICK MENU under it shows that page.
+// A tab of that strip: what is over the QUICK MENU closes, and it shows that page.
 void app_panel_quick_page(App* app, int32_t page)
 {
     if (page < 0 || page >= static_cast<int32_t>(QuickMenuPage::count))
     {
         return;
     }
-    close_settings_level(app);
+    close_level_over(app);
     if (ui_top(&app->ui) == UiLayer::main_menu && ui_is_open(&app->ui, UiLayer::quick_menu))
     {
         app_close(app, UiLayer::main_menu);   // SETTINGS' list over it
@@ -597,7 +619,7 @@ static void game_menu_left(App* app)
 // The panel's ×: every level closes, back to the game (or to HOME).
 void app_panel_close_all(App* app)
 {
-    close_settings_level(app);
+    close_level_over(app);
     if (game_running(app))
     {
         game_menu_left(app);
@@ -882,6 +904,7 @@ bool ui_top_has_tabs(const App* app)
     // (The QUICK MENU's L / R change tabs inside its sub-lists too: the help says so there.)
     return top == UiLayer::input || (top == UiLayer::settings && !app_desktop_ui(app)) ||
            (top == UiLayer::quick_menu && !app->modes.quick_menu.window) ||
+           (top == UiLayer::netplay && app->netplay.window.panel.on && ui_is_open(&app->ui, UiLayer::quick_menu)) ||
            (top == UiLayer::remapper && app->input_state.remapper.page == RemapperPage::edit);
 }
 

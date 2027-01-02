@@ -30,6 +30,8 @@ bool quick_item(const TouchUi* ui, QuickMenu* menu, SidePanelFrame* frame, const
                 const SidePanelItem* entry);
 // A text in as many lines as it needs. Returns the y under it.
 float quick_text(const TouchUi* ui, const char* text, uint32_t color, float x, float width, float y);
+// What runs: "GAME - CORE".
+void quick_running_text(const QuickMenuState* state, char* out, size_t out_size);
 // A text that lasts the frame (the help bar reads it after the rows): QUICK_MENU_TEXT_MAX.
 char* quick_frame_text(QuickMenu* menu);
 // A row with its value, on one line or two: pressed, its list comes. `layers`:

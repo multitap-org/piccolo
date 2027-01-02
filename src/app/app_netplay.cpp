@@ -22,6 +22,7 @@
 #include "app_join.h"
 #include "app_net.h"
 #include "app_settings.h"
+#include "app_ui_modes.h"
 
 // The lists' rows are gathered this often: a reply or a ping shows soon enough.
 constexpr uint64_t ROWS_MS = 200;
@@ -35,17 +36,47 @@ static const char* running_core(const App* app)
     return host != nullptr && host->system_info.library_name != nullptr ? host->system_info.library_name : "";
 }
 
-// It opens with FILTER on the running game, and that game ready for CREATE
-// ROOM (guest_prepare).
-void open_netplay_window(App* app)
-{
-    guest_prepare(app);
-    netplay_window_open(&app->netplay.window, game_running(app) ? app->guest.session.title : "", running_core(app));
-}
-
 static NetplayView view_now(const App* app)
 {
     return netplay_view(&app->guest.session, app->join.join.step);
+}
+
+// Phones, TVs and consoles: pages of the one panel. (The browser's page draws its own.)
+static bool on_panel(const App* app)
+{
+    return app->phone_ui && !PICCOLO_BROWSER;
+}
+
+// It opens with FILTER on the running game, and that game ready for CREATE
+// ROOM (guest_prepare). On `page` in the one panel (none: the one for what
+// this device is doing); the window has no pages.
+void app_open_netplay(App* app, NetplayPage page)
+{
+    NetplayWindow* window = &app->netplay.window;
+    bool was_open = window->open;
+    guest_prepare(app);
+    netplay_window_open(window, game_running(app) ? app->guest.session.title : "", running_core(app));
+    if (!was_open)
+    {
+        window->panel.on = on_panel(app);
+        netplay_panel_open(&window->panel, page);
+    }
+    else if (page != NetplayPage::none)
+    {
+        netplay_panel_show(&window->panel, page);
+    }
+    netplay_panel_follow(&window->panel, view_now(app), game_running(app));
+}
+
+void open_netplay_window(App* app)
+{
+    app_open_netplay(app, NetplayPage::none);
+}
+
+// It is open as pages of the one panel.
+bool app_netplay_panel_up(const App* app)
+{
+    return app->netplay.window.open && app->netplay.window.panel.on;
 }
 
 // --- GAME ROOMS -------------------------------------------------------------
@@ -111,7 +142,8 @@ static void follow_lists(App* app)
 {
     AppNetplay* netplay = &app->netplay;
     const NetplayWindow* window = &netplay->window;
-    bool shown = window->open && window->rooms_open && view_now(app) == NetplayView::looking && netplay_lists_offered(app);
+    bool listed = window->panel.on ? netplay_panel_lists_rooms(&window->panel) : window->rooms_open;
+    bool shown = window->open && listed && view_now(app) == NetplayView::looking && netplay_lists_offered(app);
     if (!shown)
     {
         stop_lists(app);
@@ -355,9 +387,30 @@ static void get_core(App* app)
 
 // --- Every loop -------------------------------------------------------------
 
+// The one panel: the page goes with what this device is doing, and the QUICK
+// MENU's NETPLAY tab opens on the room that is up. Only as the tab comes up:
+// ◀ goes from the room to the tab.
+static void follow_panel(App* app)
+{
+    AppNetplay* netplay = &app->netplay;
+    NetplayView view = view_now(app);
+    bool on_tab = on_panel(app) && ui_is_open(&app->ui, UiLayer::quick_menu) && app->modes.quick_menu.page == QuickMenuPage::remote;
+    bool in_room = view == NetplayView::hosting || view == NetplayView::guest;
+    if (on_tab && !netplay->tab_seen && in_room && quick_menu_up(app))
+    {
+        app_open_netplay(app, NetplayPage::none);
+    }
+    netplay->tab_seen = on_tab;
+    if (app_netplay_panel_up(app))
+    {
+        netplay_panel_follow(&netplay->window.panel, view, game_running(app));
+    }
+}
+
 // Before the UI (after app_join_update).
 void app_netplay_update(App* app)
 {
+    follow_panel(app);
     follow_lists(app);
     follow_core(app);
 }
@@ -441,8 +494,24 @@ static void fill_guest(App* app, NetplayWindowState* state)
     state->room.players = guest->room.mode == NetGuestNetplayMode::rollback;   // (their seats' names)
 }
 
+// The QUICK MENU's tabs up the strip while it is under NETPLAY, with its tab lit; without a game, TOOLS at the foot.
+static void fill_panel(const App* app, NetplayWindowState* state)
+{
+    app_panel_strip(app, &state->strip);
+    for (uint32_t i = 0; i < state->strip.count; i++)
+    {
+        state->strip.tabs[i].open = state->strip.tabs[i].page == static_cast<int32_t>(QuickMenuPage::remote);
+    }
+    state->level = state->strip.count > 0 ? PanelLevel::none : PanelLevel::tools;
+    state->panel_was_up = app->modes.panel_last != PanelLevel::none;
+}
+
 void app_netplay_fill(App* app, NetplayWindowState* state)
 {
+    if (app->netplay.window.panel.on)
+    {
+        fill_panel(app, state);
+    }
     state->strings = &app->strings;
     state->view = view_now(app);
     state->rooms_offered = netplay_lists_offered(app);
@@ -462,6 +531,24 @@ void app_netplay_fill(App* app, NetplayWindowState* state)
     else if (state->view == NetplayView::guest)
     {
         fill_guest(app, state);
+    }
+}
+
+// The room that is up, ours or joined: its MODE and its name, "YOUR ROOM". `*mode` stays as it is without one.
+void app_netplay_room_name(const App* app, const char** mode, char* out, size_t out_size)
+{
+    NetplayView view = view_now(app);
+    if (view == NetplayView::hosting)
+    {
+        *mode = piccolo_text(&app->strings, netplay_room_mode_name(app->guest.session.live_mode));
+        std::snprintf(out, out_size, "%s", piccolo_text(&app->strings, Str::guests_your_room));
+    }
+    else if (view == NetplayView::guest)
+    {
+        *mode = piccolo_text(&app->strings, netplay_room_wire_mode_name(app->join.join.room.mode));
+        bool known = app->join.host[0] != '\0';
+        std::snprintf(out, out_size, known ? piccolo_text(&app->strings, Str::guest_room_title) : "%s",
+                      known ? app->join.host : piccolo_text(&app->strings, Str::guests_room));
     }
 }
 
@@ -538,6 +625,7 @@ void app_netplay_follow_players(App* app, SessionWidgetPeople* people)
 
 void app_netplay_apply(App* app, const NetplayWindowAction* action)
 {
+    bool panel = app->netplay.window.panel.on;
     guest_apply(app, &action->hosted);
     switch (action->press)
     {
@@ -566,10 +654,23 @@ void app_netplay_apply(App* app, const NetplayWindowAction* action)
         app_join_leave(app);
         break;
     case NetplayWindowPress::closed:
+        if (panel)
+        {
+            app_panel_close_all(app);   // (the panel's X: every level of it)
+            break;
+        }
         app_netplay_closed(app);
+        break;
+    case NetplayWindowPress::back:
+        ui_do_back(app);   // one step back, as B's tap
         break;
     case NetplayWindowPress::none:
         break;
+    }
+    if (panel)
+    {
+        app_panel_switch(app, action->foot);
+        app_panel_quick_page(app, action->level_tab);
     }
 }
 

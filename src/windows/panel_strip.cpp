@@ -16,6 +16,7 @@ float panel_strip_draw_tabs(const TouchUi* ui, SidePanel* panel, SidePanelFrame*
         std::snprintf(id, sizeof(id), "##level_tab%u", i);
         SidePanelItem tab;
         tab.enabled = strip->tabs[i].enabled;
+        tab.open_tab = strip->tabs[i].open;
         if (side_panel_glyph_tab(ui, panel, frame, id, frame->x + 1.0f, y, strip_width - 1.0f, tab_height,
                                  strip->tabs[i].glyph, &tab))
         {

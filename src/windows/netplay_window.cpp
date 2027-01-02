@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include "pairing.h"
+#include "netplay_text.h"
 #include "piccolo_text.h"
 #include "port_indicators.h"
 #include "retro_ui.h"
@@ -79,16 +79,6 @@ static float ping_block()
     return block < 1.0f ? 1.0f : block;
 }
 
-// Two texts with a dot between them, or the one there is.
-static void join_texts(const char* text, char* out, size_t out_size)
-{
-    size_t used = std::strlen(out);
-    if (text[0] != '\0' && used + 1 < out_size)
-    {
-        std::snprintf(out + used, out_size - used, "%s%s", used > 0 ? " · " : "", text);
-    }
-}
-
 // The next item takes the focus as the window opens or its sections change: the button that had it is gone.
 static void focus_on_entering(NetplayWindow* window)
 {
@@ -100,28 +90,6 @@ static void focus_on_entering(NetplayWindow* window)
 }
 
 // --- GAME ROOMS -------------------------------------------------------------
-
-static void filter_text(const NetplayWindow* window, const NetplayWindowState* state, char* out, size_t out_size)
-{
-    const GameRoomFilter* filter = &window->filter;
-    out[0] = '\0';
-    join_texts(filter->game.c_str(), out, out_size);
-    join_texts(filter->core.c_str(), out, out_size);
-    if (filter->by_mode)
-    {
-        join_texts(tr(state, netplay_room_wire_mode_name(filter->mode)), out, out_size);
-    }
-    if (filter->ping_ms != 0)
-    {
-        char ping[32];
-        std::snprintf(ping, sizeof(ping), tr(state, Str::rooms_ping_under), static_cast<unsigned>(filter->ping_ms));
-        join_texts(ping, out, out_size);
-    }
-    if (out[0] == '\0')
-    {
-        std::snprintf(out, out_size, "%s", tr(state, Str::rooms_all_games));
-    }
-}
 
 // GAME or CORE: `all`, then what the rooms have.
 static void draw_filter_list(const char* id, const char* all, const std::vector<std::string>* names, std::string* chosen)
@@ -155,14 +123,13 @@ static void draw_filter_mode(GameRoomFilter* filter, const NetplayWindowState* s
     {
         filter->by_mode = false;
     }
-    constexpr NetGuestNetplayMode MODES[] = {NetGuestNetplayMode::rollback, NetGuestNetplayMode::link_cable,
-                                             NetGuestNetplayMode::link};
-    for (uint32_t i = 0; i < sizeof(MODES) / sizeof(MODES[0]); i++)
+    for (uint32_t i = 0; i < NETPLAY_FILTER_MODES; i++)
     {
-        if (retro_ui_choice_item(i + 1, tr(state, netplay_room_wire_mode_name(MODES[i])), filter->by_mode && filter->mode == MODES[i]))
+        NetGuestNetplayMode mode = NETPLAY_FILTER_MODE_ORDER[i];
+        if (retro_ui_choice_item(i + 1, tr(state, netplay_room_wire_mode_name(mode)), filter->by_mode && filter->mode == mode))
         {
             filter->by_mode = true;
-            filter->mode = MODES[i];
+            filter->mode = mode;
         }
     }
     retro_ui_end_choice();
@@ -171,16 +138,14 @@ static void draw_filter_mode(GameRoomFilter* filter, const NetplayWindowState* s
 static void draw_filter_rows(NetplayWindow* window, const NetplayWindowState* state)
 {
     GameRoomFilter* filter = &window->filter;
-    game_rooms_titles(state->rooms, filter->game.empty() ? state->running_game : filter->game.c_str(), &window->titles);
-    game_rooms_cores(state->rooms, filter->core.c_str(), &window->cores);
+    netplay_filter_names(window, state);
     float column = label_column() * 2.0f;
     float indent = label_column();
     retro_ui_indent_by(indent);
     retro_ui_label(tr(state, Str::guests_game));
     retro_ui_same_line_at(column);
     draw_filter_list("filter_game", tr(state, Str::rooms_all_games), &window->titles, &filter->game);
-    bool on_ours = !filter->game.empty() && game_rooms_same_title(filter->game.c_str(), state->running_game);
-    filter->links_core = on_ours ? state->running_core : "";
+    netplay_filter_follow_game(filter, state);
     retro_ui_label(tr(state, Str::rooms_core));
     retro_ui_same_line_at(column);
     draw_filter_list("filter_core", tr(state, Str::rooms_all_cores), &window->cores, &filter->core);
@@ -194,8 +159,8 @@ static void draw_filter_rows(NetplayWindow* window, const NetplayWindowState* st
     uint32_t current = 0;
     for (uint32_t i = 0; i < GAME_ROOM_PINGS; i++)
     {
-        std::snprintf(labels[i], sizeof(labels[i]), tr(state, Str::rooms_ping_under), static_cast<unsigned>(GAME_ROOM_PING_MS[i]));
-        pings[i].label = i == 0 ? tr(state, Str::rooms_any_ping) : labels[i];
+        netplay_filter_ping_text(state, i, labels[i], sizeof(labels[i]));
+        pings[i].label = labels[i];
         current = filter->ping_ms == GAME_ROOM_PING_MS[i] ? i : current;
     }
     if (retro_ui_choice_buttons("filter_ping", pings, GAME_ROOM_PINGS, &current, retro_ui_width_left()))
@@ -208,7 +173,7 @@ static void draw_filter_rows(NetplayWindow* window, const NetplayWindowState* st
 static void draw_filter(NetplayWindow* window, const NetplayWindowState* state, NetplayWindowAction* action)
 {
     char shown[256] = {};
-    filter_text(window, state, shown, sizeof(shown));
+    netplay_filter_text(&window->filter, state, shown, sizeof(shown));
     retro_ui_label(tr(state, Str::rooms_filter));
     retro_ui_same_line_at(label_column());
     const char* refresh = tr(state, Str::rooms_refresh);
@@ -229,26 +194,6 @@ static void draw_filter(NetplayWindow* window, const NetplayWindowState* state, 
     {
         draw_filter_rows(window, state);
     }
-}
-
-static Str status_text(GameRoomStatus status)
-{
-    switch (status)
-    {
-    case GameRoomStatus::core_missing:
-        return Str::rooms_core_missing;
-    case GameRoomStatus::core_differs:
-        return Str::rooms_core_differs;
-    case GameRoomStatus::ready:
-        break;
-    }
-    return Str::rooms_ready;
-}
-
-static void room_help(const GameRoom* room, const NetplayWindowState* state, char* out, size_t out_size)
-{
-    std::snprintf(out, out_size, tr(state, Str::rooms_help), tr(state, netplay_room_wire_mode_name(room->mode)),
-                  room->core.library_name, tr(state, netplay_room_wire_mode_text(room->mode)));
 }
 
 // PING: the bars and the milliseconds, as tall as the row's text; nothing until it's measured.
@@ -314,24 +259,7 @@ static void draw_room_group(NetplayWindow* window, const NetplayWindowState* sta
                             NetplayWindowAction* action)
 {
     bool public_rooms = place == GameRoomPlace::beacon;
-    Str why = Str::rooms_local_none;
-    if (public_rooms)
-    {
-        why = Str::rooms_public_none;
-        if (!state->internet)
-        {
-            why = Str::rooms_public_off;
-        }
-        else if (state->public_failed)
-        {
-            why = Str::rooms_public_failed;
-        }
-        else if (!state->public_loaded)
-        {
-            why = Str::rooms_public_looking;
-        }
-    }
-    retro_ui_dim_text(tr(state, public_rooms ? Str::rooms_public : Str::rooms_local), nullptr);
+    retro_ui_dim_text(tr(state, netplay_rooms_group_name(place)), nullptr);
     float padding = std::floor(retro_ui_font_size() * 0.25f);
     uint32_t shown = 0;
     if (retro_ui_begin_table_part(public_rooms ? "rooms_public" : "rooms_local", columns->list, columns->count, padding))
@@ -361,7 +289,7 @@ static void draw_room_group(NetplayWindow* window, const NetplayWindowState* sta
                 }
             }
             char text[768] = {};
-            room_help(room, state, text, sizeof(text));
+            netplay_rooms_help(room, state, text, sizeof(text));
             retro_ui_item_tooltip(text);
             retro_ui_table_cell(room->game.name[0] != '\0' ? room->game.name : "?");
             if (columns->all)
@@ -375,14 +303,14 @@ static void draw_room_group(NetplayWindow* window, const NetplayWindowState* sta
                 retro_ui_table_next_cell();
                 draw_room_ping(room, state);
             }
-            retro_ui_table_cell(game_room_open(room) ? tr(state, status_text(room->status)) : "");
+            retro_ui_table_cell(game_room_open(room) ? tr(state, netplay_rooms_status_name(room->status)) : "");
             retro_ui_end_dim();
         }
         retro_ui_end_table();
     }
     if (shown == 0)
     {
-        retro_ui_dim_text("--", tr(state, why));
+        retro_ui_dim_text("--", tr(state, netplay_rooms_group_empty(state, place)));
     }
 }
 
@@ -414,7 +342,7 @@ static void draw_rooms(NetplayWindow* window, const NetplayWindowState* state, N
     {
         if (!state->rooms_offered)
         {
-            retro_ui_text_wrapped(tr(state, state->browser ? Str::rooms_browser : Str::rooms_off));
+            retro_ui_text_wrapped(tr(state, netplay_rooms_not_offered(state)));
         }
         else
         {
@@ -430,7 +358,7 @@ static void draw_rooms(NetplayWindow* window, const NetplayWindowState* state, N
     char help[768] = {};
     if (may_join)
     {
-        room_help(&window->pick, state, help, sizeof(help));
+        netplay_rooms_help(&window->pick, state, help, sizeof(help));
     }
     RetroUiRowButton join;
     join.id = "rooms_join";
@@ -532,30 +460,17 @@ static void draw_host_game(NetplayWindow* window, const NetplayWindowState* stat
     }
     draw_private_public(state, action);
     // ENABLE NETWORK or ENABLE INTERNET DISCOVERY takes the button's place while the room needs it.
-    NetplayRoomPress press = netplay_room_enable(session, &state->room);
-    const char* blocked = netplay_room_create_blocked(session, &state->room);
+    NetplayCreateButton shown;
+    netplay_create_button(state, &shown);
     RetroUiRowButton create;
     create.id = "host_create";
-    create.label = tr(state, Str::guests_make);
-    create.enabled = blocked == nullptr || press != NetplayRoomPress::none;
-    const char* enable_help = netplay_room_enable_help(session, &state->room);
-    create.help = enable_help != nullptr ? enable_help : netplay_room_create_help(session, &state->room);
-    if (press == NetplayRoomPress::enable_network)
-    {
-        create.label = tr(state, Str::net_enable_network);
-    }
-    else if (press == NetplayRoomPress::enable_internet)
-    {
-        create.label = tr(state, Str::net_enable_internet);
-    }
-    else
-    {
-        press = NetplayRoomPress::create;
-    }
+    create.label = shown.label;
+    create.enabled = shown.enabled;
+    create.help = shown.help;
     focus_on_entering(window);   // (no room above took it)
     if (retro_ui_equal_buttons(&create, 1, 0.0f) == 0)
     {
-        action->hosted.press = press;
+        action->hosted.press = shown.press;
     }
 }
 
@@ -661,10 +576,11 @@ static void kick_or_ban(const NetplayRoomGuest* guest, uint32_t peer, int32_t pr
     netplay_room_action_guest(&action->hosted, pressed == 1, peer, guest->key);
 }
 
-static void draw_guest(const NetplayWindowState* state, uint32_t peer, const char* seat, const char* doing,
-                       NetplayWindowAction* action)
+static void draw_guest(const NetplayWindowState* state, uint32_t peer, const char* seat, NetplayWindowAction* action)
 {
     const NetplayRoomGuest* guest = &state->room.guests[peer];
+    char doing[64] = {};
+    netplay_guest_text(state, guest, doing, sizeof(doing));
     SeatRow row;
     row.id = peer;
     row.seat = seat;
@@ -687,11 +603,7 @@ static void draw_ask(const NetplayWindowState* state, const NetplayRoomAsk* ask,
 {
     char doing[256] = {};
     char help[256] = {};
-    std::snprintf(doing, sizeof(doing), "%s", tr(state, Str::guests_ask_wants));
-    if (ask->game[0] != '\0')
-    {
-        std::snprintf(doing, sizeof(doing), tr(state, Str::guests_ask_joins_with), ask->game);
-    }
+    netplay_ask_text(state, ask, doing, sizeof(doing));
     std::snprintf(help, sizeof(help), tr(state, Str::guests_ask_accept_tip), ask->name);
     SeatRow row;
     row.id = NET_MAX_PEERS + ask->peer;   // apart from the guests' rows
@@ -711,18 +623,6 @@ static void draw_ask(const NetplayWindowState* state, const NetplayRoomAsk* ask,
     {
         netplay_room_action_answer(&action->hosted, pressed == 0, ask->peer, ask->key);
     }
-}
-
-static uint32_t guest_in_seat(const NetplayRoomState* room, uint32_t seat)
-{
-    for (uint32_t peer = 0; peer < NET_MAX_PEERS; peer++)
-    {
-        if (room->guests[peer].present && room->guests[peer].netplay_seat == seat)
-        {
-            return peer;
-        }
-    }
-    return NET_MAX_PEERS;
 }
 
 // This device's own row in the room it hosts, with the name its guests see.
@@ -749,11 +649,10 @@ static void draw_host_seats(const NetplayWindowState* state, NetplayWindowAction
     for (uint32_t i = 1; i <= room->room_seats; i++)
     {
         netplay_room_seat_name(room, i, seat, sizeof(seat));
-        uint32_t peer = guest_in_seat(room, i);
+        uint32_t peer = netplay_guest_in_seat(room, i);
         if (peer < NET_MAX_PEERS)
         {
-            bool ready = room->guests[peer].netplay_ready;
-            draw_guest(state, peer, seat, tr(state, ready ? Str::guests_link_playing : Str::guests_link_picking), action);
+            draw_guest(state, peer, seat, action);
             continue;
         }
         if (asked < room->ask_count)
@@ -785,11 +684,9 @@ static void draw_stream_guests(const NetplayWindowState* state, NetplayWindowAct
             continue;
         }
         shown++;
-        char port[64] = {};
-        std::snprintf(port, sizeof(port), "%s %d", tr(state, Str::guests_player_port), static_cast<int>(guest->port + 1));
         char number[16] = {};
         std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(shown));
-        draw_guest(state, peer, number, guest->port != INPUT_NO_PORT ? port : tr(state, Str::guests_watch), action);
+        draw_guest(state, peer, number, action);
     }
     for (uint32_t i = 0; i < state->room.ask_count; i++)
     {
@@ -839,16 +736,17 @@ static void draw_our_room(NetplayWindow* window, const NetplayWindowState* state
     }
     retro_ui_end_list();
     bool has_link = netplay_room_has_link(session);
-    const char* link_help = netplay_room_link_help(session, &state->room);
+    NetplayLinkButton link;
+    netplay_link_button(state, &link);
     RetroUiRowButton buttons[3];
     buttons[0].id = "room_copy";
-    buttons[0].label = tr(state, state->room.can_share ? Str::guests_share_link : Str::guests_copy_link);
-    buttons[0].enabled = has_link && (state->room.can_share || state->room.clipboard);
-    buttons[0].help = link_help;
+    buttons[0].label = link.label;
+    buttons[0].enabled = link.enabled;
+    buttons[0].help = link.help;
     buttons[1].id = "room_qr";
     buttons[1].label = tr(state, Str::guests_show_qr);
     buttons[1].enabled = has_link;
-    buttons[1].help = has_link ? tr(state, Str::guests_show_qr_help) : link_help;
+    buttons[1].help = has_link ? tr(state, Str::guests_show_qr_help) : link.help;
     buttons[2].id = "room_close";
     buttons[2].label = tr(state, Str::guests_end);
     buttons[2].help = tr(state, Str::guests_end_help);
@@ -856,8 +754,7 @@ static void draw_our_room(NetplayWindow* window, const NetplayWindowState* state
     int32_t pressed = retro_ui_fitting_buttons(buttons, 3);
     if (pressed == 0)
     {
-        action->hosted.share_link = state->room.can_share;
-        action->hosted.copy_link = !state->room.can_share;
+        netplay_link_pressed(state, &action->hosted);
     }
     else if (pressed == 1)
     {
@@ -869,18 +766,6 @@ static void draw_our_room(NetplayWindow* window, const NetplayWindowState* state
     }
 }
 
-static const NetGuestPlayer* player_in_seat(const NetGuestPlayers* players, uint32_t seat)
-{
-    for (uint32_t i = 0; i < players->count; i++)
-    {
-        if (players->players[i].seat == seat)
-        {
-            return &players->players[i];
-        }
-    }
-    return nullptr;
-}
-
 static void draw_their_seats(const NetplayWindowState* state)
 {
     const NetplayGuestState* guest = &state->guest;
@@ -888,52 +773,26 @@ static void draw_their_seats(const NetplayWindowState* state)
     {
         char seat[64] = {};
         netplay_room_seat_name(&state->room, i, seat, sizeof(seat));
-        const NetGuestPlayer* player = player_in_seat(&guest->players, i);
+        NetplayTheirSeat shown;
+        netplay_their_seat(state, i, &shown);
         SeatRow row;
         row.id = i;
         row.seat = seat;
-        if (i == 0)
-        {
-            row.name = guest->host;
-            row.doing = tr(state, Str::guests_host);
-            row.lit = true;
-            row.has_ping = true;
-            row.ping_known = guest->ping_known;
-            row.ping_ms = guest->round_trip_ms;
-        }
-        else if (i == guest->seat)
-        {
-            // Ours, as the host's own row; lit once the host let our core in and the game plays.
-            row.name = player != nullptr && player->name[0] != '\0' ? player->name : state->room.our_name;
-            row.doing = tr(state, Str::guests_this_device);
-            row.lit = player != nullptr && player->ready;
-        }
-        else if (player != nullptr)
-        {
-            row.name = player->name;
-            row.doing = tr(state, player->ready ? Str::guests_link_playing : Str::guests_link_picking);
-            row.lit = player->ready;
-        }
+        row.name = shown.name;
+        row.doing = shown.doing;
+        row.lit = shown.lit;
+        row.has_ping = shown.has_ping;
+        row.ping_known = guest->ping_known;
+        row.ping_ms = guest->round_trip_ms;
         draw_seat(state, &row);
     }
-}
-
-// "LIVING ROOM'S ROOM", or `unknown` until the host's name is known.
-static void host_title(const NetplayWindowState* state, Str format, Str unknown, const char* host, char* out, size_t out_size)
-{
-    if (host[0] == '\0')
-    {
-        std::snprintf(out, out_size, "%s", tr(state, unknown));
-        return;
-    }
-    std::snprintf(out, out_size, tr(state, format), host);
 }
 
 static void draw_their_room(NetplayWindow* window, const NetplayWindowState* state, NetplayWindowAction* action)
 {
     const NetplayGuestState* guest = &state->guest;
     char title[128] = {};
-    host_title(state, Str::guest_room_title, Str::guests_room, guest->host, title, sizeof(title));
+    netplay_host_title(state, Str::guest_room_title, Str::guests_room, guest->host, title, sizeof(title));
     if (!retro_ui_section_header("netplay_their_room", title, true))
     {
         return;
@@ -957,274 +816,57 @@ static void draw_their_room(NetplayWindow* window, const NetplayWindowState* sta
 
 // --- JOINING ----------------------------------------------------------------
 
-// The button that goes on with the join, in turn: the core's, SELECT GAME (and
-// the HOST'S GAME's), JOIN ROOM. It takes the focus when it changes, so one button does it all.
-constexpr uint32_t JOIN_FOCUS_NONE = 0;
-constexpr uint32_t JOIN_FOCUS_CORE = 1;
-constexpr uint32_t JOIN_FOCUS_GAME = 2;
-constexpr uint32_t JOIN_FOCUS_JOIN = 3;
-constexpr uint32_t JOIN_FOCUS_HOST_GAME = 4;
-
-static bool core_has_button(NetplayCoreStep step)
-{
-    return step == NetplayCoreStep::missing || step == NetplayCoreStep::outdated || step == NetplayCoreStep::failed;
-}
-
-static uint32_t join_focus(const NetplayJoinState* join)
-{
-    if (join->may_join)
-    {
-        return JOIN_FOCUS_JOIN;
-    }
-    if (join->room_known && core_has_button(join->core))
-    {
-        return JOIN_FOCUS_CORE;
-    }
-    if (join->room_known && !join->asking && join->may_pick && join->game[0] == '\0')
-    {
-        return JOIN_FOCUS_GAME;
-    }
-    if (join->room_known && !join->asking && join->may_pick && join->host_game == NetplayHostGame::missing)
-    {
-        return JOIN_FOCUS_HOST_GAME;
-    }
-    return JOIN_FOCUS_NONE;
-}
-
-struct StepRow
-{
-    uint32_t    number = 0;
-    const char* title = "";
-    const char* text = "";
-    bool        done = false;
-    float       progress = -1.0f;          // 0..1: a bar under it
-    const char* button = nullptr;          // nullptr: none
-    bool        button_enabled = true;
-    const char* button_help = "";
-    bool        focus = false;             // the button takes it
-};
-
-static bool draw_step(const StepRow* row)
+static void draw_step(const NetplayJoinStep* step, bool focus, NetplayWindowAction* action)
 {
     float font = retro_ui_font_size();
     float button_at = retro_ui_right_edge();
-    if (row->button != nullptr)
+    if (step->button != nullptr)
     {
-        button_at -= retro_ui_button_width(row->button);
+        button_at -= retro_ui_button_width(step->button);
     }
-    bool pressed = false;
-    retro_ui_push_index(row->number);
+    retro_ui_push_index(step->number);
     char number[16] = {};
-    std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(row->number));
+    std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(step->number));
     retro_ui_label(number);
     retro_ui_same_line();
-    retro_ui_activity_led(row->done);
-    retro_ui_label(row->title);
-    if (row->button != nullptr)
+    retro_ui_activity_led(step->done);
+    retro_ui_label(step->title);
+    if (step->button != nullptr)
     {
         retro_ui_same_line_at(button_at);
-        retro_ui_begin_disabled(!row->button_enabled);
-        if (row->focus)
+        retro_ui_begin_disabled(!step->button_enabled);
+        if (focus)
         {
             retro_ui_focus_next();
         }
-        pressed = retro_ui_id_button("step_button", row->button);
-        retro_ui_disabled_item_tooltip(row->button_help);
+        if (retro_ui_id_button("step_button", step->button))
+        {
+            action->press = step->press;
+        }
+        retro_ui_disabled_item_tooltip(step->button_help);
         retro_ui_end_disabled();
     }
     float indent = std::floor(font * 3.0f);
     retro_ui_indent_by(indent);
-    if (row->done)
+    if (step->done)
     {
-        retro_ui_text_wrapped(row->text);
+        retro_ui_text_wrapped(step->text);
     }
     else
     {
-        retro_ui_text_wrapped_colored(retro_ui_palette()->text_disabled, row->text);
+        retro_ui_text_wrapped_colored(retro_ui_palette()->text_disabled, step->text);
     }
-    if (row->progress >= 0.0f)
+    if (step->progress >= 0.0f)
     {
-        retro_ui_progress_bar(row->progress);
+        retro_ui_progress_bar(step->progress);
     }
     retro_ui_unindent_by(indent);
     retro_ui_spacing();
     retro_ui_pop_id();
-    return pressed;
-}
-
-static Str core_step_text(NetplayCoreStep step)
-{
-    switch (step)
+    if (step->note != nullptr)
     {
-    case NetplayCoreStep::checking:
-        return Str::join_core_checking;
-    case NetplayCoreStep::ready:
-        return Str::join_core_ready;
-    case NetplayCoreStep::unverified:
-        return Str::join_core_unverified;
-    case NetplayCoreStep::missing:
-        return Str::join_core_missing;
-    case NetplayCoreStep::different:
-        return Str::join_core_different;
-    case NetplayCoreStep::outdated:
-        return Str::join_core_outdated;
-    case NetplayCoreStep::host_outdated:
-        return Str::join_core_host_outdated;
-    case NetplayCoreStep::not_offered:
-        return Str::join_core_not_offered;
-    case NetplayCoreStep::running:
-        return Str::join_core_running;
-    case NetplayCoreStep::downloading:   // (its own words, with how much)
-    case NetplayCoreStep::failed:
-        break;
-    }
-    return Str::join_core_failed;
-}
-
-static void draw_core_step(const NetplayWindowState* state, bool focus, NetplayWindowAction* action)
-{
-    const NetplayJoinState* join = &state->join;
-    const char* name = join->room.core.library_name;
-    char text[256] = {};
-    StepRow row;
-    row.number = 1;
-    row.title = tr(state, Str::join_core);
-    row.text = text;
-    bool downloads = join->core == NetplayCoreStep::downloading;
-    row.done = join->core == NetplayCoreStep::ready || join->core == NetplayCoreStep::unverified ||
-               (join->core_here && !downloads);
-    row.button_help = tr(state, Str::join_core_help);
-    // The browser's page has its own core and no other.
-    bool other_page = state->browser && join->core == NetplayCoreStep::not_offered;
-    std::snprintf(text, sizeof(text), tr(state, other_page ? Str::join_core_other_page : core_step_text(join->core)), name);
-    if (downloads)
-    {
-        std::snprintf(text, sizeof(text), tr(state, join->core_here ? Str::join_core_updating : Str::join_core_installing), name,
-                      static_cast<int>(join->progress * 100.0f));
-        row.progress = join->progress;
-    }
-    row.focus = focus;
-    if (core_has_button(join->core))
-    {
-        row.button = tr(state, join->core_here ? Str::cores_update : Str::cores_install);
-    }
-    if (draw_step(&row))
-    {
-        action->press = NetplayWindowPress::get_core;
-    }
-    if (join->core == NetplayCoreStep::unverified)
-    {
-        retro_ui_dim_text_wrapped_at(tr(state, Str::join_core_unverified_help), 0.0f);
-    }
-    else if (join->core_here && !downloads)
-    {
-        retro_ui_dim_text_wrapped_at(tr(state, Str::join_core_different_help), 0.0f);
-    }
-}
-
-static void draw_game_step(const NetplayWindowState* state, bool focus, NetplayWindowAction* action)
-{
-    const NetplayJoinState* join = &state->join;
-    bool rollback = join->room.mode == NetGuestNetplayMode::rollback;
-    char text[256] = {};
-    std::snprintf(text, sizeof(text), "%s", tr(state, Str::join_game_select));
-    if (join->game[0] != '\0')
-    {
-        std::snprintf(text, sizeof(text), "%s", join->game);
-    }
-    else if (join->other_game)
-    {
-        std::snprintf(text, sizeof(text), tr(state, Str::join_game_other), join->room.game.name);
-    }
-    else if (join->room.game.name[0] != '\0')
-    {
-        std::snprintf(text, sizeof(text), tr(state, rollback ? Str::join_game_same : Str::join_game_links), join->room.game.name);
-    }
-    StepRow row;
-    row.number = 2;
-    row.title = tr(state, Str::guests_game);
-    row.text = text;
-    row.done = join->game[0] != '\0';
-    row.focus = focus;
-    if (!join->asking)
-    {
-        row.button = tr(state, Str::join_pick);
-        row.button_enabled = join->may_pick;
-        Str pick_help = rollback ? Str::join_pick_rollback_help : Str::join_pick_help;
-        row.button_help = tr(state, join->may_pick ? pick_help : Str::join_pick_blocked);
-    }
-    if (draw_step(&row))
-    {
-        action->press = NetplayWindowPress::pick_game;
-    }
-}
-
-// LINK CABLE: the host's game, which this device runs too. It is looked for
-// among this device's games; a button only when it wasn't found.
-static void draw_host_game_step(const NetplayWindowState* state, bool focus, NetplayWindowAction* action)
-{
-    const NetplayJoinState* join = &state->join;
-    Str text = Str::join_host_game_looking;
-    if (join->host_game == NetplayHostGame::here)
-    {
-        text = Str::join_host_game_here;
-    }
-    else if (join->host_game == NetplayHostGame::core_first)
-    {
-        text = Str::join_pick_blocked;
-    }
-    else if (join->host_game == NetplayHostGame::missing)
-    {
-        text = join->other_host_game ? Str::join_game_other : Str::join_host_game_missing;
-    }
-    char line[256] = {};
-    std::snprintf(line, sizeof(line), tr(state, text), join->room.game.name);
-    StepRow row;
-    row.number = 3;
-    row.title = tr(state, Str::join_host_game);
-    row.text = line;
-    row.done = join->host_game == NetplayHostGame::here;
-    row.focus = focus;
-    if (join->host_game == NetplayHostGame::missing && !join->asking)
-    {
-        row.button = tr(state, Str::join_pick);
-        row.button_enabled = join->may_pick;
-        row.button_help = tr(state, join->may_pick ? Str::join_host_game_help : Str::join_pick_blocked);
-    }
-    if (draw_step(&row))
-    {
-        action->press = NetplayWindowPress::pick_host_game;
-    }
-    retro_ui_dim_text_wrapped_at(tr(state, Str::join_cable_save), 0.0f);
-    retro_ui_spacing();
-}
-
-// What the join waits for, or why the last ask didn't work; "" when there's nothing to say.
-static void joining_line(const NetplayWindowState* state, char* out, size_t out_size)
-{
-    const NetplayJoinState* join = &state->join;
-    const char* host = join->host[0] != '\0' ? join->host : tr(state, Str::guests_host);
-    out[0] = '\0';
-    if (join->step == LinkJoinStep::connecting && join->asking)
-    {
-        std::snprintf(out, out_size, tr(state, Str::join_waiting), host, static_cast<unsigned>(join->seconds_left));
-    }
-    else if (join->step == LinkJoinStep::connecting || join->step == LinkJoinStep::waiting_room)
-    {
-        std::snprintf(out, out_size, "%s", tr(state, Str::join_connecting));
-    }
-    else if (join->step == LinkJoinStep::starting)
-    {
-        std::snprintf(out, out_size, "%s", tr(state, Str::join_starting));
-    }
-    else if (join->refusal == NetClientRefusal::guest_refused)
-    {
-        Str text = join->again_seconds > 0 ? Str::join_refused_wait : Str::join_refused;
-        std::snprintf(out, out_size, tr(state, text), host, static_cast<unsigned>(join->again_seconds));
-    }
-    else if (join->refusal != NetClientRefusal::none)
-    {
-        std::snprintf(out, out_size, "%s", tr(state, pairing_refusal_text(join->refusal)));
+        retro_ui_dim_text_wrapped_at(step->note, 0.0f);
+        retro_ui_spacing();
     }
 }
 
@@ -1232,58 +874,33 @@ static void draw_joining(NetplayWindow* window, const NetplayWindowState* state,
 {
     const NetplayJoinState* join = &state->join;
     char title[128] = {};
-    host_title(state, Str::join_title, Str::join_title_unknown, join->host, title, sizeof(title));
+    netplay_host_title(state, Str::join_title, Str::join_title_unknown, join->host, title, sizeof(title));
     char side[384] = {};
-    if (join->room_known)
-    {
-        join_texts(join->room.game.name, side, sizeof(side));
-        join_texts(tr(state, netplay_room_wire_mode_name(join->room.mode)), side, sizeof(side));
-    }
-    if (join->seats_free > 0)
-    {
-        char seats[64] = {};
-        std::snprintf(seats, sizeof(seats), tr(state, Str::join_seats_free), static_cast<unsigned>(join->seats_free));
-        join_texts(join->seats_free == 1 ? tr(state, Str::join_seat_free) : seats, side, sizeof(side));
-    }
+    netplay_joining_room(state, side, sizeof(side));
     if (!retro_ui_section_header_side("netplay_joining", title, side, true))
     {
         return;
     }
-    uint32_t target = join_focus(join);
-    uint32_t takes = window->entering || target != window->join_focus ? target : JOIN_FOCUS_NONE;   // (only as it changes)
+    NetplayJoinFocus target = netplay_join_focus(join);
+    bool moves = window->entering || target != window->join_focus;   // (only as it changes)
+    NetplayJoinFocus takes = moves ? target : NetplayJoinFocus::none;
     window->join_focus = target;
     window->entering = false;
-    if (join->room_known)
+    NetplayJoinStep steps[NETPLAY_JOIN_STEPS];
+    uint32_t count = netplay_join_steps(state, steps);
+    for (uint32_t i = 0; i < count; i++)
     {
-        draw_core_step(state, takes == JOIN_FOCUS_CORE, action);
-        draw_game_step(state, takes == JOIN_FOCUS_GAME, action);
-        if (join->host_game != NetplayHostGame::not_needed)
-        {
-            draw_host_game_step(state, takes == JOIN_FOCUS_HOST_GAME, action);
-        }
+        draw_step(&steps[i], takes != NetplayJoinFocus::none && takes == steps[i].focus, action);
     }
     char line[256] = {};
-    joining_line(state, line, sizeof(line));
+    netplay_joining_line(state, line, sizeof(line));
     if (line[0] != '\0')
     {
         retro_ui_text_wrapped(line);
         retro_ui_spacing();
     }
     char help[256] = {};
-    bool cable = join->host_game != NetplayHostGame::not_needed;
-    std::snprintf(help, sizeof(help), "%s", tr(state, cable ? Str::join_cable_blocked : Str::join_join_blocked));
-    if (line[0] != '\0')
-    {
-        std::snprintf(help, sizeof(help), "%s", line);
-    }
-    else if (join->may_join && join->step == LinkJoinStep::preparing)
-    {
-        std::snprintf(help, sizeof(help), tr(state, Str::join_ask_help), join->host[0] != '\0' ? join->host : tr(state, Str::guests_host));
-    }
-    else if (join->may_join)
-    {
-        std::snprintf(help, sizeof(help), "%s", tr(state, Str::join_join_help));
-    }
+    netplay_join_help(state, help, sizeof(help));
     RetroUiRowButton buttons[2];
     buttons[0].id = "join_join";
     buttons[0].label = tr(state, Str::rooms_join);
@@ -1292,7 +909,7 @@ static void draw_joining(NetplayWindow* window, const NetplayWindowState* state,
     buttons[1].id = "join_cancel";
     buttons[1].label = tr(state, Str::join_cancel);
     buttons[1].help = tr(state, Str::join_cancel_help);
-    if (takes == JOIN_FOCUS_JOIN)
+    if (takes == NetplayJoinFocus::join)
     {
         retro_ui_focus_next();
     }

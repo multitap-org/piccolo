@@ -244,6 +244,9 @@ set(PICCOLO_SOURCES
     src/windows/load_game_rules.cpp
     src/windows/netplay_room.cpp
     src/windows/netplay_room_text.cpp
+    src/windows/netplay_pages.cpp
+    src/windows/netplay_text.cpp
+    src/windows/netplay_panel.cpp
     src/windows/netplay_window.cpp
     src/windows/adjust_panel.cpp
     src/windows/image_window.cpp
@@ -1011,6 +1014,21 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(quick_menu_pages SOURCES tests/quick_menu_pages_test.cpp src/widgets/quick_menu_pages.cpp
                      LIBS piccolo_logic retroui frontend_net frontend_libretro
                      PASS "quick menu pages: all checks passed")
+
+    # NETPLAY's pages in the one panel: where BACK goes and the page that fits what this device does, no GUI;
+    # and drawn, driven by keys, with ImGui but no window or GPU.
+    piccolo_add_test(netplay_pages SOURCES tests/netplay_pages_test.cpp src/windows/netplay_pages.cpp
+                     LIBS piccolo_logic retroui frontend_net frontend_common
+                     PASS "netplay pages: all checks passed")
+    piccolo_add_test(netplay_panel
+                     SOURCES tests/netplay_panel_test.cpp deps/common/retroui/tests/headless_imgui.cpp
+                             src/windows/netplay_panel.cpp src/windows/netplay_pages.cpp src/windows/netplay_text.cpp
+                             src/windows/netplay_room_text.cpp src/windows/panel_strip.cpp src/widgets/qr_view.cpp
+                             src/net/pairing.cpp src/net/device_pick.cpp src/net/game_rooms.cpp src/net/link_join.cpp
+                             src/net/guest_session.cpp src/net/guest_card.cpp
+                     LIBS piccolo_logic retroui frontend_net frontend_common multitap_dep_qrcodegen SDL3::SDL3
+                     PASS "netplay panel: all checks passed")
+    target_include_directories(piccolo_netplay_panel_test PRIVATE deps/common/retroui/tests)
 
     # ENABLE NETWORK / ENABLE INTERNET DISCOVERY: on for this run only, the setting never written.
     piccolo_add_test(session_switch SOURCES tests/session_switch_test.cpp src/net/session_switch.cpp
