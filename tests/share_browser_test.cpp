@@ -313,6 +313,12 @@ static void check_remote()
     roots.push_back(make_entry(NetShareKind::games, "ROMS", 0, 0));
     roots.push_back(make_entry(NetShareKind::saves, "SAVES", 0, 0));
     roots.push_back(make_entry(NetShareKind::states, "STATES", 0, 0));
+    // LOAD GAME took the connection and that listing with it: asked again, once.
+    std::string asked_again = "x";
+    share_browser_ask_again(&browser);
+    check(share_browser_remote_wants_list(&browser, true, &asked_again) && asked_again.empty() &&
+              !share_browser_remote_wants_list(&browser, true, &asked_again),
+          "a listing somebody else took is asked again");
     share_browser_set_remote_list(&browser, "", NetShareStatus::ok, &roots);
     check(!browser.remote_asked && !browser.remote.waiting && browser.remote.entries.size() == 3 &&
               browser.remote_roots.size() == 3 && browser.same_stale,

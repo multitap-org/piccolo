@@ -4,7 +4,6 @@
 
 #include "app.h"
 
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -81,23 +80,13 @@ void app_load_pressed(App* app)
 }
 
 // Its core asked, the last one used first; or just started when there's only one.
-static void load_with(App* app, const std::string& content)
+static void load_with(App* app, const std::string& content, const std::vector<int32_t>* cores)
 {
     AppLoad* load = &app->load;
-    for (size_t i = 1; i < load->cores.size(); i++)
-    {
-        char path[LIBRETRO_PATH_MAX] = {};
-        if (core_catalog_path(&app->game.catalog, &app->game.catalog.entries[load->cores[i]], path, sizeof(path)) &&
-            std::strcmp(path, app->files.last_core) == 0)
-        {
-            int32_t last = load->cores[i];
-            load->cores.erase(load->cores.begin() + static_cast<std::ptrdiff_t>(i));
-            load->cores.insert(load->cores.begin(), last);
-        }
-    }
+    load_game_core_choices(&app->game.catalog, cores, app->files.last_core, &load->cores);
     load->content = content;
     load->selected = 0;
-    load->core_open = true;
+    load->core_open = !load->cores.empty();
     if (load->cores.size() == 1)
     {
         LoadCoreWindowAction only;
@@ -130,12 +119,12 @@ static void open_inside(App* app, const char* content_path, const char* archive_
 // comes first: app_devices_bring_archive calls this again with its copy).
 void app_load_content(App* app, const char* content_path, const char* archive_file)
 {
-    AppLoad* load = &app->load;
+    std::vector<int32_t> cores;
     const CoreCatalog* catalog = &app->game.catalog;
     if (archive_format(content_path) == ArchiveFormat::none)
     {
-        load_game_cores_for(catalog, content_path, &load->cores);
-        load_with(app, content_path);
+        load_game_cores_for(catalog, content_path, &cores);
+        load_with(app, content_path, &cores);
         return;
     }
     if (archive_file[0] == '\0')
@@ -148,23 +137,22 @@ void app_load_content(App* app, const char* content_path, const char* archive_fi
     archive_list(archive_file, &entries);   // (a failure is logged: nothing inside)
     if (load_game_archive_files(catalog, &entries, &single) == 1)
     {
-        load_game_cores_for(catalog, single.c_str(), &load->cores);
-        load_with(app, std::string(content_path) + "#" + single);
+        load_game_cores_for(catalog, single.c_str(), &cores);
+        load_with(app, std::string(content_path) + "#" + single, &cores);
         return;
     }
-    load_game_archive_cores(catalog, content_path, &load->cores);
-    if (load->cores.empty())
+    load_game_archive_cores(catalog, content_path, &cores);
+    if (cores.empty())
     {
         open_inside(app, content_path, archive_file);
         return;
     }
-    load_with(app, content_path);
+    load_with(app, content_path, &cores);
 }
 
 void app_load_core_state(const App* app, LoadCoreWindowState* state)
 {
     state->strings = &app->strings;
-    state->catalog = &app->game.catalog;
     state->cores = &app->load.cores;
     state->selected = app->load.selected;
     size_t name = app->load.content.find_last_of("/\\#");
@@ -178,12 +166,9 @@ void app_load_core_apply(App* app, const LoadCoreWindowAction* action)
     {
         load->selected = action->selected;
     }
-    char core[LIBRETRO_PATH_MAX] = {};
-    if (action->load && static_cast<size_t>(load->selected) < load->cores.size() &&
-        core_catalog_path(&app->game.catalog, &app->game.catalog.entries[load->cores[static_cast<size_t>(load->selected)]], core,
-                          sizeof(core)))
+    if (action->load && static_cast<size_t>(load->selected) < load->cores.size())
     {
-        request_start(app, core, load->content.c_str());
+        request_start(app, load->cores[static_cast<size_t>(load->selected)].path.c_str(), load->content.c_str());
     }
     if (action->load || action->cancel)
     {

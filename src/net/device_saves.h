@@ -27,7 +27,10 @@ struct DeviceSavesGame
 
 // The folder `game`'s saves and states go in, inside the ordinary ones: "" or a
 // name of its own. Remembered in the file at `path`, so it is always the same.
-std::string device_saves_folder(const char* path, const DeviceSavesGame* game);
+// False when that file is there but can't be read, or a game new to it can't
+// be written: no folder is guessed then (it could be another game's, and its
+// save would be written over), and the file stays as it is.
+bool device_saves_folder(const char* path, const DeviceSavesGame* game, std::string* folder);
 
 // Is the file `name` a save of `game`, and not of "game 2" nor a savestate?
 // `end` (may be nullptr) is what comes after the game's name (".srm", ".rtc",

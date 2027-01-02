@@ -15,10 +15,8 @@ static void draw_cores(const LoadCoreWindowState* state, LoadCoreWindowAction* a
     retro_ui_begin_list("cores", 0.0f, retro_ui_list_height(count < CORES_SHOWN ? count : CORES_SHOWN));
     for (uint32_t i = 0; i < count; i++)
     {
-        const LibretroCoreInfo* info = &state->catalog->entries[(*state->cores)[i]].info;
-        char label[LIBRETRO_INFO_TEXT_MAX * 2 + 8] = {};
-        std::snprintf(label, sizeof(label), "%s %s", info->name, info->version);
-        RetroUiClick click = retro_ui_list_item_click(i, label, static_cast<int32_t>(i) == state->selected);
+        std::string label = (*state->cores)[i].name + " " + (*state->cores)[i].version;
+        RetroUiClick click = retro_ui_list_item_click(i, label.c_str(), static_cast<int32_t>(i) == state->selected);
         if (click != RetroUiClick::none)
         {
             action->selected = static_cast<int32_t>(i);

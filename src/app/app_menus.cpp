@@ -27,6 +27,7 @@
 #include "pixel_font_imgui.h"
 #include "settings_window.h"
 
+#include "app_devices.h"
 #include "app_files.h"
 #include "app_game.h"
 #include "app_screenshots.h"
@@ -308,7 +309,7 @@ void refresh_recent_labels(App* app)
 
 void remember_recent(App* app, const char* core_path, const char* content_path)
 {
-    const char* device = device_address_is(content_path) ? app->devices.device_name.c_str() : "";
+    const char* device = device_address_is(content_path) ? app->devices.here_device_name.c_str() : "";
     recent_games_add(&app->menus.recent, core_path, content_path, device);
     // recent.cfg unreadable at start: the list is empty, saving it would replace the user's.
     if (!app->menus.recent_path.empty() && !app->files.recent_unreadable)
@@ -354,12 +355,13 @@ void handle_menu_action(App* app, MenuAction action)
             core_catalog_scan(&app->game.catalog, game_running(app) ? app->session.host : nullptr);
             std::vector<std::string> game_folders;
             piccolo_settings_game_folders(&app->settings, &game_folders);
-            file_picker_open(&app->settings_state.picker, &app->game.catalog, app->files.last_folder, app->files.last_core, &game_folders);
+            std::string folder = app_devices_open_folder(app, app->files.last_folder);
+            file_picker_open(&app->settings_state.picker, &app->game.catalog, folder.c_str(), app->files.last_core, &game_folders);
             if (app->phone_ui)
             {
                 file_picker_on_page(&app->settings_state.picker);
             }
-            file_picker_offer_devices(&app->settings_state.picker, app->files.last_folder);
+            file_picker_offer_devices(&app->settings_state.picker, folder.c_str());
             break;
         }
         case MenuAction::resume:

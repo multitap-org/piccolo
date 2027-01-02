@@ -18,7 +18,7 @@ struct AppLoad
 {
     bool                 core_open = false;   // the CORE window
     std::string          content;             // what it starts
-    std::vector<int32_t> cores;
+    std::vector<LoadGameCore> cores;
     int32_t              selected = 0;
     LoadPage             page;                // CORE and the copy on a phone, a console or a TV
 };

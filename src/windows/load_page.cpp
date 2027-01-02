@@ -179,12 +179,11 @@ void load_page_core_draw(LoadPage* page, const LoadCoreWindowState* state, Retro
     touch_ui_push_clip(&ui, x, top, width, room);
     for (size_t i = 0; i < state->cores->size(); i++)
     {
-        const LibretroCoreInfo* info = &state->catalog->entries[(*state->cores)[i]].info;
         char id[32];
         std::snprintf(id, sizeof(id), "##core%u", static_cast<unsigned>(i));
         TouchRow row;
-        row.name = info->name;
-        row.detail = info->version;
+        row.name = (*state->cores)[i].name.c_str();
+        row.detail = (*state->cores)[i].version.c_str();
         float y = top + static_cast<float>(i) * (TOUCH_ROW_TWO_LINES + GAP) - page->scroll;
         if (touch_ui_row(&list, id, x, y, width, TOUCH_ROW_TWO_LINES, &row) == TouchRowTap::row)
         {

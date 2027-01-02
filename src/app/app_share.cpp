@@ -419,7 +419,13 @@ void share_update(App* app, ShareTransferLine* line)
     }
     if (app_devices_busy(app))
     {
+        app->share.link_lent = true;
         return;   // the connection is LOAD GAME's now: its listings and copies aren't ours to take
+    }
+    if (app->share.link_lent)
+    {
+        app->share.link_lent = false;
+        share_browser_ask_again(browser);
     }
     bool connected = app->share.status.state == NetShareLinkState::ready &&
                      (app->share.status.caps & NET_CAP_SHARE) != 0;

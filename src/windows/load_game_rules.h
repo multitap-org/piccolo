@@ -24,6 +24,17 @@ bool load_game_opens(const CoreCatalog* catalog, const char* name);
 void load_game_cores_for(const CoreCatalog* catalog, const char* name, std::vector<int32_t>* cores);
 // The cores that load games and take an archive with this name whole (arcade).
 void load_game_archive_cores(const CoreCatalog* catalog, const char* name, std::vector<int32_t>* cores);
+// A core to choose from, by its file: the catalog may be read again while the
+// question is up (a core installed or updated), and its order changes then.
+struct LoadGameCore
+{
+    std::string path;
+    std::string name;
+    std::string version;
+};
+// `cores` (indices into the catalog) as choices, `last_core`'s file first.
+void load_game_core_choices(const CoreCatalog* catalog, const std::vector<int32_t>* cores, const char* last_core,
+                            std::vector<LoadGameCore>* choices);
 // The usable cores that start without a game (STANDALONE CORES, START CORE;
 // DOSBox too).
 void load_game_standalone(const CoreCatalog* catalog, std::vector<int32_t>* cores);

@@ -114,6 +114,7 @@ struct Fixture
     std::string saves;
     FakeDevice  deck;
     FakeDevice  nas;
+    std::string core = "mGBA";
     bool        file_only = false;   // DeviceGameRequest::file_only for the next play
     DeviceGame  game;
 };
@@ -153,11 +154,11 @@ static void begin(Fixture* fixture, FakeDevice* device, const char* path, bool w
     DeviceGameRequest request;
     request.address = device_address_make(device->key, path);
     request.device_name = device == &fixture->deck ? "Steam Deck" : "NAS";
-    request.core = "mGBA";
+    request.core = fixture->core;
     request.cache = fixture->base + "/cache";
     request.cache_max = 1024 * 1024;
     request.saves = fixture->saves;
-    request.saves_folder = "mGBA";
+    request.saves_folder = fixture->core;
     request.saves_record = fixture->base + "/device_saves.cfg";
     request.without_save = without_save;
     request.file_only = fixture->file_only;
@@ -426,6 +427,38 @@ static void test_file_only(Fixture* fixture)
     check(ready(&started) && started.content_path == look.content_path + "#Inner.gba" &&
               !got(&fixture->nas, "ROMS/gba/Pack.zip") && read(fixture->saves + "/mGBA/Inner.srm") == "INNER SAVE",
           "file only: its game starts from it, with its save");
+
+    // Another game of the same archive, the device away: its save was never looked for.
+    fixture->nas.connection = DeviceGameAnswer::away;
+    DeviceGameStatus second = play(fixture, &fixture->nas, "ROMS/gba/Pack.zip#Second.gba", false);
+    check(failed(&second, DeviceGameFailure::save_unknown), "file only: the archive's other games ask about theirs");
+    fixture->nas.connection = DeviceGameAnswer::ok;
+}
+
+// Saves are each core's: another core with the device away may have one there.
+static void test_another_core(Fixture* fixture)
+{
+    FakeDevice* deck = &fixture->deck;
+    put(deck->root + "/ROMS/gba/Wario.gba", "WARIO", 1700000000);
+    put(deck->root + "/SAVES/gpSP/Wario.srm", "GPSP SAVE", 1700000000);
+    DeviceGameStatus first = play(fixture, deck, "ROMS/gba/Wario.gba", false);
+    deck->connection = DeviceGameAnswer::away;
+    DeviceGameStatus same = play(fixture, deck, "ROMS/gba/Wario.gba", false);
+    check(ready(&first) && ready(&same) && same.offline, "cores: the one that looked starts with the device away");
+    fixture->core = "gpSP";
+    DeviceGameStatus other = play(fixture, deck, "ROMS/gba/Wario.gba", false);
+    check(failed(&other, DeviceGameFailure::save_unknown), "cores: another one asks first");
+    deck->connection = DeviceGameAnswer::ok;
+    other = play(fixture, deck, "ROMS/gba/Wario.gba", false);
+    check(ready(&other) && other.save_copied && read(fixture->saves + "/gpSP/Wario.srm") == "GPSP SAVE",
+          "cores: and gets its save once the device is back");
+    fixture->core = "VBA-M";
+    deck->connection = DeviceGameAnswer::away;
+    DeviceGameStatus without = play(fixture, deck, "ROMS/gba/Wario.gba", true);
+    DeviceGameStatus again = play(fixture, deck, "ROMS/gba/Wario.gba", false);
+    check(ready(&without) && ready(&again), "cores: START WITHOUT IT is asked once");
+    deck->connection = DeviceGameAnswer::ok;
+    fixture->core = "mGBA";
 }
 
 static DeviceBrowseStatus look_at(DeviceBrowse* browse, FakeDevice* device, const std::string& address)
@@ -494,6 +527,7 @@ int main(int argc, char** argv)
     test_save_fails(fixture);
     test_two_devices(fixture);
     test_file_only(fixture);
+    test_another_core(fixture);
     test_browse(fixture);
     test_limit(fixture);
     device_game_stop(&fixture->game);

@@ -125,6 +125,12 @@ static DeviceSavesGame saves_game(const char* address, const char* name, const c
     return game;
 }
 
+static std::string folder_of(const std::string& path, const DeviceSavesGame& game)
+{
+    std::string folder;
+    return device_saves_folder(path.c_str(), &game, &folder) ? folder : std::string("(failed)");
+}
+
 static void test_folders(const std::string* scratch)
 {
     std::string path = *scratch + "/device_saves.cfg";
@@ -132,20 +138,27 @@ static void test_folders(const std::string* scratch)
     DeviceSavesGame same = saves_game("device:bb/games/Tetris.gb", "Tetris", "1111", "Steam Deck");
     DeviceSavesGame other = saves_game("device:cc/ROMS/Tetris.gb", "tetris", "2222", "NAS: big?");
     DeviceSavesGame other_again = saves_game("device:cc/ROMS/hacks/Tetris.gb", "Tetris", "3333", "NAS: big?");
-    check(device_saves_folder(path.c_str(), &first).empty(), "folder: the first of a name has the ordinary place");
-    check(device_saves_folder(path.c_str(), &same).empty(), "folder: the same game on another device shares it");
-    std::string own = device_saves_folder(path.c_str(), &other);
+    check(folder_of(path, first).empty(), "folder: the first of a name has the ordinary place");
+    check(folder_of(path, same).empty(), "folder: the same game on another device shares it");
+    std::string own = folder_of(path, other);
     check(own == "NAS_ big_", "folder: another game of that name has its device's");
-    check(device_saves_folder(path.c_str(), &other_again) == "NAS_ big_ 2", "folder: and a second one there, another");
+    check(folder_of(path, other_again) == "NAS_ big_ 2", "folder: and a second one there, another");
     other.content = "4444";   // its file changed there
-    check(device_saves_folder(path.c_str(), &other) == own, "folder: it stays the same when the file changes");
+    check(folder_of(path, other) == own, "folder: it stays the same when the file changes");
     first.content = "5555";
-    check(device_saves_folder(path.c_str(), &first).empty(), "folder: also the ordinary one");
+    check(folder_of(path, first).empty(), "folder: also the ordinary one");
     DeviceSavesGame other_core = other;
     other_core.core = "SameBoy";
-    check(device_saves_folder(path.c_str(), &other_core).empty(), "folder: each core has its own saves");
+    check(folder_of(path, other_core).empty(), "folder: each core has its own saves");
     DeviceSavesGame nameless = saves_game("device:dd/x/Tetris.gb", "Tetris", "6666", " .. ");
-    check(device_saves_folder(path.c_str(), &nameless) == "Device", "folder: a name that can't be a folder's");
+    check(folder_of(path, nameless) == "Device", "folder: a name that can't be a folder's");
+
+    // A record that is there but can't be read (a folder in its place): no
+    // folder is guessed, and it isn't replaced.
+    std::string blocked = *scratch + "/blocked.cfg";
+    host_fs_make_directories(blocked.c_str());
+    check(folder_of(blocked, other) == "(failed)" && host_fs_is_directory(blocked.c_str()),
+          "folder: an unreadable record stops the start and stays");
 
     std::string saves = *scratch + "/saves";
     check(!device_saves_has_any(saves.c_str(), "Tetris"), "has any: no folder, no save");

@@ -52,15 +52,17 @@ static std::string folder_for_device(const std::string* device_name)
     return net_content_part_is_safe(&name) ? name : "Device";
 }
 
-std::string device_saves_folder(const char* path, const DeviceSavesGame* game)
+bool device_saves_folder(const char* path, const DeviceSavesGame* game, std::string* folder)
 {
+    folder->clear();
     SettingsFile file = {};
     if (!settings_file_load(&file, path))
     {
         host_log(LogLevel::warning, "Device saves: %s can't be read", path);
+        return false;
     }
     std::string own = game->core + "/" + game->address;
-    std::string folder;
+    bool same = false;   // it is in the file as it is now
     bool known = false;
     bool taken = false;
     std::vector<std::string> folders;   // this name's, one per game that has it
@@ -76,11 +78,12 @@ std::string device_saves_folder(const char* path, const DeviceSavesGame* game)
         bool this_content = !game->content.empty() && value_of(&file, section, "content") == game->content;
         if (this_address || (this_content && !known))
         {
-            folder = value_of(&file, section, "folder");
+            *folder = value_of(&file, section, "folder");
             known = true;
         }
         if (this_address)
         {
+            same = value_of(&file, section, "content") == game->content;
             break;   // a file that changed there is still the same game
         }
         taken = true;
@@ -89,21 +92,25 @@ std::string device_saves_folder(const char* path, const DeviceSavesGame* game)
     if (!known && taken)
     {
         std::string base = folder_for_device(&game->device_name);
-        folder = net_content_unique_name(&folders, &base);
+        *folder = net_content_unique_name(&folders, &base);
         host_log(LogLevel::info, "Device saves: another game is called \"%s\", this one's saves go in \"%s\"",
-                 game->name.c_str(), folder.c_str());
+                 game->name.c_str(), folder->c_str());
+    }
+    if (same)
+    {
+        return true;
     }
     std::string name = settings_file_flat_text(game->name.c_str());
     bool written = settings_file_set(&file, own.c_str(), "core", game->core.c_str()) &&
                    settings_file_set(&file, own.c_str(), "name", name.c_str()) &&
                    settings_file_set(&file, own.c_str(), "content", game->content.c_str()) &&
-                   settings_file_set(&file, own.c_str(), "folder", folder.c_str()) &&
+                   settings_file_set(&file, own.c_str(), "folder", folder->c_str()) &&
                    settings_file_save(&file, path, FILE_HEADER);
     if (!written)
     {
         host_log(LogLevel::warning, "Device saves: %s can't be written", path);
     }
-    return folder;
+    return written;
 }
 
 bool device_saves_is_save(const char* name, const char* game, std::string* end)

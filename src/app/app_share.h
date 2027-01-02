@@ -38,6 +38,7 @@ struct AppShare
     NetShareLinkStatus status;     // read once per loop while FILE MANAGER is open
     bool               connected = false;   // last loop: connected with FILE TRANSFER granted
     std::string        connected_device;    // ...and to whom (LOAD GAME may have connected to another one since)
+    bool               link_lent = false;   // last loop: LOAD GAME had the connection
     std::vector<NetShareClientDone> done;
     uint32_t           rate_id = 0;    // the copy the rate is measured for
     uint64_t           rate_done = 0;

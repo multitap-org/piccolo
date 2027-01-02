@@ -20,6 +20,7 @@
 #include "host_fs.h"
 #include "libretro_host.h"
 #include "net_share_link.h"
+#include "net_trust.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 
@@ -56,13 +57,36 @@ static bool link_copies(App* app)
     return progress.role != NetShareRole::none || queued > 0;
 }
 
+// Is any device paired that can have games? Read from the list's file while
+// nothing runs the connection: LOAD GAME must not turn the network on, nor make
+// this device's key, for nobody.
+static bool any_paired(const App* app)
+{
+    std::string path = app->paths.settings + "/" + NET_DEVICES_FILE;
+    NetTrust trust;
+    bool any = false;
+    if (!app->paths.settings.empty() && net_trust_load(&trust, path.c_str()))
+    {
+        for (size_t i = 0; i < trust.devices.size(); i++)
+        {
+            any = any || trust.devices[i].kind != NetAppKind::piccoletto;
+        }
+    }
+    return any;
+}
+
+static bool link_for_devices(App* app)
+{
+    return net_share_link_started(&app->share.link) || (any_paired(app) && start_share_link(app));
+}
+
 static DeviceGameSource source_for(App* app, const uint8_t* key)
 {
     device_browse_stop(&app->devices.browse);   // one connection, one worker on it: `link` is about to change
     DeviceGameSource nobody;
     nobody.connect = nobody_connects;
     app->devices.link_busy = link_copies(app);
-    if (app->devices.link_busy || !start_share_link(app))
+    if (app->devices.link_busy || !link_for_devices(app))
     {
         return nobody;
     }
@@ -115,10 +139,7 @@ static void begin(App* app, bool without_save)
     request.core = core;
     request.cache = app->session.cache_directory;
     request.cache_max = piccolo_settings_cache_limit(&app->settings);
-    if (game_running(app))
-    {
-        request.keep.push_back(app->session.host->content_path);
-    }
+    request.keep = app_cache_open_games(app);
     request.saves = app->session.saves_directory;
     request.saves_folder = core_session_saves_folder(saves_scope(app), core, folder, game);
     request.saves_record = app->paths.settings + "/device_saves.cfg";
@@ -153,11 +174,12 @@ static void forget_waiting(App* app)
 }
 
 // The game `content_path` is here already: it just came, it is the one that
-// runs (HARD RESET), or SAFE START asked about it meanwhile.
+// runs (HARD RESET), or SAFE START asked about it meanwhile. (Its file is
+// looked for: the user may have deleted it, and then it is brought again.)
 static bool is_here(const App* app, const char* content_path)
 {
     const AppDevices* devices = &app->devices;
-    return devices->here_address == content_path &&
+    return devices->here_address == content_path && host_fs_exists(content_file(devices->here_path.c_str()).c_str()) &&
            (devices->here_fresh || app->files.safe_start_confirmed ||
             (game_running(app) && app->files.marker_content_path == content_path));
 }
@@ -205,6 +227,7 @@ static void arrived(App* app)
     devices->here_address = devices->choice.content_path;
     devices->here_path = devices->status.content_path;
     devices->here_folder = devices->status.own_folder;
+    devices->here_device_name = devices->device_name;
     devices->here_fresh = true;
     app->savestates.resume_skip = devices->resume_skip;
     devices->resume_skip = false;
@@ -425,6 +448,21 @@ void app_devices_bring_archive(App* app, const char* address, bool to_load)
     begin(app, false);
 }
 
+// Where LOAD GAME opens, for the folder it was last in: one inside another
+// device's archive only while the archive is here. Else the folder it is in:
+// opening LOAD GAME must not bring a whole archive nobody picked.
+std::string app_devices_open_folder(const App* app, const char* folder)
+{
+    std::string archive = content_file(folder);
+    ContentCacheSource copy;
+    if (!device_address_is(folder) || archive == folder ||
+        content_cache_source_find(app->session.cache_directory, archive.c_str(), &copy))
+    {
+        return folder;
+    }
+    return archive.substr(0, archive.rfind('/'));
+}
+
 // Every loop, before LOAD GAME's listing: the devices in FOLDER, and the
 // folder or the archive it waits for.
 void app_devices_picker(App* app)
@@ -435,9 +473,15 @@ void app_devices_picker(App* app)
     {
         device_browse_stop(&devices->browse);   // closed meanwhile (nothing, when it isn't looking)
         devices->browsed.clear();
+        devices->picker_seen = false;
         return;
     }
-    if (!app->net.identity_unreadable && start_share_link(app))
+    if (!devices->picker_seen)
+    {
+        devices->picker_seen = true;   // once each time it opens: a file is read
+        link_for_devices(app);
+    }
+    if (net_share_link_started(&app->share.link))
     {
         net_share_link_set_beacon(&app->share.link, settings_get_text(&app->settings, PICCOLO_NET_BEACON));
         list_devices(app, &picker->remote.devices);

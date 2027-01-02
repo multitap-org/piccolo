@@ -250,6 +250,17 @@ void share_browser_reset_remote(ShareBrowser* browser)
     browser->conflicts.clear();
 }
 
+void share_browser_ask_again(ShareBrowser* browser)
+{
+    if (browser->remote_asked)
+    {
+        browser->remote_asked = false;
+        browser->remote.stale = browser->remote.stale || browser->remote.waiting;
+        browser->remote.waiting = false;
+        browser->companions.waiting = false;
+    }
+}
+
 bool share_browser_remote_wants_list(ShareBrowser* browser, bool shown, std::string* path)
 {
     if (!shown || browser->remote_asked || browser->right_here)

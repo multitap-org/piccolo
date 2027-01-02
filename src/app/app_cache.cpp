@@ -46,6 +46,31 @@ static bool take_worker(AppCache* cache)
     return true;
 }
 
+std::vector<std::string> app_cache_open_games(App* app)
+{
+    std::vector<std::string> keep;
+    if (game_running(app))
+    {
+        content_cache_keep_game(&keep, app->files.played_content_path.c_str(), app->session.host->content_path);
+    }
+    // The link cable's other consoles. One still starting has no loaded file to tell yet.
+    for (uint32_t i = 0; i < APP_LINK_FOLLOWERS_MAX; i++)
+    {
+        const LinkConsole* console = &app->second.consoles[i];
+        if (console->running)
+        {
+            const LibretroHost* host = app_second_host(app, i + 2);   // (1 is the game)
+            content_cache_keep_game(&keep, console->game_path.c_str(), host != nullptr ? host->content_path : "");
+        }
+    }
+    // A start that came and waits for SAFE START's answer.
+    if ((app->game.has_pending_start || app->files.safe_start_open) && !app->devices.here_path.empty())
+    {
+        content_cache_keep_game(&keep, app->devices.here_path.c_str(), app->devices.here_path.c_str());
+    }
+    return keep;
+}
+
 // Down to `most` bytes; the running game's files stay. Not while a game is
 // coming from another device: its files aren't a whole copy yet.
 static void start_trim(App* app, uint64_t most)
@@ -55,11 +80,7 @@ static void start_trim(App* app, uint64_t most)
     {
         return;
     }
-    std::vector<std::string> keep;
-    if (game_running(app))
-    {
-        keep.push_back(app->session.host->content_path);
-    }
+    std::vector<std::string> keep = app_cache_open_games(app);
     cache->ended = false;
     cache->trimmed = true;
     cache->worker = std::thread(trim, cache, std::string(app->session.cache_directory), most, keep);

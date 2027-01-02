@@ -19,6 +19,7 @@
 #include "host_hash.h"
 #include "host_log.h"
 #include "net_content_path.h"
+#include "settings_file.h"
 
 // How long a device has to answer: short when the game can start without it.
 constexpr double   CONNECT_SECONDS = 20.0;
@@ -574,19 +575,36 @@ static bool finish(Work* work)
     saves_game.name = name;
     saves_game.content = content_of(work);
     saves_game.device_name = request->device_name;
-    std::string own_folder = device_saves_folder(request->saves_record.c_str(), &saves_game);
-    if (!request->saves.empty() && !request->without_save && !work->offline)
+    std::string own_folder;
+    if (!device_saves_folder(request->saves_record.c_str(), &saves_game, &own_folder))
+    {
+        return fail(game, DeviceGameFailure::record_failed, nullptr);
+    }
+    // Whose save: the core's, of the game in the archive.
+    std::vector<std::string>* looked = &work->copy.saves_looked;
+    std::string whose = settings_file_flat_text((request->core + work->inside).c_str());
+    bool was_looked = std::find(looked->begin(), looked->end(), whose) != looked->end();
+    if (!request->saves.empty() && !request->without_save)
     {
         std::string folder = joined(joined(request->saves, request->saves_folder), own_folder);
-        DeviceGameAnswer answer = device_saves_has_any(folder.c_str(), name) ? DeviceGameAnswer::ok
-                                                                             : bring_save(work, folder, name);
+        bool here = device_saves_has_any(folder.c_str(), name);
+        if (!here && work->offline && !was_looked)
+        {
+            return fail(game, DeviceGameFailure::save_unknown, nullptr);
+        }
+        DeviceGameAnswer answer = here || work->offline ? DeviceGameAnswer::ok : bring_save(work, folder, name);
         if (answer != DeviceGameAnswer::ok)
         {
             return fail(game, answer == DeviceGameAnswer::cancelled ? DeviceGameFailure::cancelled
                                                                     : DeviceGameFailure::save_failed, nullptr);
         }
     }
-    if (!work->copy.complete)
+    bool new_look = !was_looked && !request->saves.empty();   // (START WITHOUT IT is an answer too: not asked again)
+    if (new_look)
+    {
+        looked->push_back(whose);
+    }
+    if (!work->copy.complete || new_look)
     {
         work->copy.complete = true;   // only now: without its save, a start with the device away would lose it
         if (!content_cache_source_save(&work->copy))
@@ -636,6 +654,7 @@ static bool look_there(Work* work, double seconds, DeviceGameAnswer* answer)
     {
         work->before = ContentCacheSource();
     }
+    copy->saves_looked = work->before.saves_looked;
     add_file(work, work->main_name, entry);
     return true;
 }

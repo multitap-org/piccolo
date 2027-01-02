@@ -20,18 +20,17 @@
 #include <string>
 #include <vector>
 
-#include "core_catalog.h"
+#include "load_game_rules.h"
 #include "localization.h"
 
 #include "retro_ui_font.h"
 
 struct LoadCoreWindowState
 {
-    const Localization*         strings = nullptr;
-    const CoreCatalog*          catalog = nullptr;
-    const std::vector<int32_t>* cores = nullptr;   // indices into the catalog, the last one used first
-    int32_t                     selected = 0;      // into `cores`
-    std::string                 file;              // "Metroid Fusion.gba"
+    const Localization*              strings = nullptr;
+    const std::vector<LoadGameCore>* cores = nullptr;   // the last one used first
+    int32_t                          selected = 0;      // into `cores`
+    std::string                      file;              // "Metroid Fusion.gba"
 };
 
 struct LoadCoreWindowAction

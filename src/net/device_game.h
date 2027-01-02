@@ -16,7 +16,8 @@
 //   5. The save (device_saves.h). If there is one and it can't be copied the
 //      game doesn't start by itself: the core would write a new one at once
 //      and the real one would never be copied. `without_save` is the player's
-//      answer to that.
+//      answer to that. The same with the device away, when this core's save
+//      of this game was never looked for there.
 //
 // The other device is reached through a DeviceGameSource: the app's is
 // device_game_link.h, the tests' is made up.
@@ -102,6 +103,8 @@ enum class DeviceGameFailure
     copy_failed,     // `names`: the file
     cache_failed,    // the cache can't be written
     save_failed,     // the game is here, its save isn't
+    save_unknown,    // the device is away, and this core's save of this game was never looked for there
+    record_failed,   // whose save is whose can't be read or written (device_saves_folder)
 };
 
 struct DeviceGameStatus

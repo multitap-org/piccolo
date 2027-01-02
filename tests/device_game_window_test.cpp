@@ -81,7 +81,8 @@ static void test_failures()
 
     const DeviceGameFailure every[] = {DeviceGameFailure::away,          DeviceGameFailure::not_allowed, DeviceGameFailure::not_found,
                                        DeviceGameFailure::files_missing, DeviceGameFailure::files_outside, DeviceGameFailure::no_space,
-                                       DeviceGameFailure::copy_failed,   DeviceGameFailure::cache_failed,  DeviceGameFailure::save_failed};
+                                       DeviceGameFailure::copy_failed,   DeviceGameFailure::cache_failed,  DeviceGameFailure::save_failed,
+                                       DeviceGameFailure::save_unknown,  DeviceGameFailure::record_failed};
     for (size_t i = 0; i < sizeof(every) / sizeof(every[0]); i++)
     {
         DeviceGameStatus status = failed(every[i]);

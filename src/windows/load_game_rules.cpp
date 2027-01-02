@@ -121,3 +121,23 @@ void load_game_path_end(const char* path, float room, LoadGameMeasure measure, c
         std::snprintf(out, size, "...%s", path);
     }
 }
+
+void load_game_core_choices(const CoreCatalog* catalog, const std::vector<int32_t>* cores, const char* last_core,
+                            std::vector<LoadGameCore>* choices)
+{
+    choices->clear();
+    for (size_t i = 0; i < cores->size(); i++)
+    {
+        const CoreCatalogEntry* entry = &catalog->entries[(*cores)[i]];
+        char path[LIBRETRO_PATH_MAX] = {};
+        if (!core_catalog_path(catalog, entry, path, sizeof(path)))
+        {
+            continue;
+        }
+        LoadGameCore core;
+        core.path = path;
+        core.name = entry->info.name;
+        core.version = entry->info.version;
+        choices->insert(core.path == last_core ? choices->begin() : choices->end(), core);
+    }
+}

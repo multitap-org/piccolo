@@ -97,6 +97,17 @@ static void state_failed(DeviceGameWindowState* state, const DeviceGameWindowFac
             state->again = true;
             state->without_save = true;
             break;
+        case DeviceGameFailure::save_unknown:
+            state->lines.push_back(facts->link_busy ? std::string(piccolo_text(strings, Str::device_link_busy))
+                                                    : text_with(strings, Str::device_save_unknown, *device, *game));
+            state->lines.push_back(text_with(strings, Str::device_save_unknown_why, *device, ""));
+            state->again = true;
+            state->without_save = true;
+            break;
+        case DeviceGameFailure::record_failed:
+            state->lines.push_back(text_with(strings, Str::device_record_failed, *game, ""));
+            state->again = true;
+            break;
     }
 }
 

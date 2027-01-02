@@ -28,6 +28,7 @@ struct AppDevices
     DeviceGameStatus status;   // the worker's, read once per loop
 
     std::string      browsed;              // the folder `browse` was asked for ("": none)
+    bool             picker_seen = false;  // LOAD GAME is open, and the paired devices were looked for
     bool             waiting = false;      // `choice` waits for its files, or for an answer to why they can't come
     FilePickerChoice choice = {};
     std::string      device_name;
@@ -46,6 +47,7 @@ struct AppDevices
     std::string      here_address;
     std::string      here_path;
     std::string      here_folder;          // its own folder for saves and states ("": none)
+    std::string      here_device_name;
     bool             here_fresh = false;   // it just came: the start that waited takes it as it is
 };
 
@@ -58,6 +60,7 @@ const char* app_devices_own_folder(const App* app, const char* content_path);
 
 // LOAD GAME
 void app_devices_picker(App* app);
+std::string app_devices_open_folder(const App* app, const char* folder);
 void app_devices_bring_archive(App* app, const char* address, bool to_load);
 
 // The connection: who uses it now, and letting it go

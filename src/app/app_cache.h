@@ -7,7 +7,9 @@
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 #include <thread>
+#include <vector>
 
 struct App;
 struct SettingsWindowNotes;
@@ -26,3 +28,5 @@ void app_cache_update(App* app);
 void app_cache_notes(const App* app, SettingsWindowNotes* notes);
 void app_cache_clear(App* app);
 void app_cache_wait(App* app);
+// What the games open now use in the cache: never thrown out (content_cache_trim's `keep`).
+std::vector<std::string> app_cache_open_games(App* app);

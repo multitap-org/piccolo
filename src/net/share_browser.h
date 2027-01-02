@@ -178,6 +178,9 @@ void share_browser_reset(ShareBrowser* browser);
 
 // The other piccolo left (or a new one came): its side starts over.
 void share_browser_reset_remote(ShareBrowser* browser);
+// Someone else used the connection (LOAD GAME): a listing that was on its way
+// may have been taken, so it is asked again.
+void share_browser_ask_again(ShareBrowser* browser);
 
 // Every frame it is shown: this side listed again when it's stale, and the
 // grey marks worked out (`link` nullptr: none; `local_folders` nullptr: this

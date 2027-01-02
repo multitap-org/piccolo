@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <utility>
 
 #include "load_game_rules.h"
 #include "test_check.h"
@@ -51,6 +52,17 @@ int main()
     std::vector<int32_t> cores;
     load_game_cores_for(&catalog, "2048.gb", &cores);
     check(cores.size() == 2 && cores[0] == 0 && cores[1] == 1, "two cores for a .gb");
+    // The catalog read again while the question is up, in another order.
+    std::snprintf(catalog.entries[0].file_name, sizeof(catalog.entries[0].file_name), "gambatte_libretro.so");
+    std::snprintf(catalog.entries[1].file_name, sizeof(catalog.entries[1].file_name), "sameboy_libretro.so");
+    std::snprintf(catalog.directory, sizeof(catalog.directory), "/cores");
+    std::vector<LoadGameCore> choices;
+    load_game_core_choices(&catalog, &cores, "/cores/sameboy_libretro.so", &choices);
+    std::swap(catalog.entries[0], catalog.entries[2]);
+    check(choices.size() == 2 && choices[0].name == "SameBoy" && choices[0].path == "/cores/sameboy_libretro.so" &&
+              choices[1].name == "Gambatte" && choices[1].path == "/cores/gambatte_libretro.so",
+          "the choices: the last core first, and each stays itself");
+    std::swap(catalog.entries[0], catalog.entries[2]);
     load_game_cores_for(&catalog, "game.sfc", &cores);
     check(cores.size() == 1 && cores[0] == 2, "one core: it starts at once");
     check(load_game_opens(&catalog, "GAME.SFC"), "any case");
