@@ -60,7 +60,7 @@ static const Str ACTION_LABELS[INPUT_ACTION_COUNT] = {
 const char* input_window_action_title(const Localization* strings, uint32_t index, char* out, size_t out_size)
 {
     const char* name = piccolo_text(strings, ACTION_LABELS[index]);
-    if (index != static_cast<uint32_t>(InputAction::hotkey_rewind) && index != static_cast<uint32_t>(InputAction::hotkey_remap))
+    if (index != input_action_index(InputAction::hotkey_rewind) && index != input_action_index(InputAction::hotkey_remap))
     {
         return name;
     }
@@ -485,7 +485,7 @@ void input_window_modifier_label(const InputSdl* sdl, const InputDevice* device,
                                  InputSource source, char* out, size_t out_size)
 {
     out[0] = '\0';
-    InputSource modifier = bindings->sources[static_cast<uint32_t>(InputAction::hotkey_enable)][0];
+    InputSource modifier = bindings->sources[input_action_index(InputAction::hotkey_enable)][0];
     if (modifier.type == InputSourceType::none || !input_binding_takes_modifier(bindings, action, source))
     {
         return;

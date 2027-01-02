@@ -25,6 +25,20 @@ constexpr int32_t MENU_ID_RECENT = 1000;
 constexpr int32_t MENU_BAR_RECENT = 0;
 constexpr int32_t MENU_BAR_GAME = 1 + MENU_GAME;
 
+// What the menus show of the app: built again when one of these changes (menus_update).
+struct MenuFacts
+{
+    bool     running = false;       // a game runs (GAME's items, GAME DVR)
+    bool     touch_shown = false;   // the touch controls show (GAME's HIDE INPUT OVERLAY)
+    uint32_t statistics = 0;        // STATISTICS' level, the one with the check
+    bool     rotates = false;       // the screen can turn (ROTATE enabled)
+    bool     ports = false;         // the core has ports to show (TOOLS > PORT MANAGER enabled)
+    bool     views = false;         // the game's views are laid out (TOOLS > SCREEN MANAGER enabled)
+    bool     quick_used = false;    // the quick slot holds a state (QUICK LOAD greyed out if not)
+    bool     undo_save = false;     // UNDO SAVE STATE enabled
+    bool     undo_load = false;     // UNDO LOAD STATE too
+};
+
 // The menu bar and RECENT: what app_menus.cpp keeps between frames (app->menus.bar).
 struct AppMenus
 {
@@ -43,19 +57,10 @@ struct AppMenus
     std::vector<std::string>     texts;   // the translated labels the items point to
     std::vector<RetroUiMenuItem> items;   // every menu's items, back to back
     std::vector<RetroUiMenu>     bar;     // the bar's (1 + menus_count()), then the menus their items open
-    bool       built_touch_shown = false;   // the touch controls showed when the menus were built (GAME's HIDE INPUT OVERLAY)
-    bool       built_statistics_shown = false;   // STATISTICS too (GAME's HIDE STATISTICS)
-    bool       built_rotates = false;       // the screen could turn then (ROTATE enabled)
-    bool       built_ports = false;     // the core had ports to show (TOOLS > PORT MANAGER enabled)
-    bool       built_views = false;     // the game's views were laid out (TOOLS > SCREEN MANAGER enabled)
-    bool       built_running = false;   // a game ran when the menus were built (GAME's items, GAME DVR)
-    bool       built_quick_used = false;   // the quick slot held a state then (QUICK LOAD greyed out if not)
-    bool       built_undo_save = false;    // UNDO SAVE STATE was enabled when the menus were built
-    bool       built_undo_load = false;    // UNDO LOAD STATE too
+    MenuFacts built;   // what they were built from
 };
 
 // The menu bar's data and RECENT
-void build_menus(App* app);
 void menus_update(App* app);
 // VIDEO > DISPLAY's full screen rows show (`panel_differs`: PiccoloWindow's).
 bool display_screen_rows(bool panel_differs);

@@ -40,6 +40,7 @@ struct AppGame
     uint64_t   refused_ms = 0;   // the link last refused something: the NO sign shows a moment
     bool       played_with_gamepad = false;   // the last game input came from a local gamepad (CONTROLLERS cause)
     bool       android_background = false;    // the app is in the background (BACKGROUND cause)
+    bool       android_small_window = false;  // ...or only its picture is left, in a TV's small window (app_background.h)
     MessageWidget messages = {};   // what piccolo reports, as HUD cards (set_status)
     // A core's TEXT request (text_input_window.h): open while it's pending.
     TextInputWindow  text_input_window = {};
@@ -70,6 +71,7 @@ void app_game_ended(App* app);
 
 // Starting a game
 bool start_game(App* app, const FilePickerChoice* choice);
+void request_start(App* app, const char* core_path, const char* content_path);
 void app_open_file(void* data, const char* path);
 // LOAD GAME in `folder` ("": the first game folder) for the core at `core_path`,
 // which can't be changed there; its title ends with `title_end`. False, and not

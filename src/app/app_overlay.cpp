@@ -134,20 +134,40 @@ void app_overlay_init(App* app)
 // ---------------------------------------------------------------------------
 // Every frame
 
+// Whether a button or menu is another than when they were named (moved only: the same one).
+static bool extras_changed(const PadExtras* named, const PadExtras* extras)
+{
+    if (named->extras.size() != extras->extras.size())
+    {
+        return true;
+    }
+    for (size_t i = 0; i < extras->extras.size(); i++)
+    {
+        if (!pad_extra_same(&named->extras[i], &extras->extras[i]))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Before the pad is played: its layout follows the core, the folder and the
-// game; its buttons' names are made again as play starts and while it's edited,
-// never during play. What a finger changed in EDIT LAYOUT is kept as it lifts.
+// game; its buttons' names are made again as play starts, and while it's edited
+// when something changed, never during play (the list is about 150 strings).
+// What a finger changed in EDIT LAYOUT is kept as it lifts.
 void app_overlay_update(App* app)
 {
     AppOverlay* overlay = &app->input_state.overlay;
     OnscreenPad* pad = &app->input_state.onscreen_pad;
-    const char* folder = app->input.game_name.empty() ? "" : content_folder_name(app);
+    const char* folder = app->input.game_name.empty() ? "" : running_folder_name(app);
+    bool another_game = false;
     if (overlay->scopes.core != app->input.core_name || overlay->scopes.game != app->input.game_name || overlay->scopes.folder != folder)
     {
         overlay->scopes.core = app->input.core_name;
         overlay->scopes.game = app->input.game_name;
         overlay->scopes.folder = folder;
         onscreen_pad_set_scopes(pad, &overlay->scopes);
+        another_game = true;
     }
     for (int32_t f = 0; pad->editor.active && f < pad->fingers.count; f++)
     {
@@ -163,10 +183,19 @@ void app_overlay_update(App* app)
     bool started = playing && !overlay->playing;
     overlay->playing = playing;
     bool unnamed = pad->faces.size() != pad->extras.extras.size();   // (another layout came)
-    if (pad->extras_editable && (unnamed || started || pad->editor.active))
+    bool editing = pad->editor.active;
+    bool picking = editing && pad->button_window.open;
+    bool opened = (editing && !overlay->editing) || (picking && !overlay->picking);
+    overlay->editing = editing;
+    overlay->picking = picking;
+    bool edited = editing && (opened || another_game || overlay->language != app->strings.language ||
+                              extras_changed(&overlay->named, &pad->extras));
+    if (pad->extras_editable && (unnamed || started || edited))
     {
         list_choices(app, &overlay->choices);
         overlay_faces(&overlay->choices, &pad->extras, &pad->faces);
+        overlay->named = pad->extras;
+        overlay->language = app->strings.language;
     }
 }
 

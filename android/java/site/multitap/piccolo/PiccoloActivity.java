@@ -2,6 +2,7 @@ package site.multitap.piccolo;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -17,6 +18,7 @@ import android.view.View;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLSurface;
@@ -188,32 +190,42 @@ public class PiccoloActivity extends SDLActivity {
         return super.dispatchKeyEvent(event);
     }
 
-    // --- Behind the other apps (piccolo's app_background.h) ---
+    // --- The notification, and behind the other apps (piccolo's app_background.h) ---
 
     private static volatile boolean ending = false;   // a quit is on its way to piccolo (SDL's thread reads it)
-    // What the notification says, while piccolo wants one. SDL pauses for the
-    // notification shade or a dialog too, with piccolo still on the screen:
-    // it shows only once the activity is paused as well (onPause).
+    // What the notification says, while piccolo wants one. With a game it shows
+    // at once. Without one (a device is connected) only behind the other apps:
+    // SDL pauses for the notification shade or a dialog too, with piccolo still
+    // on the screen, so it waits for the activity to be paused as well (onPause).
     private Runnable notice = null;
     private boolean resumed = false;
 
     // From piccolo (android_activity_keep_alive, SDL's thread): the notification
     // and its service (KeepAliveService), or what they say now. UTF-8 bytes: a
     // game's name may have characters JNI's own strings can't carry.
-    public boolean keepAlive(byte[] title, byte[] text, byte[] quit, final boolean awake) {
-        final String new_title = new String(title, StandardCharsets.UTF_8);
-        final String new_text = new String(text, StandardCharsets.UTF_8);
-        final String new_quit = new String(quit, StandardCharsets.UTF_8);
+    public boolean keepAlive(byte[] title, byte[] text, byte[] show, byte[] pause, byte[] quit, boolean resumes, boolean awake,
+                             final boolean at_once) {
+        final KeepAliveService.Notice shown = new KeepAliveService.Notice();
+        shown.title = new String(title, StandardCharsets.UTF_8);
+        shown.text = new String(text, StandardCharsets.UTF_8);
+        shown.show = new String(show, StandardCharsets.UTF_8);
+        shown.pause = new String(pause, StandardCharsets.UTF_8);
+        shown.quit = new String(quit, StandardCharsets.UTF_8);
+        shown.resumes = resumes;
+        shown.awake = awake;
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                if (shown.pause.isEmpty()) {
+                    pause_asked.set(ASKED_NOTHING);
+                }
                 notice = new Runnable() {
                     @Override
                     public void run() {
-                        KeepAliveService.keep(PiccoloActivity.this, new_title, new_text, new_quit, awake);
+                        KeepAliveService.keep(PiccoloActivity.this, shown);
                     }
                 };
-                if (!resumed && !isDestroyed()) {
+                if ((at_once || !resumed) && !isDestroyed()) {
                     notice.run();
                 }
             }
@@ -227,10 +239,62 @@ public class PiccoloActivity extends SDLActivity {
             @Override
             public void run() {
                 notice = null;
+                pause_asked.set(ASKED_NOTHING);   // pressed as piccolo came back: not for the next time
                 KeepAliveService.letGo();
             }
         });
         return true;
+    }
+
+    // The notification's PAUSE or RESUME, until piccolo's loop takes it (SDL's
+    // thread): the last one pressed counts.
+    private static final int ASKED_NOTHING = 0;
+    private static final int ASKED_PAUSE = 1;
+    private static final int ASKED_RESUME = 2;
+    private static final AtomicInteger pause_asked = new AtomicInteger(ASKED_NOTHING);
+
+    static void pauseFromNotification(boolean resume) {
+        pause_asked.set(resume ? ASKED_RESUME : ASKED_PAUSE);
+    }
+
+    public boolean takePauseAsked() {
+        return pause_asked.compareAndSet(ASKED_PAUSE, ASKED_NOTHING);
+    }
+
+    public boolean takeResumeAsked() {
+        return pause_asked.compareAndSet(ASKED_RESUME, ASKED_NOTHING);
+    }
+
+    // The small window on a TV (SmallWindow): the picture's shape while leaving
+    // piccolo should leave one, 0 while it shouldn't.
+    private volatile int small_shape = 0;
+    private volatile boolean small_shown = false;
+
+    // From piccolo (android_activity_small_window_wanted). False: this device has none.
+    public boolean smallWindowWanted(int shape) {
+        small_shape = shape;
+        return SmallWindow.supported(this);
+    }
+
+    // From piccolo (android_activity_small_window_shown).
+    public boolean smallWindowShown() {
+        return small_shown;
+    }
+
+    // The user leaves (HOME, another app's card): Android asks here, just before.
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        int shape = small_shape;
+        if (shape > 0 && SmallWindow.supported(this)) {
+            SmallWindow.enter(this, shape);
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean shown, Configuration configuration) {
+        super.onPictureInPictureModeChanged(shown, configuration);
+        small_shown = shown;
     }
 
     @Override

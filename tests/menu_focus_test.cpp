@@ -17,6 +17,7 @@
 #include "mobile_home.h"
 #include "panel_levels.h"
 #include "panel_strip.h"
+#include "piccolo_settings.h"   // PICCOLO_STATISTICS_OFF
 #include "retro_ui.h"
 #include "retro_ui_controls.h"
 #include "test_check.h"
@@ -184,6 +185,20 @@ int main()
     page.menus[4].items = INMOST;
     page.menus[4].item_count = 1;
 
+    // GAME > STATISTICS opens SETTINGS' levels, in the setting's order (app_menus counts on it).
+    int32_t levels = -1;
+    for (int32_t item = 0; item < menus_item_count(MENU_GAME); item++)
+    {
+        levels = menus_item_label(MENU_GAME, item) == Str::setting_statistics ? menus_item_submenu(MENU_GAME, item) : levels;
+    }
+    check(levels >= menus_count() && levels < menus_total() && menus_label(levels) == Str::setting_statistics &&
+              menus_item_count(levels) == static_cast<int32_t>(PICCOLO_STATISTICS_TIMING) + 1,
+          "GAME > STATISTICS opens its four levels");
+    check(levels >= 0 && menus_item_action(levels, static_cast<int32_t>(PICCOLO_STATISTICS_OFF)) == MenuAction::statistics_off &&
+              menus_item_action(levels, static_cast<int32_t>(PICCOLO_STATISTICS_FPS)) == MenuAction::statistics_fps &&
+              menus_item_action(levels, static_cast<int32_t>(PICCOLO_STATISTICS_DETAILED)) == MenuAction::statistics_detailed &&
+              menus_item_action(levels, static_cast<int32_t>(PICCOLO_STATISTICS_TIMING)) == MenuAction::statistics_timing,
+          "the levels are in the setting's order");
     // The levels' lists: MAIN MENU's and TOOLS' rows on a phone, SETTINGS' pages.
     check(panel_main_menu_listed(MenuAction::load_game) && panel_main_menu_listed(MenuAction::close_game) &&
               panel_main_menu_listed(MenuAction::quit) && panel_main_menu_listed(MenuAction::about) &&

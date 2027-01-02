@@ -691,12 +691,12 @@ DvrRewind dvr_widget_rewind(DvrWidget* widget, CoreRewind* rewind, bool held, ui
 
 static bool pressed(const InputFrame* frame, InputAction action)
 {
-    return frame->pressed[static_cast<uint32_t>(action)];
+    return frame->pressed[input_action_index(action)];
 }
 
 static bool held(const InputFrame* frame, InputAction action)
 {
-    return frame->held[static_cast<uint32_t>(action)];
+    return frame->held[input_action_index(action)];
 }
 
 uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFrame* frame, uint64_t now_ms)
@@ -711,7 +711,7 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
         return 0;
     }
     // Which the hints name: the keyboard if a key did something, else the pads.
-    for (uint32_t a = static_cast<uint32_t>(InputAction::ui_up); a <= static_cast<uint32_t>(InputAction::ui_alternate); a++)
+    for (uint32_t a = input_action_index(InputAction::ui_up); a <= input_action_index(InputAction::ui_alternate); a++)
     {
         if (frame->keyboard_pressed[a])
         {
@@ -727,7 +727,7 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
         return 0;   // the question has the buttons
     }
     // The keyboard's back (Escape) leaves at once.
-    if (frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_back)])
+    if (frame->keyboard_pressed[input_action_index(InputAction::ui_back)])
     {
         resume_game(widget, rewind);
         return 0;
@@ -736,7 +736,7 @@ uint64_t dvr_widget_update(DvrWidget* widget, CoreRewind* rewind, const InputFra
     // DVR may still be down). A pad's ALTERNATE plays or pauses from here (a
     // tap); the keyboard's (Space) does nothing here: held, it is WATCH REPLAY (dvr_widget_apply).
     bool alternate_press = pressed(frame, InputAction::ui_alternate) &&
-                           !frame->keyboard_pressed[static_cast<uint32_t>(InputAction::ui_alternate)];
+                           !frame->keyboard_pressed[input_action_index(InputAction::ui_alternate)];
     bool by_buttons = widget->hold_by == DvrHoldBy::buttons;
     DvrViewAction out = DvrViewAction::none;
     if (pressed(frame, InputAction::ui_accept) ||

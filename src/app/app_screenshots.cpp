@@ -17,7 +17,6 @@
 #include "libretro_video.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
-#include "screen_effect_params.h"
 #include "settings.h"
 #include "video_output.h"
 

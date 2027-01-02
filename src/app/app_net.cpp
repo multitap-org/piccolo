@@ -21,6 +21,7 @@
 #include "net_share_link.h"
 #include "net_speed.h"
 #include "net_trust.h"
+#include "net_window.h"
 #include "pair_window.h"
 #include "pairing.h"
 #include "piccolo_settings.h"
@@ -268,6 +269,14 @@ uint16_t net_listen_failed_port(const App* app)
 uint16_t net_discovery_failed_port(const App* app)
 {
     return app->net.running && app->net.discovery_failed ? NET_DISCOVERY_PORT : 0;
+}
+
+void net_shown(const App* app, const NetAccess* access, const NetShareLinkStatus* link, NetWindowState* state)
+{
+    // (net_internet_now: ENABLE INTERNET DISCOVERY's switch counts.)
+    net_window_state(state, &app->settings, &app->strings, access, link, net_listen_failed_port(app),
+                     net_discovery_failed_port(app), app->net.fingerprint, &app->remote.speed_results, net_internet_now(app),
+                     net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
 }
 
 // --- Once per loop ----------------------------------------------------------

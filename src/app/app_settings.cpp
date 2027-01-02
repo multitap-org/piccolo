@@ -23,29 +23,21 @@
 #include "frame_delay.h"
 #include "frame_timing.h"
 #include "game_mode.h"
-#include "image_window.h"
 #include "libretro_host.h"
 #include "net_access.h"
-#include "net_caps_ui.h"
-#include "net_noise.h"
 #include "net_service.h"
 #include "net_share_link.h"
-#include "net_trust.h"
 #include "piccolo_settings.h"
 #include "piccolo_text.h"
 #include "rewind_setup.h"
 #include "piccolo_version.h"
-#include "retro_ui.h"   // retro_ui_console
+#include "retro_ui.h"
 #include "settings.h"
-#include "video_output.h"
-#include "video_texture.h"
 
 #include "app_background.h"
 #include "app_files.h"
 #include "app_game.h"
-#include "app_headless.h"
 #include "app_net.h"
-#include "app_pair.h"
 #include "app_picture.h"
 #include "app_share.h"
 #include "app_ui.h"
@@ -288,11 +280,7 @@ void settings_view(App* app, UiView* view, const AppUiFrame* frame)
         net_service_lock(&app->net_service);
     }
     NetAccess* network_access = app->net.running ? &app->net_service.access : nullptr;
-    net_window_state(&view->network, &app->settings, &app->strings, network_access, link, net_listen_failed_port(app),
-                     net_discovery_failed_port(app),
-                     app->net.fingerprint, &app->remote.speed_results,
-                     net_internet_now(app),   // (ENABLE INTERNET DISCOVERY's switch counts)
-                     net_app_kind_offers(NetAppKind::piccolo), net_app_kind_uses(NetAppKind::piccolo));
+    net_shown(app, network_access, link, &view->network);
     if (network_locked)
     {
         net_service_unlock(&app->net_service);
@@ -405,7 +393,7 @@ void settings_apply(App* app, const AppUiFrame* frame, SettingsWindowAction* act
 void core_options_state(App* app, CoreOptionsUiState* state)
 {
     core_options_ui_state(state, &app->strings, &app->session, &app->files.option_store, &app->files.option_cache,
-                          game_running(app) ? app->game.core_name : "", content_folder_name(app), app->game.game_name);
+                          game_running(app) ? app->game.core_name : "", running_folder_name(app), app->game.game_name);
 }
 
 // The core downloader, set up again before each use (unless it's busy), so a
@@ -497,13 +485,10 @@ void session_update_settings(App* app)
                                         (stream_delay_overrides(app) &&
                                          app->remote.stream_tuning.delay != NetStreamDelay::off)));
     piccolo_settings_audio(&app->settings, &app->session.audio_config);
-    if (app->remote.headless_noise || (app->remote.headless.on && settings_get_bool(&app->settings, PICCOLO_TRAY_MUTE)))
+    bool away = background_game_unseen(app) || app->game.android_small_window;
+    if (app->remote.headless_noise || (away && settings_get_bool(&app->settings, PICCOLO_TRAY_MUTE)))
     {
         app->session.audio_config.muted = true;   // the devices play it
-    }
-    if (app->background.plan.runs && !headless_game_away(app))
-    {
-        app->session.audio_config.muted = true;   // a netplay guest's, behind another app
     }
     background_follow_sound(app);
     apply_learned_latency(app);

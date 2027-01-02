@@ -170,7 +170,8 @@ bool file_picker_lock_core(FilePicker* picker, const CoreCatalog* catalog, const
 // After file_picker_open or file_picker_open_folder, on a phone or a console:
 // a page with big rows (load_game_page.h). LOAD GAME asks for the core after the file.
 void file_picker_on_page(FilePicker* picker);
-// A gamepad's BACK there: out of a list, or up one folder. False: nothing to go back to.
+// A gamepad's BACK there: out of a list, or up one folder. False: nothing to go back to
+// (the folder above can't be read either: only file_picker_back finds that out).
 bool file_picker_has_back(const FilePicker* picker);   // ... would it do something?
 bool file_picker_back(FilePicker* picker);
 

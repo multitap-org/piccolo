@@ -6,8 +6,8 @@
 
 #include "app_shell.h"
 #include "host_fs.h"
+#include "input_hold.h"   // INPUT_LONG_PRESS_MS
 #include "piccolo_text.h"
-#include "pixel_font_imgui.h"   // PIXEL_FONT_UTF8_HOLD_RING
 
 // Room for any picture as saved (a core's cropped frame).
 constexpr uint32_t PICTURE_CAPACITY = 2048;
@@ -209,10 +209,9 @@ static bool games_same(const std::vector<RecentGame>* a, const std::vector<Recen
 
 void continue_panel_update(ContinuePanel* panel, const std::vector<ContinueRecord>* records, const std::vector<RecentGame>* games, bool wanted,
                            float picture_width, float picture_height, float tile_width, float tile_height,
-                           bool as_list, uint64_t now_ms)
+                           uint64_t now_ms)
 {
     bool tile_pictures = tile_width > 0.0f && tile_height > 0.0f;
-    panel->as_list = as_list;
     if (!wanted)
     {
         panel->recheck = true;   // looked at again as soon as it may show
@@ -223,8 +222,6 @@ void continue_panel_update(ContinuePanel* panel, const std::vector<ContinueRecor
         panel->games = *games;
         continue_order_reset(&panel->order, panel->games.size());
         panel->shelf_page = 0;
-        panel->focus_tile = -1;
-        panel->focus_second = false;
         panel->recheck = true;
     }
     if (panel->recheck || now_ms - panel->checked_ms >= CHECK_EVERY_MS)
@@ -249,9 +246,10 @@ void continue_panel_update(ContinuePanel* panel, const std::vector<ContinueRecor
 }
 
 // ---------------------------------------------------------------------------
-// Focus: the keys on the panel
+// The card's buttons, and the game in it
 
-void continue_panel_buttons(ContinueKind kind, ContinueViewButton* first, ContinueViewButton* second)
+// The two buttons of the card, by what it offers.
+static void continue_panel_buttons(ContinueKind kind, ContinueViewButton* first, ContinueViewButton* second)
 {
     *first = ContinueViewButton::resume;
     *second = ContinueViewButton::start;   // RESTART beside RESUME
@@ -264,108 +262,6 @@ void continue_panel_buttons(ContinueKind kind, ContinueViewButton* first, Contin
         *first = ContinueViewButton::start;
         *second = ContinueViewButton::none;
         break;
-    }
-}
-
-ContinueViewButton continue_panel_focused_button(const ContinuePanel* panel)
-{
-    if (panel->focus_tile >= 0)
-    {
-        return ContinueViewButton::none;
-    }
-    ContinueViewButton first = ContinueViewButton::none;
-    ContinueViewButton second = ContinueViewButton::none;
-    continue_panel_buttons(continue_panel_choice(panel).kind, &first, &second);
-    if (panel->focus_second && second != ContinueViewButton::none)
-    {
-        return second;
-    }
-    return first;
-}
-
-bool continue_panel_focused_holds(const ContinuePanel* panel)
-{
-    return continue_panel_choice(panel).reason == ContinueReason::newer_save &&
-           continue_panel_focused_button(panel) == ContinueViewButton::resume;
-}
-
-// Along the page's tiles or rows: `forward` the next one, over the page's end
-// to the next page; `back` the other way, a full page before.
-static void focus_step(ContinuePanel* panel, bool forward)
-{
-    uint32_t tiles = page_tile_count(panel);
-    uint32_t pages = continue_shelf_pages(panel->order.size());
-    uint32_t tile = static_cast<uint32_t>(panel->focus_tile);
-    if (forward && tile + 1 < tiles)
-    {
-        panel->focus_tile = static_cast<int32_t>(tile + 1);
-    }
-    else if (forward && panel->shelf_page + 1 < pages)
-    {
-        panel->shelf_page++;
-        panel->focus_tile = 0;
-        panel->recheck = true;
-    }
-    else if (!forward && tile > 0)
-    {
-        panel->focus_tile = static_cast<int32_t>(tile - 1);
-    }
-    else if (!forward && panel->shelf_page > 0)
-    {
-        panel->shelf_page--;
-        panel->focus_tile = static_cast<int32_t>(CONTINUE_SHELF_TILES - 1);   // (a page back is a full one)
-        panel->recheck = true;
-    }
-}
-
-void continue_panel_key(ContinuePanel* panel, ContinueKey key)
-{
-    uint32_t tiles = page_tile_count(panel);
-    ContinueViewButton first = ContinueViewButton::none;
-    ContinueViewButton second = ContinueViewButton::none;
-    continue_panel_buttons(continue_panel_choice(panel).kind, &first, &second);
-    bool two = second != ContinueViewButton::none;
-    if (panel->focus_tile < 0)
-    {
-        if (key == ContinueKey::right && two && !panel->focus_second)
-        {
-            panel->focus_second = true;
-        }
-        else if (key == ContinueKey::right && panel->as_list && tiles > 0)
-        {
-            panel->focus_tile = 0;   // past the last button: into the list
-        }
-        else if (key == ContinueKey::left)
-        {
-            panel->focus_second = false;
-        }
-        else if (key == ContinueKey::down && !panel->as_list && tiles > 0)
-        {
-            panel->focus_tile = 0;
-        }
-        return;
-    }
-    if (panel->as_list)
-    {
-        if (key == ContinueKey::left)
-        {
-            panel->focus_tile = -1;
-            panel->focus_second = two;   // back where it came from: the last button
-        }
-        else if (key == ContinueKey::down || key == ContinueKey::up)
-        {
-            focus_step(panel, key == ContinueKey::down);
-        }
-        return;
-    }
-    if (key == ContinueKey::up)
-    {
-        panel->focus_tile = -1;
-        panel->focus_second = false;
-    }
-    else if (key == ContinueKey::right || key == ContinueKey::left)
-    {
-        focus_step(panel, key == ContinueKey::right);
     }
 }
 
@@ -392,8 +288,6 @@ void continue_panel_choose_position(ContinuePanel* panel, size_t position)
     }
     continue_order_select(&panel->order, position);
     panel->shelf_page = 0;   // the card's old game is the first tile of the first page
-    panel->focus_tile = -1;
-    panel->focus_second = false;
     panel->recheck = true;
 }
 
@@ -406,12 +300,6 @@ void continue_panel_page(ContinuePanel* panel, int32_t delta)
         return;
     }
     panel->shelf_page = static_cast<uint32_t>(page);
-    if (panel->focus_tile >= 0)
-    {
-        uint32_t tiles = page_tile_count(panel);
-        panel->focus_tile = tiles > 0 && static_cast<uint32_t>(panel->focus_tile) >= tiles
-                                ? static_cast<int32_t>(tiles - 1) : panel->focus_tile;
-    }
     panel->recheck = true;
 }
 
@@ -540,40 +428,6 @@ static const char* reason_text(ContinueReason reason, const Localization* string
     return "";
 }
 
-// "A / ENTER: RESUME · v: OTHER GAMES" on a button, "A / ENTER: SHOW <NAME>
-// HERE · ^: BACK" on a tile (the pieces are separate strings: a language
-// puts the name where it needs it).
-static void hint_text(ContinuePanelView* view, const ContinuePanel* panel, const Localization* strings,
-                      const char* focused_label, const char* focused_name)
-{
-    bool list = panel->as_list;
-    const char* games = piccolo_text(strings, list ? Str::continue_hint_games_list : Str::continue_hint_games);
-    const char* back = piccolo_text(strings, list ? Str::continue_hint_back_list : Str::continue_hint_back);
-    const char* enter = piccolo_text(strings, Str::continue_hint_enter);
-    // A held action has the hold's ring before it, as everywhere (Andrés, 2026-12-16; it was "(HOLD)";
-    // before, 2026-12-17).
-    char held[160] = {};
-    if (continue_panel_focused_holds(panel))
-    {
-        std::snprintf(held, sizeof(held), "%s ", PIXEL_FONT_UTF8_HOLD_RING);
-    }
-    if (panel->focus_tile >= 0)
-    {
-        std::snprintf(view->hint, sizeof(view->hint), "%s %s%s %s %s · %s", enter, held,
-                      piccolo_text(strings, Str::continue_hint_show), focused_name,
-                      piccolo_text(strings, Str::continue_hint_here), back);
-    }
-    else if (view->card.shelf.tile_count > 0)
-    {
-        std::snprintf(view->hint, sizeof(view->hint), "%s %s%s · %s", enter, held, focused_label, games);
-    }
-    else
-    {
-        std::snprintf(view->hint, sizeof(view->hint), "%s %s%s", enter, held, focused_label);
-    }
-    view->card.hint = view->hint;
-}
-
 void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, const std::vector<ContinueRecord>* records, const Localization* strings,
                           const ContinueDate* now, bool active, bool phone)
 {
@@ -608,8 +462,6 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
     if (choice.reason == ContinueReason::newer_save)
     {
         card->first_hold_seconds = static_cast<float>(INPUT_LONG_PRESS_MS) / 1000.0f;
-        bool held = panel->hold.since_ms != 0 && !input_hold_fired(&panel->hold);
-        card->first_hold = held ? static_cast<float>(SDL_GetTicks() - panel->hold.since_ms) / static_cast<float>(INPUT_LONG_PRESS_MS) : 0.0f;
     }
     if (card->second_label[0] == '\0')
     {
@@ -663,15 +515,6 @@ void continue_panel_state(ContinuePanelView* view, const ContinuePanel* panel, c
             video_texture_uv_max(&picture->scaled.texture, &tile->u_max, &tile->v_max);
         }
     }
-    card->focus_tile = panel->focus_tile;
-    card->focus_second = panel->focus_second && card->second_label[0] != '\0';
-    const char* focused = card->focus_second ? card->second_label : card->first_label;
-    const char* tile_name = "";
-    if (panel->focus_tile >= 0 && static_cast<uint32_t>(panel->focus_tile) < shelf->tile_count)
-    {
-        tile_name = shelf->tiles[panel->focus_tile].game;
-    }
-    hint_text(view, panel, strings, focused, tile_name);
 }
 
 // ---------------------------------------------------------------------------

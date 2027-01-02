@@ -16,6 +16,9 @@ struct ActivityState
     bool can_share = false;
     bool back_told = false;     // the activity knows who gets the gamepad's BACK
     bool back_menus = false;    // ... as it was told
+    bool small_none = false;    // this device has no small window
+    bool small_shown = false;   // ... and whether piccolo was in it, when last asked
+    uint32_t small_shape = 0;   // the small window's, as it was told
 };
 static ActivityState g_activity;
 
@@ -48,6 +51,7 @@ static bool call_bool(const char* method, const char* signature, const jvalue* a
 
 bool android_activity_to_background()
 {
+    android_activity_small_window_wanted(0);   // all of piccolo goes
     // Activity.moveTaskToBack(true): the task (piccolo) goes behind the
     // others, kept running; SDL then sends DID_ENTER_BACKGROUND as for HOME.
     jvalue non_root = {};
@@ -131,24 +135,27 @@ static jbyteArray java_bytes(JNIEnv* env, const char* text)
     return bytes;
 }
 
-bool android_activity_keep_alive(const char* title, const char* text, const char* quit, bool awake)
+bool android_activity_keep_alive(const AndroidNotice* notice)
 {
     JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
     if (env == nullptr)
     {
         return false;
     }
-    const char* texts[3] = {title, text, quit};
-    jvalue arguments[4] = {};
+    constexpr uint32_t TEXTS = 5;
+    const char* texts[TEXTS] = {notice->title, notice->text, notice->show, notice->pause, notice->quit};
+    jvalue arguments[TEXTS + 3] = {};
     bool ready = true;
-    for (uint32_t i = 0; i < 3; i++)
+    for (uint32_t i = 0; i < TEXTS; i++)
     {
         arguments[i].l = java_bytes(env, texts[i]);
         ready = ready && arguments[i].l != nullptr;
     }
-    arguments[3].z = awake ? JNI_TRUE : JNI_FALSE;
-    bool asked = ready && call_bool("keepAlive", "([B[B[BZ)Z", arguments);
-    for (uint32_t i = 0; i < 3; i++)
+    arguments[TEXTS].z = notice->resumes ? JNI_TRUE : JNI_FALSE;
+    arguments[TEXTS + 1].z = notice->awake ? JNI_TRUE : JNI_FALSE;
+    arguments[TEXTS + 2].z = notice->at_once ? JNI_TRUE : JNI_FALSE;
+    bool asked = ready && call_bool("keepAlive", "([B[B[B[B[BZZZ)Z", arguments);
+    for (uint32_t i = 0; i < TEXTS; i++)
     {
         if (arguments[i].l != nullptr)
         {
@@ -156,6 +163,15 @@ bool android_activity_keep_alive(const char* title, const char* text, const char
         }
     }
     return asked;
+}
+
+AndroidPauseAsked android_activity_pause_asked()
+{
+    if (call_bool("takePauseAsked", "()Z", nullptr))
+    {
+        return AndroidPauseAsked::pause;
+    }
+    return call_bool("takeResumeAsked", "()Z", nullptr) ? AndroidPauseAsked::resume : AndroidPauseAsked::none;
 }
 
 void android_activity_let_go()
@@ -166,6 +182,28 @@ void android_activity_let_go()
 bool android_activity_asleep()
 {
     return call_bool("asleep", "()Z", nullptr);
+}
+
+void android_activity_small_window_wanted(uint32_t shape)
+{
+    if (g_activity.small_none || shape == g_activity.small_shape)
+    {
+        return;
+    }
+    jvalue argument = {};
+    argument.i = static_cast<jint>(shape);
+    g_activity.small_none = !call_bool("smallWindowWanted", "(I)Z", &argument);
+    g_activity.small_shape = g_activity.small_none ? 0 : shape;
+}
+
+bool android_activity_small_window_shown()
+{
+    // (Asked only when it can be: every loop comes here.)
+    if (g_activity.small_shape != 0 || g_activity.small_shown)
+    {
+        g_activity.small_shown = call_bool("smallWindowShown", "()Z", nullptr);
+    }
+    return g_activity.small_shown;
 }
 
 void android_activity_to_front()
@@ -212,13 +250,15 @@ bool android_activity_panel_differs()
     return false;
 }
 
-bool android_activity_keep_alive(const char* title, const char* text, const char* quit, bool awake)
+bool android_activity_keep_alive(const AndroidNotice* notice)
 {
-    (void)title;
-    (void)text;
-    (void)quit;
-    (void)awake;
+    (void)notice;
     return false;
+}
+
+AndroidPauseAsked android_activity_pause_asked()
+{
+    return AndroidPauseAsked::none;
 }
 
 void android_activity_let_go()
@@ -226,6 +266,16 @@ void android_activity_let_go()
 }
 
 bool android_activity_asleep()
+{
+    return false;
+}
+
+void android_activity_small_window_wanted(uint32_t shape)
+{
+    (void)shape;
+}
+
+bool android_activity_small_window_shown()
 {
     return false;
 }

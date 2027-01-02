@@ -12,7 +12,6 @@
 
 #include "app_game.h"
 #include "app_second.h"
-#include "app_settings.h"
 #include "app_statistics.h"
 
 // EXPERIMENTAL FEATURES' checks, in DebugExperimental's order: their settings.

@@ -12,7 +12,6 @@
 #include "about_window.h"
 #include "help_window.h"
 #include "bundled_files.h"
-#include "continue_panel.h"
 #include "continue_window.h"
 #include "core_catalog.h"
 #include "core_options_ui.h"
@@ -27,7 +26,6 @@
 
 #include "app_files.h"
 #include "app_game.h"
-#include "app_guest.h"
 #include "app_screenshots.h"
 #include "app_settings.h"
 #include "app_share.h"
@@ -108,50 +106,55 @@ bool menu_action_usable(const App* app, MenuAction action)
     return true;   // not on the bar
 }
 
+static MenuFacts menu_facts(const App* app)
+{
+    MenuFacts facts;
+    facts.running = game_running(app);
+    facts.touch_shown = touch_device_visible(&app->input_state.touch_device);
+    facts.statistics = piccolo_settings_statistics(&app->settings);
+    facts.rotates = app_screen_rotates(app);
+    facts.ports = app->input_state.ports_widget.port_count > 0;
+    facts.views = app_views_relevant(app);
+    facts.quick_used = app->savestates.quick_slot_used;
+    facts.undo_save = app->savestates.undo_save_ready;
+    facts.undo_load = app->savestates.undo_load_size > 0;
+    return facts;
+}
+
+// Every fact of MenuFacts is compared here: one left out leaves the menus out of date.
+static bool menu_facts_same(const MenuFacts* a, const MenuFacts* b)
+{
+    return a->running == b->running && a->touch_shown == b->touch_shown && a->statistics == b->statistics &&
+           a->rotates == b->rotates && a->ports == b->ports && a->views == b->views && a->quick_used == b->quick_used &&
+           a->undo_save == b->undo_save && a->undo_load == b->undo_load;
+}
+
 // piccolo's menus (menus.h) as retroui's menu bar takes them: RECENT first
 // (the hamburger glyph: on the desktop with no game SHOW RECENTS, the
 // CONTINUE card; the games; then CLEAR ALL), then the menus in the
 // current language, with the items that show while a game runs (or not).
 // Built when the labels change and whether a game runs, never per frame.
-void build_menus(App* app)
+static void build_menus(App* app, const MenuFacts* facts)
 {
     app->menus.texts.clear();
     app->menus.items.clear();
     app->menus.bar.clear();
-    bool touch_shown = touch_device_visible(&app->input_state.touch_device);
-    app->menus.built_touch_shown = touch_shown;
-    bool statistics_on = statistics_shown(app);
-    app->menus.built_statistics_shown = statistics_on;
-    bool rotates = app_screen_rotates(app);
-    app->menus.built_rotates = rotates;
-    bool ports = app->input_state.ports_widget.port_count > 0;
-    app->menus.built_ports = ports;
-    bool views = app_views_relevant(app);
-    app->menus.built_views = views;
+    app->menus.built = *facts;
     bool desktop = app_desktop_ui(app);
-    bool running = game_running(app);
-    app->menus.built_running = running;
-    app->menus.built_quick_used = app->savestates.quick_slot_used;
-    app->menus.built_undo_save = app->savestates.undo_save_ready;
-    app->menus.built_undo_load = app->savestates.undo_load_size > 0;
     // The labels first: the items point into them (push_back may move them).
     for (int32_t menu = 0; menu < menus_total(); menu++)
     {
         app->menus.texts.push_back(piccolo_text(&app->strings, menus_label(menu)));
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running, desktop))
+            if (!menu_item_listed(menu, item, facts->running, desktop))
             {
                 continue;
             }
             Str label = menus_item_label(menu, item);
-            if (menus_item_action(menu, item) == MenuAction::touch_controls && touch_shown)
+            if (menus_item_action(menu, item) == MenuAction::touch_controls && facts->touch_shown)
             {
                 label = Str::quick_menu_hide_touch;
-            }
-            else if (menus_item_action(menu, item) == MenuAction::statistics && statistics_on)
-            {
-                label = Str::quick_menu_hide_statistics;
             }
             app->menus.texts.push_back(piccolo_text(&app->strings, label));
         }
@@ -159,7 +162,7 @@ void build_menus(App* app)
     // The items, every menu's back to back (the menus point into them).
     // SHOW RECENTS first (Andrés, 2026-11-30: the desktop's CONTINUE card
     // opens from the menu, never by itself); the phone's HOME has the card.
-    if (!app->menus.recent_label_pointers.empty() && !running && !app->phone_ui)
+    if (!app->menus.recent_label_pointers.empty() && !facts->running && !app->phone_ui)
     {
         app->menus.items.push_back(RetroUiMenuItem{piccolo_text(&app->strings, Str::menu_show_recents),
                                                   static_cast<int32_t>(MenuAction::show_recents)});
@@ -184,24 +187,25 @@ void build_menus(App* app)
         int32_t count = 0;
         for (int32_t item = 0; item < menus_item_count(menu); item++)
         {
-            if (!menu_item_listed(menu, item, running, desktop))
+            if (!menu_item_listed(menu, item, facts->running, desktop))
             {
                 continue;
             }
             MenuAction action = menus_item_action(menu, item);
             int32_t id = action == MenuAction::separator ? RETRO_UI_MENU_SEPARATOR : static_cast<int32_t>(action);
-            bool enabled = menu_item_enabled(menus_item_shown(menu, item), running, ports, views, rotates);
-            if (action == MenuAction::quick_load && !app->savestates.quick_slot_used)
+            bool enabled = menu_item_enabled(menus_item_shown(menu, item), facts->running, facts->ports, facts->views, facts->rotates);
+            if (action == MenuAction::quick_load && !facts->quick_used)
             {
                 enabled = false;   // as QUICK MENU's QUICK LOAD and LOAD: an empty slot has nothing to load
             }
-            if ((action == MenuAction::undo_save_state && !app->savestates.undo_save_ready) ||
-                (action == MenuAction::undo_load_state && app->savestates.undo_load_size == 0))
+            if ((action == MenuAction::undo_save_state && !facts->undo_save) ||
+                (action == MenuAction::undo_load_state && !facts->undo_load))
             {
                 enabled = false;   // nothing to undo
             }
             int32_t submenu = menus_item_submenu(menu, item);
-            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled, submenu + 1});   // (RECENT is 0 in the bar)
+            bool checked = id == static_cast<int32_t>(MenuAction::statistics_off) + static_cast<int32_t>(facts->statistics);
+            app->menus.items.push_back(RetroUiMenuItem{app->menus.texts[text].c_str(), id, enabled, submenu + 1, checked});   // (RECENT is 0 in the bar)
             text++;
             count++;
         }
@@ -257,7 +261,8 @@ void refresh_recent_labels(App* app)
         app->menus.recent_label_pointers.push_back(app->menus.recent_labels[i].c_str());
         app->menus.recent_rows.push_back(MobileGameRow{app->menus.recent_names[i].c_str(), app->menus.recent_cores[i].c_str()});
     }
-    build_menus(app);
+    MenuFacts facts = menu_facts(app);
+    build_menus(app, &facts);
 }
 
 void remember_recent(App* app, const char* core_path, const char* content_path)
@@ -360,18 +365,13 @@ void handle_menu_action(App* app, MenuAction action)
             open_controllers(app);   // as its hotkey
             break;
         case MenuAction::screen_manager:
-            app_views_screen_manager(app);   // as its hotkey (the menu bar is on top: it opens)
+            app_toggle_widget(app, UiLayer::screen_manager);   // as its hotkey (the menu bar is on top: it opens)
             break;
         case MenuAction::show_recents:
-            // The desktop: the RECENT GAMES window; a console / TV: the
-            // panel on the empty screen (the phone has no SHOW RECENTS).
-            if (!game_running(app) && app_desktop_ui(app))
+            // The RECENT GAMES window (only the desktop has SHOW RECENTS: the phone's HOME has the card).
+            if (!game_running(app))
             {
                 continue_window_open(&app->continue_card.window);
-            }
-            else if (!game_running(app))
-            {
-                app->continue_card.panel.opened = true;
             }
             break;
         case MenuAction::clear_recents:
@@ -478,8 +478,11 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::rotate:
             piccolo_window_rotate(&app->window, app->shell.window);   // as HOME's
             break;
-        case MenuAction::statistics:
-            statistics_toggle(app);
+        case MenuAction::statistics_off:
+        case MenuAction::statistics_fps:
+        case MenuAction::statistics_detailed:
+        case MenuAction::statistics_timing:
+            statistics_set(app, static_cast<uint32_t>(action) - static_cast<uint32_t>(MenuAction::statistics_off));
             app_enter_game(app);
             break;
         case MenuAction::cores:
@@ -526,14 +529,8 @@ void apply_menu_pick(App* app, int32_t picked)
     }
     if (action == MenuAction::recent_game && recent_picked >= 0)
     {
-        // Started at the top of the next loop, like LOAD GAME (see pending_start).
         const RecentGame* game = &app->menus.recent.games[app->menus.recent_shown[static_cast<size_t>(recent_picked)]];
-        app->game.pending_start = FilePickerChoice{};
-        std::snprintf(app->game.pending_start.core_path, sizeof(app->game.pending_start.core_path), "%s",
-                      game->core_path.c_str());
-        std::snprintf(app->game.pending_start.content_path, sizeof(app->game.pending_start.content_path), "%s",
-                      game->content_path.c_str());
-        app->game.has_pending_start = true;
+        request_start(app, game->core_path.c_str(), game->content_path.c_str());
     }
     handle_menu_action(app, action);
 }
@@ -541,13 +538,9 @@ void apply_menu_pick(App* app, int32_t picked)
 // Every loop: the menus built again when something they show changed.
 void menus_update(App* app)
 {
-    if (app->menus.built_running != game_running(app) ||
-        app->menus.built_quick_used != app->savestates.quick_slot_used || app->menus.built_undo_save != app->savestates.undo_save_ready ||
-        app->menus.built_undo_load != (app->savestates.undo_load_size > 0) ||
-        app->menus.built_touch_shown != touch_device_visible(&app->input_state.touch_device) ||
-        app->menus.built_statistics_shown != statistics_shown(app) || app->menus.built_rotates != app_screen_rotates(app) ||
-        app->menus.built_ports != (app->input_state.ports_widget.port_count > 0) || app->menus.built_views != app_views_relevant(app))
+    MenuFacts facts = menu_facts(app);
+    if (!menu_facts_same(&facts, &app->menus.built))
     {
-        build_menus(app);   // what shows with a game, GAME's SHOW or HIDE, TOOLS' widgets
+        build_menus(app, &facts);   // what shows with a game, GAME's SHOW or HIDE, TOOLS' widgets
     }
 }

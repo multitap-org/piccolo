@@ -138,18 +138,6 @@ void remapper_back(Remapper* remapper, InputSystem* input);
 bool remapper_game_scope(const Remapper* remapper, const InputSystem* input);
 void remapper_set_scope(Remapper* remapper, InputSystem* input, bool game);
 
-// A controller connecting, disconnecting or changing (Andrés, 2026-12-04):
-// during a game only the small card (the ports' tabs rise), nothing opens
-// (not PORT MANAGER, not MAP CONTROLLER's offer, not the remapper); while the
-// remapper is open another controller's events are ignored, no card either
-// (one controller is being mapped). Without a game, as before.
-struct RemapperEventRule
-{
-    bool card = true;        // the ports' tabs may rise
-    bool may_open = true;    // something may open for it (PORT MANAGER, MAP CONTROLLER's offer)
-};
-RemapperEventRule remapper_controller_event(const Remapper* remapper, bool game_running, uint32_t controller);
-
 // Every frame after input_update: the wizard (its end and INTRO's BACK: the
 // menu; CANCEL held: closed), and the controller gone (closed).
 void remapper_update(Remapper* remapper, InputSystem* input, uint64_t now_ms, uint64_t close_ms);

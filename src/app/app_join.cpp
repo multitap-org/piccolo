@@ -528,14 +528,10 @@ static void start_our_game(App* app, uint64_t now_ms)
     {
         return;
     }
-    FilePickerChoice choice;
-    std::snprintf(choice.core_path, sizeof(choice.core_path), "%s", join->join.core_path.c_str());
-    std::snprintf(choice.content_path, sizeof(choice.content_path), "%s", join->join.game_path.c_str());
-    app->game.pending_start = choice;
-    app->game.has_pending_start = true;
+    request_start(app, join->join.core_path.c_str(), join->join.game_path.c_str());
     join->pressed_starts = app->files.game_starts;
     app->netplay.window.open = false;
-    SDL_Log("Join: starting %s with %s", choice.content_path, choice.core_path);
+    SDL_Log("Join: starting %s with %s", join->join.game_path.c_str(), join->join.core_path.c_str());
 }
 
 // The join panel's game (app_join_link_running), once the room is known and

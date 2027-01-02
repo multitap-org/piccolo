@@ -10,6 +10,7 @@ struct MenuItem
 
 // The menu an item opens, the first after the bar's in MENUS.
 constexpr int32_t MENU_VIDEO = 4;
+constexpr int32_t MENU_STATISTICS = 6;
 
 struct Menu
 {
@@ -29,7 +30,7 @@ static const MenuItem GAME_ITEMS[] = {
     { Str::menu_undo_load_state, MenuAction::undo_load_state, MenuShown::with_game },
     { Str::menu_screenshot,  MenuAction::screenshot,  MenuShown::with_game },
     { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },   // what is on the screen: SHOW, or HIDE (app_menus)
-    { Str::quick_menu_show_statistics, MenuAction::statistics, MenuShown::with_game },
+    { Str::setting_statistics, MenuAction::submenu,   MenuShown::with_game, MENU_STATISTICS },
     { Str::quick_menu_show_touch, MenuAction::touch_controls, MenuShown::with_game },
     { Str::quick_menu_rotate, MenuAction::rotate,     MenuShown::with_game_rotate },
     { Str::menu_game,        MenuAction::separator,   MenuShown::with_game },
@@ -64,6 +65,14 @@ static const MenuItem CONFIG_ITEMS[] = {
 static const MenuItem VIDEO_ITEMS[] = {
     { Str::menu_picture, MenuAction::picture, MenuShown::always },
     { Str::menu_display, MenuAction::display, MenuShown::always },   // SYNC's rows too (Andrés, 2026-12-20)
+};
+
+// SETTINGS' STATISTICS, the one set with a check (Andrés, 2027-01-01).
+static const MenuItem STATISTICS_ITEMS[] = {
+    { Str::value_statistics_off,      MenuAction::statistics_off,      MenuShown::always },
+    { Str::value_statistics_fps,      MenuAction::statistics_fps,      MenuShown::always },
+    { Str::value_statistics_detailed, MenuAction::statistics_detailed, MenuShown::always },
+    { Str::value_statistics_timing,   MenuAction::statistics_timing,   MenuShown::always },
 };
 
 // INPUT's tabs, pages of their own on a phone or a console (Andrés, 2026-12-07).
@@ -107,6 +116,7 @@ static const Menu MENUS[] = {
     { Str::menu_misc,   MISC_ITEMS,   static_cast<int32_t>(sizeof(MISC_ITEMS) / sizeof(MISC_ITEMS[0])) },
     { Str::menu_video,  VIDEO_ITEMS,  static_cast<int32_t>(sizeof(VIDEO_ITEMS) / sizeof(VIDEO_ITEMS[0])) },   // MENU_VIDEO
     { Str::menu_input,  INPUT_ITEMS,  static_cast<int32_t>(sizeof(INPUT_ITEMS) / sizeof(INPUT_ITEMS[0])) },
+    { Str::setting_statistics, STATISTICS_ITEMS, static_cast<int32_t>(sizeof(STATISTICS_ITEMS) / sizeof(STATISTICS_ITEMS[0])) },   // MENU_STATISTICS
 };
 
 constexpr int32_t MENU_TOTAL = static_cast<int32_t>(sizeof(MENUS) / sizeof(MENUS[0]));
@@ -199,7 +209,10 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::touch_controls: return "INPUT OVERLAY";
         case MenuAction::edit_layout: return "INPUT OVERLAY MANAGER";
         case MenuAction::rotate:     return "ROTATE";
-        case MenuAction::statistics: return "STATISTICS";
+        case MenuAction::statistics_off: return "STATISTICS > OFF";
+        case MenuAction::statistics_fps: return "STATISTICS > FPS";
+        case MenuAction::statistics_detailed: return "STATISTICS > DETAILED";
+        case MenuAction::statistics_timing: return "STATISTICS > TIMING";
         case MenuAction::cores:      return "CORE MANAGER";
         case MenuAction::share:      return "FILE MANAGER";
         case MenuAction::pair:       return "PAIR";

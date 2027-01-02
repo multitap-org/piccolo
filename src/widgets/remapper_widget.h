@@ -91,9 +91,8 @@ struct RemapperWidgetState
     const InputLayout*  emulated = nullptr;                   // the core's pad, or the console it is drawn as (pad_pictures.h; nullptr: the RetroPad)
     // MENU
     bool                has_game = false;                     // GAME scope possible
-    bool                game_scope = false;
+    bool                game_scope = false;    // SCOPE: this game's own remap (its G box lit)
     bool                core_remap = false;    // the core's remap differs from the defaults (its C box lit)
-    bool                game_remap = false;    // this game has its own remap (its G box lit)
     const LibretroPortControllers* devices = nullptr;         // CORE DEVICE's list (nullptr / none: its name only)
     unsigned            device_id = 0;
     std::vector<RemapperPresetRow> presets;                   // PRESETS' (none: its button is greyed)

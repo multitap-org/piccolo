@@ -4,7 +4,6 @@
 
 #include <SDL3/SDL.h>
 
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -12,7 +11,6 @@
 #include "app.h"
 #include "app_game.h"
 #include "app_button_guide.h"
-#include "app_input.h"
 #include "app_net_remote.h"
 #include "app_vhs.h"
 #include "hud_view.h"
@@ -29,6 +27,12 @@ static constexpr uint64_t PEEK_MS = 2000;
 static constexpr uint64_t CARD_MS = 3000;
 static constexpr uint64_t LABELS_MS = 2000;   // TOP / BOTTOM and TOUCH (Andrés: "it fades after 2 seconds or so")
 static constexpr uint64_t FADE_MS = 500;
+
+// The views of linked consoles are shown (app_views_set_sources), not the game's own screens.
+static bool linked(const AppViews* views)
+{
+    return views->external_count >= 2;
+}
 
 void app_views_update_status(App* app)
 {
@@ -80,7 +84,7 @@ static bool views_of_frame(App* app)
     AppViews* views = &app->views;
     const CoreSession* session = &app->session;
     views->count = 0;
-    if (views->external_count >= 2)
+    if (linked(views))
     {
         views->count = views->external_count;
         return true;
@@ -103,14 +107,14 @@ static bool views_of_frame(App* app)
 
 static float aspect_of(const App* app, uint32_t view)
 {
-    return app->views.external_count >= 2 ? app->views.external[view].aspect : app->views.game.aspect[view];
+    return linked(&app->views) ? app->views.external[view].aspect : app->views.game.aspect[view];
 }
 
 // SCREENS leaves this view of a linked console out (its TOP or its BOTTOM).
 static bool screen_left_out(const App* app, uint32_t view)
 {
     const AppViews* views = &app->views;
-    if (views->external_count < 2 || views->screens < 2)
+    if (!linked(views) || views->screens < 2)
     {
         return false;
     }
@@ -134,7 +138,7 @@ static bool has_picture(const App* app, uint32_t view)
         return false;
     }
     if (screen_left_out(app, view) ||
-        (views->external_count >= 2 && (views->external[view].excluded || views->external[view].noise_ms != 0)))
+        (linked(views) && (views->external[view].excluded || views->external[view].noise_ms != 0)))
     {
         return false;
     }
@@ -161,7 +165,7 @@ static uint32_t first_of_console(const App* app, uint32_t index)
 static uint32_t next_with_picture(const App* app, uint32_t from, int32_t direction)
 {
     uint32_t count = app->views.count;
-    if (app->views.external_count >= 2 && app->views.screens >= 2)
+    if (linked(&app->views) && app->views.screens >= 2)
     {
         uint32_t consoles = count / app->views.screens;
         uint32_t at = from / app->views.screens;
@@ -232,13 +236,13 @@ static bool has_size(const ScreenRect* rect)
 static VideoTexture* view_texture(App* app, uint32_t index)
 {
     AppViews* views = &app->views;
-    return views->external_count >= 2 ? views->external[index].texture : &app->session.texture;
+    return linked(views) ? views->external[index].texture : &app->session.texture;
 }
 
 // View `index` in the picture it comes from: x, y, width, height.
 static const uint32_t* view_place(const AppViews* views, uint32_t index)
 {
-    return views->external_count >= 2 ? views->external[index].place : views->game.place[index];
+    return linked(views) ? views->external[index].place : views->game.place[index];
 }
 
 // View `index`'s viewport for its chain or its plain picture. Made at the
@@ -303,7 +307,7 @@ static void view_image_at(const ScreenRect* now, const ViewportResult* viewport,
 static void set_view_vhs(App* app, uint32_t index)
 {
     const VhsParams* params = &app->vhs.params;
-    if (!app->remote.headless_noise && app->views.external_count >= 2 && index < app->views.external_count &&
+    if (!app->remote.headless_noise && linked(&app->views) && index < app->views.external_count &&
         !vhs_params_at_rest(&app->views.external[index].vhs))
     {
         params = &app->views.external[index].vhs;
@@ -363,7 +367,7 @@ constexpr uint32_t NOISE_COVER_MOST = 0xDC;
 static uint32_t noise_cover(const App* app, uint32_t index, bool passed, uint64_t now_ms)
 {
     const AppViews* views = &app->views;
-    if (views->external_count < 2 || views->external[index].noise_ms == 0)
+    if (!linked(views) || views->external[index].noise_ms == 0)
     {
         return 0;
     }
@@ -473,12 +477,12 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
     layout.area.width = static_cast<float>(input->window_width);
     layout.area.height = static_cast<float>(input->window_height);
     layout.view_count = views->count;
-    layout.group_size = views->external_count >= 2 ? views->screens : 1;
+    layout.group_size = linked(views) ? views->screens : 1;
     views->visible = 0;
     for (uint32_t i = 0; i < views->count; i++)
     {
         layout.aspect[i] = aspect_of(app, i);
-        bool gone = views->external_count >= 2 && views->external[i].excluded;
+        bool gone = linked(views) && views->external[i].excluded;
         layout.excluded[i] = gone || screen_left_out(app, i);
         views->visible += !gone && layout.aspect[i] > 0.0f ? 1u : 0u;   // SCREENS aside: SCREEN MANAGER can bring them back
         layout.base_height[i] = static_cast<float>(view_place(views, i)[3]);   // the lines integer scaling multiplies
@@ -530,7 +534,7 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
     // are freed. Where a chain can't run, plain with FILTER; where that
     // can't either, straight from the frame (nearest or linear).
     view->view_count = 0;
-    bool external = views->external_count >= 2;
+    bool external = linked(views);
     for (uint32_t i = 0; i < views->count; i++)
     {
         if (views->places.alpha[i] <= 0.0f)
@@ -652,7 +656,7 @@ bool app_views_prepare(App* app, const ViewportInput* input, UiView* view)
 void app_views_set_sources(App* app, const AppViewSource* sources, uint32_t count, uint32_t screens)
 {
     AppViews* views = &app->views;
-    if (views->external_count < 2 && count >= 2)
+    if (!linked(views) && count >= 2)
     {
         views->primary = 0;   // the consoles come up: console 1, not the lone game's BOTTOM
     }
@@ -674,7 +678,7 @@ bool app_views_point(const App* app, float x, float y, uint32_t* console, float*
         return false;
     }
     uint32_t view = static_cast<uint32_t>(hit);
-    bool external = views->external_count >= 2;
+    bool external = linked(views);
     uint32_t width = views->frame_width;
     uint32_t height = views->frame_height;
     if (external)
@@ -700,28 +704,26 @@ bool app_views_point(const App* app, float x, float y, uint32_t* console, float*
 bool app_views_console_area(const App* app, uint32_t console, ScreenRect* area)
 {
     const AppViews* views = &app->views;
-    bool found = false;
-    for (uint32_t view = 0; views->shown && views->external_count >= 2 && view < views->count; view++)
+    ScreenRect all = {};
+    for (uint32_t view = 0; views->shown && linked(views) && view < views->count; view++)
     {
-        const ScreenRect* rect = &views->places.rect[view];
-        if (view / views->screens + 1 != console || views->places.alpha[view] <= 0.0f || rect->width <= 0.0f || rect->height <= 0.0f)
+        if (view / views->screens + 1 == console)
         {
-            continue;
+            join_place(&all, &views->places.rect[view], views->places.alpha[view]);
         }
-        float left = found ? std::min(area->x, rect->x) : rect->x;
-        float top = found ? std::min(area->y, rect->y) : rect->y;
-        float right = found ? std::max(area->x + area->width, rect->x + rect->width) : rect->x + rect->width;
-        float bottom = found ? std::max(area->y + area->height, rect->y + rect->height) : rect->y + rect->height;
-        *area = ScreenRect{left, top, right - left, bottom - top};
-        found = true;
     }
-    return found;
+    if (all.width <= 0.0f)
+    {
+        return false;
+    }
+    *area = all;
+    return true;
 }
 
 bool app_views_apart(const App* app)
 {
     const AppViews* views = &app->views;
-    bool consoles = views->external_count >= 2 && views->screens >= 2 &&
+    bool consoles = linked(views) && views->screens >= 2 &&
                     piccolo_settings_screens_shown(&app->settings) == ScreensShown::both;   // PRIMARY is two screens
     return app_views_relevant(app) && (consoles || piccolo_settings_screen_layout(&app->settings) != ScreenLayoutMode::primary);
 }
@@ -762,7 +764,7 @@ void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms)
     {
         // Which view is the primary: a link console's short name (GB 2), a DS's TOP or BOTTOM, else its number.
         char which[32] = {};
-        if (views->external_count >= 2)
+        if (linked(views))
         {
             app_link_ui_console_name(app, views->last_primary / views->screens + 1, false, which, sizeof(which));
         }
@@ -788,11 +790,6 @@ void app_views_add_hud(App* app, HudStack* stack, uint64_t now_ms)
     card.alpha = left < 500 ? static_cast<float>(left) / 500.0f : 1.0f;
     card.since_ms = views->card_since_ms;
     hud_view_add_card(stack, &card);
-}
-
-void app_views_screen_manager(App* app)
-{
-    app_toggle_widget(app, UiLayer::screen_manager);
 }
 
 bool app_views_relevant(const App* app)
@@ -876,7 +873,7 @@ void app_views_view(App* app, UiView* view)
     state->strings = &app->strings;
     state->mode = piccolo_settings_screen_layout(&app->settings);
     state->view_count = views->count;
-    bool external = views->external_count >= 2;
+    bool external = linked(views);
     for (uint32_t i = 0; i < views->count; i++)
     {
         state->aspect[i] = aspect_of(app, i);

@@ -354,23 +354,6 @@ static void test_place()
     rig_destroy(&rig);
 }
 
-static void test_controller_events()
-{
-    Rig rig;
-    rig_create(&rig);
-    // The remapper open on port 1's pad: another controller's events are ignored, no card.
-    RemapperEventRule other = remapper_controller_event(&rig.remapper, true, rig.controller + 1);
-    check(!other.card && !other.may_open, "events: remapper open: another controller: no card, nothing opens");
-    RemapperEventRule own = remapper_controller_event(&rig.remapper, true, rig.controller);
-    check(own.card && !own.may_open, "events: the remapped controller: its card, nothing opens");
-    remapper_close(&rig.remapper, rig.input);
-    RemapperEventRule playing = remapper_controller_event(&rig.remapper, true, rig.controller + 1);
-    check(playing.card && !playing.may_open, "events: during a game only the card (a saved place opens nothing)");
-    RemapperEventRule menus = remapper_controller_event(&rig.remapper, false, rig.controller + 1);
-    check(menus.card && menus.may_open, "events: no game: as before");
-    rig_destroy(&rig);
-}
-
 int main()
 {
     test_menu_flow();
@@ -379,6 +362,5 @@ int main()
     test_scope_device();
     test_turbo();
     test_place();
-    test_controller_events();
     return test_result("remap wizard");
 }

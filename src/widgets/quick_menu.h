@@ -129,13 +129,11 @@ enum class QuickMenuPress
     pair_device,  // ... PAIR A DEVICE
     netplay,      // NETPLAY: its window (over the menu)
     invite,       // the browser's page shows NETPLAY's room: the link's title and picture
-    screen_manager,   // PICTURE > SCREEN LAYOUT: SCREEN MANAGER (over the menu), writing at SCOPE
+    screen_manager,   // GAME's widgets and PICTURE > SCREEN LAYOUT: SCREEN MANAGER, as its hotkey (over the menu)
     port_manager,     // GAME's widgets: PORT MANAGER, as its hotkey (over the menu)
-    screen_manager_widget,   // ... SCREEN MANAGER, as its hotkey (over the menu)
     touch_controls,   // GAME: SHOW / HIDE INPUT OVERLAY
     edit_layout,           // EDIT LAYOUT: the touch controls' editor
     rotate,           // ... ROTATE
-    statistics,       // ... STATISTICS on (its last level) or off
 };
 
 // The tabs: each a glyph down the panel's left edge.
@@ -170,6 +168,7 @@ enum class QuickMenuPicker
     geometry,  // PICTURE > SHADERS: GEOMETRY SETTINGS, ENABLED or DISABLED
     color,     // ... COLOR SETTINGS
     screen_gap,   // PICTURE: SCREEN GAP
+    statistics,   // GAME: STATISTICS
 };
 
 // A tab's sublist (BACK goes up).
@@ -274,7 +273,6 @@ struct QuickMenuState
     bool                ports = false;         // the core has ports to show: GAME has PORT MANAGER
     bool                touch_shown = false;   // the touch controls show (GAME)
     bool                rotates = false;       // the screen can turn: a phone, or a window (not a full screen)
-    bool                statistics_shown = false;   // STATISTICS shows: the panel says HIDE
     uint32_t            latest = QUICK_MENU_SLOTS;   // the slot saved last (QUICK_MENU_SLOTS: none)
     char                labels[QUICK_MENU_SLOTS][QUICK_MENU_LABEL_MAX] = {};   // "3 · 00:30" (today), "1 · 11-24", "2"
     char                numbers[QUICK_MENU_SLOTS][4] = {};   // "3": SAVE STATES' row

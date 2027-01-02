@@ -1,8 +1,13 @@
 #pragma once
 
-// piccolo behind Android's other apps: its notification, its sound and whether
-// its loop goes on (the rule: background_plan.h). Nothing on the other
-// platforms. (app_background.cpp)
+// Android's notification while a game is open, and piccolo behind the other
+// apps: its sound and whether its loop goes on (the rule: background_plan.h).
+// Nothing on the other platforms. (app_background.cpp)
+//
+// On a TV that has picture-in-picture, leaving piccolo while somebody plays
+// from another device leaves the game's picture in a small window, with none
+// of piccolo's menus or widgets. Not with GO HEADLESS: the player chose to
+// leave the screen. A game played only here pauses, with no small window.
 
 #include <string>
 
@@ -17,10 +22,14 @@ struct AppBackground
     BackgroundPlan plan;    // this loop's
     // The notification as Android was last told.
     BackgroundNotice told = BackgroundNotice::none;
+    BackgroundPause  told_button = BackgroundPause::none;
     bool             told_awake = false;
     std::string      told_title;
 };
 
+// Every loop, before update_pause: what Android says: the notification's PAUSE
+// button was pressed, the small window came or went.
+void background_read(App* app);
 // Every loop, after update_pause: the plan, and the notification that follows it.
 void background_follow(App* app);
 // Nothing of piccolo is on a screen, and the game runs for others: no

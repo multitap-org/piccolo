@@ -9,7 +9,6 @@
 
 #include <SDL3/SDL.h>
 
-#include "continue_panel.h"
 #include "continue_window.h"
 #include "dvr_widget.h"
 #include "file_picker.h"
@@ -21,7 +20,6 @@
 #include "pairing.h"
 #include "piccolo_settings.h"
 #include "ports_widget.h"
-#include "remap_controls.h"
 #include "remap_prompt.h"
 #include "remapper.h"
 #include "settings.h"
@@ -31,7 +29,6 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_input.h"
-#include "app_join.h"
 #include "app_pair.h"
 #include "app_shaders.h"
 #include "app_slots.h"
@@ -628,7 +625,6 @@ void app_quick_menu_state(const App* app, QuickMenuState* state)
     state->ports = app->input_state.ports_widget.port_count > 0;   // as PORT MANAGER's hotkey
     state->touch_shown = touch_device_visible(&app->input_state.touch_device);
     state->rotates = app_screen_rotates(app);
-    state->statistics_shown = statistics_shown(app);
 }
 
 // What needs a game (ui_layer_needs_game), opened by the player. QUICK MENU
@@ -792,26 +788,49 @@ void ui_follow_grabs(App* app)
     }
 }
 
-// The facts ui_derive() needs, and what it says for this loop.
-UiDerived app_derive(const App* app)
+// Somebody plays the game from another device: one that streams it, one whose pad
+// is on a port (GAMEPAD too: from REMOTE PLAY to GAMEPAD the stream stops and the
+// game paused with piccolo's window behind: Andrés, 2026-12-25), or the other
+// players of a netplay room. One only connected (FILE MANAGER) doesn't count.
+bool app_played_away(const App* app)
+{
+    return app->remote.streaming || app->remote.people.playing || app->remote.netplay_playing;
+}
+
+// The facts ui_derive() needs.
+static UiFacts derive_facts(const App* app)
 {
     UiFacts facts = {};
     facts.pause_in_menu = settings_get_bool(&app->settings, PICCOLO_PAUSE_IN_MENU);
     facts.pause_on_focus_loss = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_FOCUS_LOSS);
     facts.focused = app->window_focused;
-    // (GAMEPAD too: from REMOTE PLAY to GAMEPAD the stream stops and the game
-    // paused with piccolo's window behind: Andrés, 2026-12-25.)
-    facts.played_away = app->remote.streaming || app->remote.people.playing;
+    facts.played_away = app_played_away(app);
     facts.headless = headless_game_away(app);
     facts.pause_on_disconnect = settings_get_bool(&app->settings, PICCOLO_PAUSE_ON_DISCONNECT);
     facts.played_with_gamepad = app->game.played_with_gamepad;
     facts.gamepad_on_port = gamepad_on_a_port(app);
-    facts.background = app->game.android_background;
+    facts.background = app->game.android_background || app->game.android_small_window;
     facts.measuring = rewind_measuring(app);
     // A request pauses once its window shows (in the game it's a card first:
     // no pause until START held opens the window).
     facts.pairing_request = app->pair.pairing.offer.request && app->pair.window.open;
+    return facts;
+}
+
+// What ui_derive() says for this loop.
+UiDerived app_derive(const App* app)
+{
+    UiFacts facts = derive_facts(app);
     return ui_derive(&app->ui, &facts);
+}
+
+// The game would go on for somebody who plays from another device if piccolo
+// went behind Android's other apps now.
+bool app_goes_on_behind(const App* app)
+{
+    UiFacts facts = derive_facts(app);
+    facts.background = true;
+    return game_running(app) && facts.played_away && ui_derive(&app->ui, &facts).pause == 0;
 }
 
 // --- Who has the input, and BACK --------------------------------------------
@@ -907,13 +926,6 @@ static bool do_back(App* app, UiBack back, bool close_only)
     switch (back)
     {
         case UiBack::none:
-            // Nothing else open: the desktop's CONTINUE card, if SHOW RECENTS
-            // opened it, closes (the empty screen again).
-            if (app->continue_card.panel.opened && !ui_toolkit_has_popup())
-            {
-                app->continue_card.panel.opened = false;
-                return true;
-            }
             return false;
         case UiBack::cancel_grab:
             cancel_grabs(app);

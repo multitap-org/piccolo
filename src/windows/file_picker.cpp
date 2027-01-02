@@ -145,6 +145,28 @@ static void go_to(FilePicker* picker, const char* directory)
     picker->listing_stale = true;
 }
 
+// Up one folder. False (and it stays) at the top, or where the folder above
+// can't be read: on Android those above the shared storage, which showed as
+// empty with no way to tell why.
+static bool go_up(FilePicker* picker)
+{
+    char parent[LIBRETRO_PATH_MAX] = {};
+    std::snprintf(parent, sizeof(parent), "%s", picker->directory);
+    go_to_parent(parent);
+    if (std::strcmp(parent, picker->directory) == 0)
+    {
+        return false;
+    }
+    std::string archive;
+    std::string folder;
+    if (!split_archive_path(parent, &archive, &folder) && host_fs_access(parent) != HostFsAccess::readable)
+    {
+        return false;
+    }
+    go_to(picker, parent);
+    return true;
+}
+
 // Nothing selected, no archive open, the listing read again next frame.
 static void reset_listing(FilePicker* picker)
 {
@@ -1123,9 +1145,7 @@ bool file_picker_back(FilePicker* picker)
         show_page(picker, FilePickerPage::files);
         return true;
     }
-    go_to_parent(picker->directory);
-    picker->listing_stale = true;
-    return true;
+    return go_up(picker);
 }
 
 void file_picker_open_folder(FilePicker* picker, const char* directory, const std::vector<std::string>* game_folders)
@@ -1345,8 +1365,12 @@ bool file_picker_apply(FilePicker* picker, const FilePickerAction* action, const
         }
         break;
     case FilePickerPress::parent:
-        go_to_parent(picker->directory);
-        picker->listing_stale = true;
+        if (!go_up(picker) && picker->on_page)
+        {
+            // Nothing above to show: FOLDER's list, with the other places.
+            app_paths_storage_volumes(&picker->volumes);
+            show_page(picker, FilePickerPage::places);
+        }
         break;
     case FilePickerPress::open_folder:
         if (index >= 0 && static_cast<size_t>(index) < picker->folders.size())

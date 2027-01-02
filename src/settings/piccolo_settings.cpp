@@ -1067,9 +1067,9 @@ uint32_t piccolo_settings_window_height(const Settings* settings)
 }
 
 // The profiles' numbers are frontends-common's (picture_settings.h).
-void piccolo_color_profile_params(const Settings* settings, bool original, float values[PICTURE_PROFILE_PARAM_COUNT])
+void piccolo_color_profile_params(const Settings* settings, float values[PICTURE_PROFILE_PARAM_COUNT])
 {
-    bool color = !original && settings_get_bool(settings, PICCOLO_IMAGE_COLOR);
+    bool color = settings_get_bool(settings, PICCOLO_IMAGE_COLOR);
     uint32_t profile = color ? settings_get_enum(settings, PICCOLO_IMAGE_COLOR_PROFILE) : PICTURE_COLOR_PROFILE_NONE;
     picture_color_profile_params(profile, static_cast<float>(settings_get_real(settings, PICCOLO_IMAGE_PROFILE_STRENGTH)), values);
 }
@@ -1089,10 +1089,10 @@ const PiccoloPass0Control PICCOLO_PASS0_CONTROLS[PICCOLO_PASS0_CONTROL_COUNT] = 
 };
 static_assert(PICCOLO_PASS0_CONTROL_COUNT == PICTURE_PASS0_CONTROL_COUNT, "one setting per pass 0 control");
 
-float piccolo_pass0_value(const Settings* settings, uint32_t index, bool original)
+float piccolo_pass0_value(const Settings* settings, uint32_t index)
 {
     const char* key = PICCOLO_PASS0_CONTROLS[index].key;
-    if (original || !settings_get_bool(settings, PICCOLO_IMAGE_COLOR))
+    if (!settings_get_bool(settings, PICCOLO_IMAGE_COLOR))
     {
         return static_cast<float>(SDL_atof(settings_find(settings, key)->default_value));
     }
