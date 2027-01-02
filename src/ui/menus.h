@@ -46,6 +46,7 @@ enum class MenuAction
     save_state,    // the selected slot (the save / load hotkeys, a remote device's)
     load_state,
     save_slots,    // GAME > SAVE SLOTS (as its hotkey)
+    save_file,     // GAME > SAVE FILE: which of its saves the game is played with
     undo_save_state,   // GAME > UNDO SAVE STATE: the slot saved last back as before (also its hotkey, a device's)
     undo_load_state,   // GAME > UNDO LOAD STATE: the game back as before the last state load
     screenshot,    // GAME > TAKE SCREENSHOT (also the screenshot hotkey)

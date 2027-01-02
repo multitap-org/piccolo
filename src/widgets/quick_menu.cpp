@@ -402,6 +402,14 @@ static float draw_list(const TouchUi* ui, QuickMenu* menu, const QuickMenuState*
 
     // The in-game widgets, under a line: each opens over QUICK MENU, as its hotkey.
     y = draw_line(ui, x, width, y);
+    SidePanelItem save_file;
+    save_file.label = piccolo_text(strings, Str::save_file_title);
+    save_file.help = piccolo_text(strings, Str::quick_menu_save_file_help);
+    if (quick_item(ui, menu, frame, "##save_file", x, y, width, &save_file))
+    {
+        action->press = QuickMenuPress::save_file;
+    }
+    y += step;
     if (state->ports)
     {
         SidePanelItem ports;

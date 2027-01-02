@@ -56,7 +56,7 @@ struct LinkConsole
     std::string   saves_folder;        // the folder in it for its save and its core's own files (link_saves.h)
     std::string   states_directory;    // its own: <states>/console N
     std::string   files_core_name;     // the game's core's short name: its files' <core> (not the copy's)
-    std::string   normal_save;         // it has its game's normal save: which one (link_saves_name; "": its own folder's)
+    std::string   save_name;           // ... and which save that is (link_saves_name; "": none is kept)
     std::string   system_directory;    // the game's (BIOS files are shared)
     uint32_t      language = 0;
     std::string   username;            // GET_USERNAME: "PLAYER N", so each console has its own name

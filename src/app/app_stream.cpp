@@ -516,7 +516,7 @@ void net_stream_message(App* app, const NetAccessEvent* event, const char* devic
         if (net_stream_read_console_start(event->data, event->size, &console) && console == net_peer_offer(app, event->peer))
         {
             SDL_Log("Network: %s starts console %u on its port", device, console);
-            if (app_second_start(app, console, nullptr))
+            if (app_second_start(app, console, nullptr, 0))
             {
                 app_second_set_port(app, console, console - 1);
             }

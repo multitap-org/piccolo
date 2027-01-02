@@ -26,6 +26,7 @@ static const MenuItem GAME_ITEMS[] = {
     { Str::menu_quick_save,  MenuAction::quick_save,  MenuShown::with_game },
     { Str::menu_quick_load,  MenuAction::quick_load,  MenuShown::with_game },
     { Str::menu_save_slots,  MenuAction::save_slots,  MenuShown::with_game },
+    { Str::menu_save_file,   MenuAction::save_file,   MenuShown::with_game },
     { Str::menu_undo_save_state, MenuAction::undo_save_state, MenuShown::with_game },   // greyed with nothing to undo (app_menus)
     { Str::menu_undo_load_state, MenuAction::undo_load_state, MenuShown::with_game },
     { Str::menu_screenshot,  MenuAction::screenshot,  MenuShown::with_game },
@@ -177,6 +178,7 @@ const char* menu_action_name(MenuAction action)
         case MenuAction::save_state: return "SAVE STATE";
         case MenuAction::load_state: return "LOAD STATE";
         case MenuAction::save_slots: return "SAVE SLOTS";
+        case MenuAction::save_file:  return "SAVE FILE";
         case MenuAction::undo_save_state: return "UNDO SAVE STATE";
         case MenuAction::undo_load_state: return "UNDO LOAD STATE";
         case MenuAction::screenshot: return "TAKE SCREENSHOT";

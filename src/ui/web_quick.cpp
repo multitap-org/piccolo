@@ -26,6 +26,7 @@ static const QuickButton BUTTONS[] = {
     {"quick:reset", "game", QuickMenuPress::soft_reset, Str::quick_menu_reset, Str::quick_menu_reset_help, false},
     {"quick:reload", "game", QuickMenuPress::hard_reset, Str::quick_menu_hard_reset, Str::quick_menu_hard_reset_help, false},
     {"quick:close_game", "game", QuickMenuPress::close_game, Str::quick_menu_close_game, Str::quick_menu_close_game_help, false},
+    {"quick:save_file", "widgets", QuickMenuPress::save_file, Str::save_file_title, Str::quick_menu_save_file_help, true},
     {"quick:ports", "widgets", QuickMenuPress::port_manager, Str::ports_title, Str::quick_menu_port_manager_help, true},
     {"quick:screen_manager", "widgets", QuickMenuPress::screen_manager, Str::screen_manager_title, Str::quick_menu_screen_manager_help, true},
     {"quick:dvr", "widgets", QuickMenuPress::dvr, Str::quick_menu_dvr, Str::quick_menu_dvr_help, true},

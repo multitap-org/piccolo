@@ -50,6 +50,7 @@
 #include "app_share.h"
 #include "app_states.h"
 #include "app_ui_modes.h"
+#include "app_save_file.h"
 #include "app_slots.h"
 #include "app_tour.h"
 #include "app_vhs.h"
@@ -118,6 +119,7 @@ struct App
     AppViews         views;   // a game's several screens laid out (app_views.h)
     AppVhs           vhs;     // REWIND's and FAST FORWARD's tape (app_vhs.h)
     AppSlots         slots;   // SAVE SLOTS, F3 (app_slots.h)
+    AppSaveFile      save_file;   // GAME > SAVE FILE, and a newer save as a game opens (app_save_file.h)
     AppShaders       shaders;
     AppModes         modes;
     AppInputState    input_state;

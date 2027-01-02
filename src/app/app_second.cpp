@@ -21,6 +21,7 @@
 #include "platform.h"
 #include "piccolo_settings.h"
 #include "app_rollback.h"
+#include "app_save_file.h"
 #include "app_vhs.h"
 
 // A cable that didn't say how many consoles it joins: two, as every cable does.
@@ -122,56 +123,114 @@ static std::string game_key(const std::string* path)
     return file + member;
 }
 
-// The folder in SAVES the normal save of console `one`'s game goes in: console
-// 1's for the same game, what a different one has when it's played alone.
-static std::string normal_folder(const App* app, const LinkConsole* one, const char* game)
+// Is `path` console 1's game, and does that one keep its saves in a folder of its own?
+static bool own_folder_game(const App* app, const std::string* path)
 {
-    const CoreSession* session = &app->session;
-    std::string first = session->host->content_path;
-    if (game_key(&one->game_path) == game_key(&first))
-    {
-        return session->host->saves_folder;
-    }
-    return core_session_saves_folder(session->saves_scope, one->files_core_name.c_str(), game);
+    std::string first = app->session.host->content_path;
+    return app->session.own_folder[0] != '\0' && game_key(path) == game_key(&first);
 }
 
-// Where its save goes (link_saves.h). One it has in the folder from before is
-// copied there first.
-static void choose_saves(App* app, uint32_t console, LinkConsole* one)
+// The folder in SAVES save 1 of the game `path` (`game`: its name) is in:
+// console 1's for the same game (which may play another of its saves), what a
+// different one has when it's played alone.
+static std::string first_folder(const App* app, const char* core, const std::string* path, const char* game)
+{
+    std::string folder = core_session_saves_folder(app->session.saves_scope, core, game);
+    return own_folder_game(app, path) ? folder + "/" + app->session.own_folder : folder;
+}
+
+// The saves the running consoles have, but console `console`'s.
+static std::vector<std::string> taken_saves(const App* app, uint32_t console)
+{
+    const LibretroHost* host = app->session.host;
+    std::string playing = host->saves_folder;
+    std::vector<std::string> taken = {link_saves_name(&playing, host->game_name)};
+    for (uint32_t other = 2; other <= APP_LINK_CONSOLES_MAX; other++)
+    {
+        const LinkConsole* that = follower_const(app, other);
+        if (other != console && that != nullptr && that->running && !that->save_name.empty())
+        {
+            taken.push_back(that->save_name);
+        }
+    }
+    return taken;
+}
+
+// Where its save goes (link_saves.h): save `number` of its game (0: the
+// console's own). One it has in the folder from before is copied there first.
+static void choose_saves(App* app, uint32_t console, LinkConsole* one, uint32_t number)
 {
     const CoreSession* session = &app->session;
     one->saves_directory = session->saves_directory;
-    one->normal_save.clear();
+    one->saves_folder.clear();
+    one->save_name.clear();
     if (one->saves_directory.empty())
     {
         return;   // no saves are kept
     }
     char game[LIBRETRO_PATH_MAX] = {};
     content_archive_game_name(one->game_path.c_str(), game, sizeof(game));
-    std::string first_folder = session->host->saves_folder;
-    std::vector<std::string> taken = {link_saves_name(&first_folder, session->host->game_name)};
-    for (uint32_t other = 2; other <= APP_LINK_CONSOLES_MAX; other++)
+    std::string folder = first_folder(app, one->files_core_name.c_str(), &one->game_path, game);
+    if (number == 0)
     {
-        const LinkConsole* that = follower_const(app, other);
-        if (other != console && that != nullptr && that->running && !that->normal_save.empty())
-        {
-            taken.push_back(that->normal_save);
-        }
+        std::vector<std::string> taken = taken_saves(app, console);
+        number = link_saves_choose(&folder, game, console, &taken);
     }
-    std::string folder = normal_folder(app, one, game);
-    LinkSaves saves = link_saves_choose(&folder, game, console, &taken);
-    one->saves_folder = saves.folder;
-    if (saves.normal)
-    {
-        one->normal_save = link_saves_name(&folder, game);
-    }
-    else if (folder != first_folder || session->own_folder[0] == '\0')
+    one->saves_folder = link_saves_folder(&folder, number);
+    one->save_name = link_saves_name(&one->saves_folder, game);
+    if (number > 1 && !own_folder_game(app, &one->game_path))
     {
         // (With a folder of its own, the old save could be another game's with this name.)
-        link_saves_bring(session->saves_directory, console, one->files_core_name.c_str(), &one->saves_folder, game);
+        link_saves_bring(session->saves_directory, number, one->files_core_name.c_str(), &one->saves_folder, game);
     }
-    SDL_Log("Link console %u: its save in %s/%s (%s)", console, one->saves_directory.c_str(), one->saves_folder.c_str(),
-            saves.normal ? "its game's own" : "another console has the game's own");
+    app_save_file_console_starts(app, one->game_path.c_str(), number, console);
+    SDL_Log("Link console %u: save %u of its game, in %s/%s", console, number, one->saves_directory.c_str(),
+            one->saves_folder.c_str());
+}
+
+void app_second_plan_saves(const App* app, std::string* folders)
+{
+    const CoreSession* session = &app->session;
+    char core_name[256] = {};
+    libretro_core_short_name(session->host->core_path, core_name, sizeof(core_name));
+    std::string path = session->host->content_path;
+    const char* game = session->host->game_name;
+    std::string folder = first_folder(app, core_name, &path, game);
+    std::vector<std::string> taken = taken_saves(app, 0);
+    for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
+    {
+        folders[console].clear();
+        if (session->saves_directory[0] == '\0' || app_second_runs(app, console))
+        {
+            continue;
+        }
+        uint32_t number = link_saves_choose(&folder, game, console, &taken);
+        std::string own = link_saves_folder(&folder, number);
+        taken.push_back(link_saves_name(&own, game));
+        folders[console] = number > 1 ? own : "";   // (save 1 is the one played alone: nothing is copied over it)
+    }
+}
+
+uint32_t app_second_save_user(const App* app, const std::string* save_name)
+{
+    if (!game_running(app) || app->session.saves_directory[0] == '\0')
+    {
+        return 0;
+    }
+    std::string playing = app->session.host->saves_folder;
+    if (link_saves_name(&playing, app->session.host->game_name) == *save_name)
+    {
+        return 1;
+    }
+    for (uint32_t console = 2; console <= APP_LINK_CONSOLES_MAX; console++)
+    {
+        const LinkConsole* one = follower_const(app, console);
+        if (one->running && one->save_name == *save_name)
+        {
+            return console;
+        }
+    }
+    return 0;
 }
 
 bool app_second_has_old_save(const App* app, uint32_t console)
@@ -227,7 +286,7 @@ static bool start_failed(LinkConsole* one, LinkConsoleError error)
     return true;   // it was started, and failed: the UI shows why
 }
 
-bool app_second_start(App* app, uint32_t console, const char* game_path)
+bool app_second_start(App* app, uint32_t console, const char* game_path, uint32_t save)
 {
     AppSecond* second = &app->second;
     LinkConsole* one = follower(app, console);
@@ -264,7 +323,7 @@ bool app_second_start(App* app, uint32_t console, const char* game_path)
     char core_name[256] = {};
     libretro_core_short_name(app->session.host->core_path, core_name, sizeof(core_name));
     one->files_core_name = core_name;
-    choose_saves(app, console, one);
+    choose_saves(app, console, one, save);
     one->states_directory = link_saves_own_directory(app->session.states_directory, console);
     one->system_directory = app->session.system_directory;
     one->language = app->session.language;

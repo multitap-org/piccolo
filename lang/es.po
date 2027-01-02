@@ -5604,6 +5604,10 @@ msgctxt "menu_save_slots"
 msgid "SAVE SLOTS..."
 msgstr "RANURAS DE GUARDADO..."
 
+msgctxt "menu_save_file"
+msgid "SAVE FILE..."
+msgstr "ARCHIVO DE GUARDADO..."
+
 msgctxt "menu_guests"
 msgid "NETPLAY..."
 msgstr "NETPLAY..."
@@ -7201,6 +7205,10 @@ msgctxt "quick_menu_dvr_help"
 msgid "GO BACK IN TIME AND PLAY FROM THERE."
 msgstr "VUELVE ATRÁS EN EL TIEMPO Y JUEGA DESDE AHÍ."
 
+msgctxt "quick_menu_save_file_help"
+msgid "WHICH OF ITS FOUR SAVES THE GAME IS PLAYED WITH."
+msgstr "CON CUÁL DE SUS CUATRO PARTIDAS SE JUEGA."
+
 msgctxt "quick_menu_show_touch"
 msgid "SHOW INPUT OVERLAY"
 msgstr "MOSTRAR OVERLAY"
@@ -7820,6 +7828,170 @@ msgstr "MANTENLO PARA GUARDAR ENCIMA DE ESTA RANURA."
 msgctxt "slots_tap"
 msgid "TAP A SLOT TO USE IT"
 msgstr "TOCA UNA RANURA PARA USARLA"
+
+msgctxt "save_file_title"
+msgid "SAVE FILE"
+msgstr "ARCHIVO DE GUARDADO"
+
+msgctxt "save_file_not_kept"
+msgid "THIS GAME KEEPS NO SAVES"
+msgstr "ESTE JUEGO NO GUARDA PARTIDAS"
+
+msgctxt "save_file_name"
+msgid "SAVE %u"
+msgstr "PARTIDA %u"
+
+msgctxt "save_file_name_of"
+msgid "SAVE %u OF %s"
+msgstr "PARTIDA %u DE %s"
+
+msgctxt "save_file_in_use"
+msgid "IN USE"
+msgstr "EN USO"
+
+msgctxt "save_file_newer"
+msgid "NEWER"
+msgstr "MÁS NUEVA"
+
+msgctxt "save_file_from_here"
+msgid "STARTED HERE"
+msgstr "EMPEZADA AQUÍ"
+
+msgctxt "save_file_from_console"
+msgid "STARTED BY %s"
+msgstr "EMPEZADA POR %s"
+
+msgctxt "save_file_from_copy"
+msgid "COPIED FROM %s"
+msgstr "COPIADA DE %s"
+
+msgctxt "save_file_play"
+msgid "PLAY"
+msgstr "JUGAR"
+
+msgctxt "save_file_play_help"
+msgid "The game starts again with this save."
+msgstr "El juego empieza otra vez con esta partida."
+
+msgctxt "save_file_play_console_help"
+msgid "%s starts with this save."
+msgstr "%s empieza con esta partida."
+
+msgctxt "save_file_new"
+msgid "NEW"
+msgstr "NUEVA"
+
+msgctxt "save_file_new_help"
+msgid "The game starts again from the beginning and keeps it in this save."
+msgstr "El juego empieza desde el principio y se guarda en esta partida."
+
+msgctxt "save_file_new_console_help"
+msgid "%s starts a new game and keeps it in this save."
+msgstr "%s empieza de cero y se guarda en esta partida."
+
+msgctxt "save_file_playing"
+msgid "PLAYING"
+msgstr "JUGANDO"
+
+msgctxt "save_file_playing_help"
+msgid "You are playing with this save."
+msgstr "Estás jugando con esta partida."
+
+msgctxt "save_file_taken_help"
+msgid "%s plays with this save."
+msgstr "%s juega con esta partida."
+
+msgctxt "save_file_copy"
+msgid "COPY"
+msgstr "COPIAR"
+
+msgctxt "save_file_copy_help"
+msgid "Copies another save of this game here."
+msgstr "Copia aquí otra partida de este juego."
+
+msgctxt "save_file_copy_title"
+msgid "COPY INTO SAVE %u"
+msgstr "COPIAR EN LA PARTIDA %u"
+
+msgctxt "save_file_copy_from_help"
+msgid "The save is copied. The one it comes from stays as it is."
+msgstr "La partida se copia. La original se queda como está."
+
+msgctxt "save_file_back"
+msgid "BACK"
+msgstr "VOLVER"
+
+msgctxt "save_file_copied"
+msgid "COPIED INTO SAVE %u"
+msgstr "COPIADA EN LA PARTIDA %u"
+
+msgctxt "save_file_copy_failed"
+msgid "THE SAVE COULDN'T BE COPIED"
+msgstr "NO SE PUDO COPIAR LA PARTIDA"
+
+msgctxt "save_file_no_sources"
+msgid "THERE IS NO OTHER SAVE OF THIS GAME"
+msgstr "NO HAY OTRA PARTIDA DE ESTE JUEGO"
+
+msgctxt "save_file_now_playing"
+msgid "PLAYING WITH SAVE %u"
+msgstr "JUGANDO CON LA PARTIDA %u"
+
+msgctxt "save_file_newer_title"
+msgid "THERE IS A NEWER SAVE"
+msgstr "HAY UNA PARTIDA MÁS NUEVA"
+
+msgctxt "save_file_other_title"
+msgid "THERE IS ANOTHER SAVE"
+msgstr "HAY OTRA PARTIDA"
+
+msgctxt "save_file_keep"
+msgid "PLAY WITH THIS ONE"
+msgstr "JUGAR CON ESTA"
+
+msgctxt "save_file_keep_help"
+msgid "The game starts as always. You are asked again only if the other save changes."
+msgstr "El juego empieza como siempre. Se vuelve a preguntar solo si la otra partida cambia."
+
+msgctxt "save_file_keep_new"
+msgid "START A NEW GAME"
+msgstr "EMPEZAR DE CERO"
+
+msgctxt "save_file_keep_new_help"
+msgid "The game starts from the beginning. You are asked again only if the other save changes."
+msgstr "El juego empieza desde el principio. Se vuelve a preguntar solo si la otra partida cambia."
+
+msgctxt "save_file_take"
+msgid "COPY IT AND PLAY"
+msgstr "COPIARLA Y JUGAR"
+
+msgctxt "save_file_take_help"
+msgid "It is copied to %s, which is empty. Your other saves stay as they are."
+msgstr "Se copia en %s, que está vacía. Las demás partidas se quedan como están."
+
+msgctxt "save_file_take_update_help"
+msgid "%s came from it and has not been played here since. It is brought up to date."
+msgstr "%s salió de ella y no se ha jugado aquí desde entonces. Se pone al día."
+
+msgctxt "save_file_take_full_help"
+msgid "All four saves are used. You choose which one it replaces."
+msgstr "Las cuatro partidas están en uso. Eliges cuál se reemplaza."
+
+msgctxt "save_file_replace_title"
+msgid "WHICH SAVE DOES IT REPLACE?"
+msgstr "¿QUÉ PARTIDA SE REEMPLAZA?"
+
+msgctxt "save_file_replace"
+msgid "REPLACE"
+msgstr "REEMPLAZAR"
+
+msgctxt "save_file_replace_help"
+msgid "Hold it to replace this save. What is in it now is lost."
+msgstr "Mantenlo para reemplazar esta partida. Lo que tiene ahora se pierde."
+
+msgctxt "save_file_tap"
+msgid "TAP A BUTTON TO CHOOSE"
+msgstr "TOCA UN BOTÓN PARA ELEGIR"
 
 msgctxt "screen_manager_title"
 msgid "SCREEN MANAGER"

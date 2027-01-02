@@ -607,6 +607,13 @@ void button_guide_fill(const App* app, ButtonGuideBarState* state)
         state->facts.slot_load = app->slots.on == SlotsWindowFocus::load;
         state->facts.slot_nothing = app->slots.on == SlotsWindowFocus::none;
     }
+    else if (top == UiLayer::save_file || top == UiLayer::newer_save)
+    {
+        state->place = ButtonGuidePlace::save_file;
+        state->facts.rows = screen_upright() || app->save_file.page == SaveFilePage::copy;
+        state->facts.page_up = app_save_file_has_page(app);
+        std::snprintf(state->note, sizeof(state->note), "%s", piccolo_text(&app->strings, Str::save_file_tap));
+    }
     else if (top == UiLayer::help && !app->phone_ui)
     {
         state->place = ButtonGuidePlace::help;

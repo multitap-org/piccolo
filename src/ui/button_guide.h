@@ -106,6 +106,7 @@ enum class ButtonGuidePlace
     ports,          // PORT MANAGER (DEVICES): its close, and START held for the remapper's wizard
     screen_manager, // SCREEN MANAGER: the arrows pick a layout, QUICK SWITCH, its close (PORT MANAGER's line)
     slots,          // SAVE SLOTS: the arrows pick a slot, ACCEPT on it or on its buttons, its close
+    save_file,      // SAVE FILE, or the question about a newer save: the arrows go through its buttons
     help,           // HELP: the arrows go through its sections
     tour,           // the first start's tour: NEXT, BACK, SKIP
     mapping,        // MAP CONTROLLER taking inputs (the router suspended): a pad drives nothing, the line explains
@@ -189,7 +190,7 @@ struct ButtonGuideFacts
     bool slot_load = false;       // ...on its LOAD
     bool slot_nothing = false;    // ...on one with nothing to load
     bool last = false;      // tour: its last step, ACCEPT closes it
-    bool rows = false;      // screen_manager, slots: the cards one under the other (upright): UP / DOWN move
+    bool rows = false;      // screen_manager, slots, save_file: the cards one under the other (upright): UP / DOWN move
 };
 
 enum class ButtonGuideGlyph

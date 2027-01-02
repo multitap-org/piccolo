@@ -449,6 +449,9 @@ void handle_menu_action(App* app, MenuAction action)
         case MenuAction::load_state:
             load_state_from(app);
             break;
+        case MenuAction::save_file:
+            app_open_widget(app, UiLayer::save_file);
+            break;
         case MenuAction::save_slots:
             app_open_widget(app, UiLayer::slots);
             break;

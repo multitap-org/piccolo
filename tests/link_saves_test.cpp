@@ -1,7 +1,6 @@
-// Where a link cable console keeps its save (link_saves.h): the same game in a
-// folder of its own inside the game's, a different game in that game's normal
-// save, never two running consoles on one save file, and the save from the old
-// folder brought once.
+// Where a link cable console keeps its save (link_saves.h): console N on save
+// N, in a folder inside the game's; never two running consoles on one save
+// file; and the save from the old folder brought once.
 //
 // Usage: piccolo_link_saves_test <scratch folder>
 
@@ -41,31 +40,25 @@ static void test_folders()
     check(by_core == "mgba" && by_game == "mgba/Ruby", "SCOPED SAVES: by core, by game");
     check(core_session_saves_folder(SavesScope::game, "mgba", "") == "mgba/mgba", "SCOPED SAVES: no content, the core's name");
 
-    // The same game as console 1: inside the game's folder.
+    // Console 1 plays save 1: each of the others its own, inside the game's folder.
     std::vector<std::string> taken = {link_saves_name(&by_core, "Ruby")};
-    LinkSaves same = link_saves_choose(&by_core, "Ruby", 2, &taken);
-    check(!same.normal && same.folder == "mgba/console 2", "same game, by core");
-    std::vector<std::string> taken_by_game = {link_saves_name(&by_game, "Ruby")};
-    check(link_saves_choose(&by_game, "Ruby", 3, &taken_by_game).folder == "mgba/Ruby/console 3", "same game, by game");
+    uint32_t second = link_saves_choose(&by_core, "Ruby", 2, &taken);
+    check(second == 2 && link_saves_folder(&by_core, second) == "mgba/console 2", "console 2, by core");
+    check(link_saves_choose(&by_game, "Ruby", 3, &taken) == 3 && link_saves_folder(&by_game, 3) == "mgba/Ruby/console 3",
+          "console 3, by game");
+    check(link_saves_folder(&by_core, 1) == "mgba", "save 1: the game's folder");
 
-    // A different one: its normal save.
-    LinkSaves other = link_saves_choose(&by_core, "Sapphire", 2, &taken);
-    check(other.normal && other.folder == "mgba", "different game: its normal save");
-
-    // Console 2 has it: console 3 on that game too gets its own.
-    taken.push_back(link_saves_name(&by_core, "Sapphire"));
-    LinkSaves shared = link_saves_choose(&by_core, "Sapphire", 3, &taken);
-    check(!shared.normal && shared.folder == "mgba/console 3", "taken by another console");
-
-    // Another file with the name of console 1's game would be the same save file.
-    check(!link_saves_choose(&by_core, "RUBY", 2, &taken).normal, "another game of the same name, in any case");
-    std::string phone = "mgba/Phone";
-    check(link_saves_choose(&phone, "Ruby", 2, &taken).normal, "the same name in another folder is another save");
-
-    std::string srm = "/home/ana/saves/mgba/Ruby.srm";
-    check(link_saves_copy_path(3, &srm) == "/home/ana/saves/mgba/console 3/Ruby.srm", "COPY: console 3's file");
-    std::string bare = "Ruby.srm";
-    check(link_saves_copy_path(3, &bare).empty(), "COPY: no folder, no copy");
+    // Console 1 plays save 2: console 2 takes the first free one, and so on; save 1 last.
+    std::string save_2 = link_saves_folder(&by_core, 2);
+    std::string save_3 = link_saves_folder(&by_core, 3);
+    std::string save_4 = link_saves_folder(&by_core, 4);
+    taken = {link_saves_name(&save_2, "RUBY")};   // (one file, in any case)
+    check(link_saves_choose(&by_core, "Ruby", 2, &taken) == 3, "save 2 in use: the next one free");
+    taken.push_back(link_saves_name(&save_3, "Ruby"));
+    check(link_saves_choose(&by_core, "Ruby", 3, &taken) == 4, "and for console 3");
+    taken.push_back(link_saves_name(&save_4, "Ruby"));
+    check(link_saves_choose(&by_core, "Ruby", 4, &taken) == 1, "the one played alone only when no other is left");
+    check(link_saves_choose(&by_core, "Sapphire", 2, &taken) == 2, "another game: its own four");
 }
 
 static void test_old_save(const std::string& saves)

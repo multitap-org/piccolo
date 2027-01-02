@@ -54,7 +54,7 @@ void share_folder_paths(const App* app, NetShareFolderPaths* paths)
     paths->config = app->paths.settings;
     paths->config_refused = {"piccolo.cfg",        "recent.cfg",      "last_used.cfg",   "imgui.ini",   "continue.cfg",
                              "audio_latency.cfg",  "build_proof.cfg", "build_proof.cfg.sig", "running.cfg",
-                             "frame_delay.cfg",    DEVICE_SAVES_FILE};
+                             "frame_delay.cfg",    DEVICE_SAVES_FILE,     SAVE_FILES_RECORD};
     // The settings hold the identity and the pairings; the cores and the
     // folder with it all are found by path too: nobody renames or deletes them,
     // even when they are inside a folder of games.

@@ -167,6 +167,16 @@ static void test_items()
     check(count == 2, "slots, on an empty slot's LOAD: nothing to accept");
     count = button_guide_items(ButtonGuideDriver::mouse, &esc, ButtonGuidePlace::slots, &slots, items);
     check(count == 0, "slots: a finger or the mouse: the note");
+    // SAVE FILE (Andrés, 2027-01-02): BACK on COPY's list goes to the four saves at once.
+    ButtonGuideFacts saves;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::save_file, &saves, items);
+    check(count == 3 && std::strcmp(items[0].keys[0], BUTTON_GUIDE_LEFT_RIGHT) == 0 && items[2].word == ButtonGuideWord::close &&
+              items[2].hold, "save file, a pad: SELECT, PICK, CLOSE held");
+    saves.rows = true;
+    saves.page_up = true;
+    count = button_guide_items(ButtonGuideDriver::gamepad, &xbox, ButtonGuidePlace::save_file, &saves, items);
+    check(count == 3 && std::strcmp(items[0].keys[0], BUTTON_GUIDE_UP_DOWN) == 0 && items[2].word == ButtonGuideWord::back &&
+              !items[2].hold, "save file, a page inside it: BACK");
     // MAP CONTROLLER taking inputs: a pad gets no items (the line's note
     // explains), the keyboard OK and CLOSE at once.
     ButtonGuideFacts map_facts;

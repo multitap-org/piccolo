@@ -193,6 +193,7 @@ set(PICCOLO_SOURCES
     src/input/link_start.cpp
     src/input/link_request.cpp
     src/settings/link_saves.cpp
+    src/settings/save_files.cpp
     src/ui/link_names.cpp
     src/app/app_button_guide.cpp
     src/app/app_files.cpp
@@ -218,6 +219,7 @@ set(PICCOLO_SOURCES
     src/app/app_settings.cpp
     src/app/app_shaders.cpp
     src/app/app_share.cpp
+    src/app/app_save_file.cpp
     src/app/app_slots.cpp
     src/app/app_states.cpp
     src/app/app_statistics.cpp
@@ -271,6 +273,7 @@ set(PICCOLO_SOURCES
     src/windows/settings_ui.cpp
     src/windows/settings_pages.cpp
     src/windows/settings_window.cpp
+    src/windows/save_file_window.cpp
     src/windows/slots_window.cpp
     src/windows/text_input_window.cpp
     # widgets/: what draws over the game or the empty screen
@@ -748,6 +751,10 @@ if(MULTITAP_BUILD_TESTS)
     piccolo_add_test(link_saves SOURCES tests/link_saves_test.cpp src/settings/link_saves.cpp src/net/device_saves.cpp
                      LIBS frontend_libretro frontend_net host_common ARGS "${CMAKE_CURRENT_BINARY_DIR}/link_saves_test"
                      PASS "link saves: all checks passed")
+    # A game's four saves (save_files.h): where each is, a newer one elsewhere, where a copy goes.
+    piccolo_add_test(save_files SOURCES tests/save_files_test.cpp src/settings/save_files.cpp src/settings/link_saves.cpp
+                     src/net/device_saves.cpp LIBS frontend_libretro frontend_net host_common
+                     ARGS "${CMAKE_CURRENT_BINARY_DIR}/save_files_test" PASS "save files: all checks passed")
     # The link request card (link_request.h): 3 s of tries, P1's START held, once a minute, CANCEL silences.
     piccolo_add_test(link_request SOURCES tests/link_request_test.cpp src/input/link_request.cpp LIBS frontend_common_core
                      PASS "link request: all checks passed")
@@ -1032,6 +1039,14 @@ if(MULTITAP_BUILD_TESTS)
                      LIBS piccolo_logic retroui frontend_net frontend_common multitap_dep_qrcodegen SDL3::SDL3
                      PASS "netplay panel: all checks passed")
     target_include_directories(piccolo_netplay_panel_test PRIVATE deps/common/retroui/tests)
+
+    # SAVE FILE's sheet, drawn and driven by keys, with ImGui but no window or GPU.
+    piccolo_add_test(save_file_window
+                     SOURCES tests/save_file_window_test.cpp deps/common/retroui/tests/headless_imgui.cpp
+                             src/windows/save_file_window.cpp src/ui/ui_toolkit_imgui.cpp
+                     LIBS piccolo_logic retroui imgui frontend_common SDL3::SDL3
+                     PASS "save file window: all checks passed")
+    target_include_directories(piccolo_save_file_window_test PRIVATE deps/common/retroui/tests)
 
     # ENABLE NETWORK / ENABLE INTERNET DISCOVERY: on for this run only, the setting never written.
     piccolo_add_test(session_switch SOURCES tests/session_switch_test.cpp src/net/session_switch.cpp

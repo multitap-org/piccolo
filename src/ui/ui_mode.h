@@ -39,6 +39,7 @@ enum class UiLayer
     link_cable,        // LINK CABLE: the link cable's consoles to add (link_cable_window.h)
     screen_manager,    // SCREEN MANAGER: the game's views' layout (F7, app_views.h)
     slots,             // SAVE SLOTS: the slot SAVE STATE and LOAD STATE use (F3, app_slots.h)
+    save_file,         // SAVE FILE: which of its saves the game is played with (app_save_file.h)
     // Windows:
     load_game,
     choose_folder,     // CHOOSE FOLDER (the file picker, from SETTINGS)
@@ -51,6 +52,7 @@ enum class UiLayer
     input,             // SETTINGS > INPUT
     map_controller,    // MAP CONTROLLER
     safe_start,        // SAFE START (after a crash, before the game starts)
+    newer_save,        // a newer save elsewhere, asked before the game starts (app_save_file.h)
     load_core,         // FILE MANAGER's LOAD: which core (load_core_window.h)
     device_game,       // a game of another device on its way here, or why it can't start (device_game_window.h)
     debug,             // the debug window

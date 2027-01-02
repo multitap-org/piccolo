@@ -183,7 +183,7 @@ static bool app_frame(App* app)
         bool started = start_game(app, &app->game.pending_start);   // outside any frame: nothing drawn with the old texture yet
         // SAFE START asking: answered once it's decided (below, or the
         // start that follows its answer).
-        if (app->net.load_waiting && !app->files.safe_start_open)
+        if (app->net.load_waiting && !app_start_asks(app))
         {
             net_answer_load(app, started ? NetContentStatus::ok : NetContentStatus::failed);
         }

@@ -2,15 +2,16 @@
 
 // Where a link cable console keeps its save (save RAM, RTC, and the files its
 // core writes by itself) (Andrés, 2026-12-16; 2027-01-02: "al reves:
-// SAVES/core/console 2"):
-//   - the SAME GAME as console 1: a folder of its own inside the game's,
-//     <saves>/<SCOPED SAVES' folder>/console N, never console 1's save;
-//   - a DIFFERENT GAME: that game's normal save, the one it has when played
-//     alone as console 1;
-//   - a different game whose normal save another running console has (consoles
-//     2 and 3 both picked it, or it is another file with the name of console
-//     1's game): a folder of its own too, so two never write one file.
-// Savestates are always per console (<states>/console N), not decided here.
+// SAVES/core/console 2"). A game has four saves (save_files.h): save 1 in its
+// folder, <saves>/<SCOPED SAVES' folder>; saves 2 to 4 inside it, in "console
+// 2" to "console 4":
+//   - the SAME GAME as console 1: console N takes save N; when another console
+//     has it (console 1 may be playing save 2), the first free one, and save 1,
+//     the one played alone, only when no other is left;
+//   - a DIFFERENT GAME: SAVE FILE asks which (app_save_file.h), its save N at
+//     first.
+// Two consoles never write one file. Savestates are always per console
+// (<states>/console N), not decided here.
 //
 // Before 2027-01-02 a console's folder was <saves>/console N, with the core's
 // inside. A save there is copied the first time its console starts
@@ -20,29 +21,22 @@
 #include <string>
 #include <vector>
 
-struct LinkSaves
-{
-    bool        normal = false;   // its game's normal save
-    std::string folder;           // inside <saves>
-};
+constexpr uint32_t LINK_SAVES_COUNT = 4;   // a game's saves, and the most consoles
 
-// `folder`: the one its game's normal save goes in, inside <saves> (SCOPED
-// SAVES', and its own for a game of another device that has one). `game`: the
-// game's name, as its save has it. `taken`: the normal saves the other running
-// consoles have, console 1's included (link_saves_name).
-LinkSaves link_saves_choose(const std::string* folder, const char* game, uint32_t console, const std::vector<std::string>* taken);
+// The save (1 to 4) console `console` takes of `game`, whose save 1 is in
+// `folder` (inside <saves>). `taken`: the saves the other running consoles
+// have, console 1's included (link_saves_name).
+uint32_t link_saves_choose(const std::string* folder, const char* game, uint32_t console, const std::vector<std::string>* taken);
 
-// A normal save, to compare with another: "<folder>/<game>" in lower case (on
+// Save `number`'s folder: `folder` itself for save 1.
+std::string link_saves_folder(const std::string* folder, uint32_t number);
+
+// A save, to compare with another: "<folder>/<game>" in lower case (on
 // Windows and macOS "Ruby" and "ruby" are one file).
 std::string link_saves_name(const std::string* folder, const char* game);
 
 // <directory>/console N.
 std::string link_saves_own_directory(const char* directory, uint32_t console);
-
-// COPY GBA 1'S SAVE TO THE OTHERS (the LINK CABLE widget; Andrés, 2026-12-16):
-// where console `console`, on the same game, keeps its copy of console 1's save
-// file `path`. "" when `path` has no folder.
-std::string link_saves_copy_path(uint32_t console, const std::string* path);
 
 // Copies a save file over `to`, which is never left half-written. Makes its folder.
 bool link_saves_copy_file(const char* from, const char* to);

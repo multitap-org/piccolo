@@ -374,6 +374,8 @@ static const char* const ASK_SAFE_START = "safe_start";
 static const char* const ASK_SETTINGS = "settings_error";
 static const char* const ASK_SHADER = "shader_check";
 static const char* const ASK_TEXT = "text_input";
+static const char* const ASK_SAVE = "newer_save";       // the two saves, then
+static const char* const ASK_REPLACE = "replace_save";   // which one goes
 
 static const SafeStartChoice SAFE_START_ANSWERS[] = {SafeStartChoice::stored, SafeStartChoice::defaults,
                                                      SafeStartChoice::delete_stored, SafeStartChoice::cancel};
@@ -442,6 +444,21 @@ void app_web_question(App* app, const UiView* view)
         question->buttons.push_back(piccolo_text(strings, Str::safe_start_cancel));
         question->closed = 3;
     }
+    else if (view->save_file_shown && app->save_file.asking)
+    {
+        // The cards' lines, a button for each, and CANCEL.
+        bool replace = app->save_file.page == SaveFilePage::replace;
+        question->id = replace ? ASK_REPLACE : ASK_SAVE;
+        question->title = view->save_file.title;
+        for (size_t i = 0; i < view->save_file.cards.size(); i++)
+        {
+            const SaveFileCard* card = &view->save_file.cards[i];
+            question->text.push_back(card->name + " · " + card->when + (card->from.empty() ? "" : " · " + card->from));
+            question->buttons.push_back(replace ? card->buttons[0].label + " " + card->name : card->buttons[0].label);
+        }
+        question->closed = static_cast<int32_t>(question->buttons.size());
+        question->buttons.push_back(piccolo_text(strings, Str::safe_start_cancel));
+    }
 }
 
 // The answer, as its window would have given it (the window isn't drawn: ui_draw).
@@ -456,6 +473,15 @@ static void answer_question(App* app, UiActions* actions)
     if (answer->id == ASK_SAFE_START)
     {
         actions->safe_start.choice = SAFE_START_ANSWERS[answer->button];
+    }
+    else if (answer->id == ASK_SAVE || answer->id == ASK_REPLACE)
+    {
+        uint32_t card = static_cast<uint32_t>(answer->button);
+        bool cancel = card >= (answer->id == ASK_SAVE ? 2u : SAVE_FILES_COUNT);
+        actions->save_file.pressed = !cancel;
+        actions->save_file.card = card;
+        actions->save_file.button = 0;
+        actions->save_file.close = cancel;
     }
     else if (answer->id == ASK_SETTINGS)
     {
@@ -499,7 +525,7 @@ void app_web_press(App* app, UiActions* actions)
 static void follow_join(App* app)
 {
     WebShell* shell = &app->web.shell;
-    if (shell->join_link.empty() || app->game.has_pending_start || app->devices.waiting || app->files.safe_start_open)
+    if (shell->join_link.empty() || app->game.has_pending_start || app->devices.waiting || app_start_asks(app))
     {
         return;
     }

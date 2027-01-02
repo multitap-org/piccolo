@@ -140,8 +140,15 @@ const char* app_second_core_name(const App* app);
 // core: `game_path` nullptr = the same game as console 1, else another game
 // (the core must take it, or the console fails with game_load). False when
 // it can't start at all (not supported, a console number out of range, or
-// already started); a console that fails later shows `failed`.
-bool app_second_start(App* app, uint32_t console, const char* game_path);
+// already started); a console that fails later shows `failed`. `save`: which
+// of that game's four saves it plays with (link_saves.h; 0: the console's own).
+bool app_second_start(App* app, uint32_t console, const char* game_path, uint32_t save);
+// The saves the consoles not started yet would take on console 1's game, in
+// that order: `folders` (APP_LINK_CONSOLES_MAX + 1 of them, by console) inside
+// SAVES, "" where nothing may be copied.
+void app_second_plan_saves(const App* app, std::string* folders);
+// The console playing with the save `save_name` (link_saves_name), 1 for the game's own. 0: none.
+uint32_t app_second_save_user(const App* app, const std::string* save_name);
 // Console `console` has a save of console 1's game where consoles kept them
 // before (link_saves.h): starting it on that game copies it, unless COPY did.
 bool app_second_has_old_save(const App* app, uint32_t console);

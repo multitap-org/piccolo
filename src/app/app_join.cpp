@@ -596,7 +596,7 @@ static void follow_game(App* app, uint64_t now_ms)
         // Still on its way: the pending start, or SAFE START asking. With
         // neither, the start went through or never happened (SAFE START
         // closed without starting returns before it counts).
-        if (app->game.has_pending_start || app->devices.waiting || app->files.safe_start_open)
+        if (app->game.has_pending_start || app->devices.waiting || app_start_asks(app))
         {
             return;
         }

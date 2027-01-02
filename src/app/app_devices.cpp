@@ -29,6 +29,7 @@
 #include "app_files.h"
 #include "app_game.h"
 #include "app_load.h"
+#include "app_save_file.h"
 #include "app_share.h"
 
 // A cartridge over the home network is here before anyone would read the
@@ -182,7 +183,7 @@ static bool is_here(const App* app, const FilePickerChoice* choice)
     const AppDevices* devices = &app->devices;
     return devices->here_address == choice->content_path && devices->here_core == choice->core_path &&
            host_fs_exists(content_file(devices->here_path.c_str()).c_str()) &&
-           (devices->here_fresh || app->files.safe_start_confirmed ||
+           (devices->here_fresh || app->files.safe_start_confirmed || app->save_file.confirmed ||
             (game_running(app) && app->files.marker_content_path == choice->content_path &&
              app->files.marker_core_path == choice->core_path));
 }
@@ -233,6 +234,10 @@ static void arrived(App* app)
     devices->here_folder = devices->status.own_folder;
     devices->here_device_name = devices->device_name;
     devices->here_fresh = true;
+    if (devices->status.save_copied)
+    {
+        app_save_file_from_device(app, &devices->choice, devices->device_name.c_str());
+    }
     app->savestates.resume_skip = devices->resume_skip;
     devices->resume_skip = false;
     app->game.pending_start = devices->choice;

@@ -68,6 +68,7 @@ struct AppLinkUi
     uint32_t picking_console = 0;
     uint32_t picking_last = 0;
     bool     pick_next = false;
+    bool     choosing_save = false;   // its game is picked: SAVE FILE asks which of its saves (app_save_file.h)
     // START on a console's port (link_start.h).
     LinkStart start;
     // The HOLD START card.
@@ -105,6 +106,9 @@ void app_link_ui_apply(App* app, const UiActions* actions);
 // Its layer closed (BACK): as its CANCEL.
 void app_link_ui_cancel(App* app);
 bool app_link_ui_open(const App* app);
+
+void app_link_ui_save_chosen(App* app, uint32_t console, const char* content_path, uint32_t save);
+void app_link_ui_save_cancelled(App* app);
 
 // LOAD GAME picked `picked`: true when it was LOAD A DIFFERENT GAME's (the
 // console starts with it; the game isn't changed).

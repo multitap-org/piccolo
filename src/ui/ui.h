@@ -53,6 +53,7 @@
 #include "load_core_window.h"
 #include "load_page.h"
 #include "safe_start_window.h"
+#include "save_file_window.h"
 #include "link_cable_window.h"
 #include "screen_manager_window.h"
 #include "slots_window.h"
@@ -209,6 +210,9 @@ struct UiView
     bool                    slots_shown = false;     // SAVE SLOTS (F3)
     bool                    slots_opening = false;   // its first frame: the focus on the slot in use
     SlotsWindowState        slots = {};
+    bool                    save_file_shown = false;     // SAVE FILE, or the question about a newer save
+    bool                    save_file_opening = false;   // its cards are others: the picked one takes the focus
+    SaveFileWindowState     save_file;
     ContinueWindowState     continue_window = {};   // RECENT GAMES (the desktop's CONTINUE)
     bool                    fps_shown = false;          // STATISTICS isn't OFF
     FpsMeterSpot            fps_spot = {};              // where
@@ -257,6 +261,7 @@ struct UiWindows
     ContinueWindow*    continue_window = nullptr;
     BottomSheet*       screen_sheet = nullptr;   // SCREEN MANAGER's sheet
     BottomSheet*       slots_sheet = nullptr;    // SAVE SLOTS'
+    BottomSheet*       save_file_sheet = nullptr;   // SAVE FILE's
     LinkCableWindowMemory* link_cable = nullptr;   // LINK CABLE's sheet and focus
 };
 
@@ -300,6 +305,7 @@ struct UiActions
     bool                     link_cable_drawn = false;   // LINK CABLE was drawn this frame (its action is an answer)
     ScreenManagerWindowAction screen_manager = {};
     SlotsWindowAction        slots = {};
+    SaveFileWindowAction     save_file = {};
     ContinueWindowAction     continue_window = {};
 };
 

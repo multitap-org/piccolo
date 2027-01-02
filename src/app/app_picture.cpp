@@ -592,8 +592,8 @@ uint32_t menu_backdrop(const App* app)
     return (alpha << 24) | (palette.background & 0xFFFFFFu);
 }
 
-// The sheet over the game now (PORT MANAGER, SCREEN MANAGER, SAVE SLOTS, LINK
-// CABLE), or nullptr.
+// The sheet over the game now (PORT MANAGER, SCREEN MANAGER, SAVE SLOTS, SAVE
+// FILE, LINK CABLE), or nullptr.
 static const BottomSheet* sheet_up(const App* app)
 {
     switch (ui_top(&app->ui))
@@ -604,6 +604,9 @@ static const BottomSheet* sheet_up(const App* app)
         return &app->views.manager_sheet;
     case UiLayer::slots:
         return &app->slots.sheet;
+    case UiLayer::save_file:
+    case UiLayer::newer_save:
+        return &app->save_file.sheet;
     case UiLayer::link_cable:
         return &app->link_ui.memory.sheet;
     default:

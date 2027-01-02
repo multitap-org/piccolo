@@ -13,6 +13,7 @@
 #include "app_ui_modes.h"
 #include "app_input.h"
 #include "app_headless.h"
+#include "app_save_file.h"
 #include "host_fs.h"
 #include "hud_action.h"
 #include "hud_view.h"
@@ -148,6 +149,13 @@ static bool is_save_file(const LibretroMemoryFile* file)
     return file->type == RETRO_MEMORY_SAVE_RAM || file->type == RETRO_MEMORY_RTC;
 }
 
+// COPY GBA 1'S SAVE TO THE OTHERS (Andrés, 2026-12-16): where console 1's save
+// file `path` goes in `folder` (app_second_plan_saves). "": nowhere.
+static std::string copy_path(const App* app, const std::string* folder, const std::string* path)
+{
+    return folder->empty() ? "" : std::string(app->session.saves_directory) + "/" + *folder + "/" + host_fs_file_name(path->c_str());
+}
+
 // GBA 1's save, written now (the game stands between frames), and which
 // consoles have one of their own: COPY's row and its warning.
 static void read_saves(App* app)
@@ -156,6 +164,8 @@ static void read_saves(App* app)
     LibretroHost* host = app->session.host;
     libretro_host_save_memory(host);
     ui->copy_offered = false;
+    std::string folders[APP_LINK_CONSOLES_MAX + 1];
+    app_second_plan_saves(app, folders);
     for (uint32_t n = 0; n <= LINK_CABLE_CONSOLES; n++)
     {
         ui->own_save[n] = n >= 2 && app_second_has_old_save(app, n);
@@ -171,17 +181,19 @@ static void read_saves(App* app)
         std::string path = file->path;
         for (uint32_t n = 2; n <= LINK_CABLE_CONSOLES; n++)
         {
-            std::string copy = link_saves_copy_path(n, &path);
+            std::string copy = copy_path(app, &folders[n], &path);
             ui->own_save[n] = ui->own_save[n] || (!copy.empty() && host_fs_exists(copy.c_str()));
         }
     }
 }
 
 // COPY GBA 1'S SAVE TO THE OTHERS: console 1's save files into console
-// `console`'s own folder (it starts the same game), replacing its own.
+// `console`'s (it starts the same game), replacing its own.
 static void copy_save(App* app, uint32_t console)
 {
     LibretroHost* host = app->session.host;
+    std::string folders[APP_LINK_CONSOLES_MAX + 1];
+    app_second_plan_saves(app, folders);   // (the consoles before it run by now)
     libretro_host_save_memory(host);
     for (size_t f = 0; f < host->memory_files.size(); f++)
     {
@@ -191,7 +203,7 @@ static void copy_save(App* app, uint32_t console)
             continue;
         }
         std::string from = file->path;
-        std::string to = link_saves_copy_path(console, &from);
+        std::string to = copy_path(app, &folders[console], &from);
         if (to.empty() || !link_saves_copy_file(from.c_str(), to.c_str()))
         {
             SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Link console %u: could not copy %s to %s", console, from.c_str(), to.c_str());
@@ -380,13 +392,17 @@ void app_link_ui_follow(App* app)
     {
         ui->open = false;
         ui->pick_next = false;
+        if (ui->choosing_save)
+        {
+            app_close(app, UiLayer::save_file);   // (the round ends with it)
+        }
     }
     if (ui->pick_next && supported)
     {
         ui->pick_next = false;
         open_load_game(app, ui->picking_console);
     }
-    else if (ui->picking_console != 0 && (!supported || !app->settings_state.picker.open))
+    else if (ui->picking_console != 0 && !ui->choosing_save && (!supported || !app->settings_state.picker.open))
     {
         ui->picking_console = 0;
         ui->picking_last = 0;
@@ -495,7 +511,7 @@ void app_link_ui_apply(App* app, const UiActions* actions)
             copy_save(app, console);
         }
         app_second_set_port(app, console, console - 1);
-        app_second_start(app, console, nullptr);
+        app_second_start(app, console, nullptr, 0);
     }
 }
 
@@ -513,8 +529,22 @@ bool app_link_ui_picked(App* app, const FilePickerChoice* picked)
         ui->picking_last = 0;
         return true;   // (no game for it: nothing more starts, the game stays)
     }
+    ui->choosing_save = app_save_file_open_console(app, console, picked->content_path);
+    if (!ui->choosing_save)   // (no saves are kept)
+    {
+        app_link_ui_save_chosen(app, console, picked->content_path, 0);
+    }
+    return true;
+}
+
+// SAVE FILE's answer for console `console`: it starts `content_path` with that
+// save (0: its own), and the next console's LOAD GAME follows.
+void app_link_ui_save_chosen(App* app, uint32_t console, const char* content_path, uint32_t save)
+{
+    AppLinkUi* ui = &app->link_ui;
+    ui->choosing_save = false;
     app_second_set_port(app, console, console - 1);
-    app_second_start(app, console, picked->content_path);
+    app_second_start(app, console, content_path, save);
     if (console < ui->picking_last)
     {
         ui->picking_console = console + 1;
@@ -525,7 +555,15 @@ bool app_link_ui_picked(App* app, const FilePickerChoice* picked)
         ui->picking_console = 0;
         ui->picking_last = 0;
     }
-    return true;
+}
+
+// SAVE FILE closed without one: nothing more starts.
+void app_link_ui_save_cancelled(App* app)
+{
+    AppLinkUi* ui = &app->link_ui;
+    ui->choosing_save = false;
+    ui->picking_console = 0;
+    ui->picking_last = 0;
 }
 
 // --- The HOLD START card ------------------------------------------------------

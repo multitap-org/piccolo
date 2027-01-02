@@ -36,6 +36,7 @@
 #include "app_guest.h"
 #include "app_join.h"
 #include "app_rollback.h"
+#include "app_save_file.h"
 #include "app_menus.h"
 #include "app_shaders.h"
 #include "app_states.h"
@@ -207,7 +208,7 @@ static void plug_port_devices(App* app)
 
 // --- Starting a game --------------------------------------------------------
 
-// True if the game started (false also when it waits for SAFE START).
+// True if the game started (false also when it waits for an answer: app_start_asks).
 bool start_game(App* app, const FilePickerChoice* choice)
 {
     // The last session didn't end (check_running_marker): no AUTO state for
@@ -219,6 +220,10 @@ bool start_game(App* app, const FilePickerChoice* choice)
         app->files.safe_start_pending = *choice;
         app->files.safe_start_open = true;   // started (or not) when it's answered
         return false;
+    }
+    if (app_save_file_ask(app, choice))
+    {
+        return false;   // (a newer save of it elsewhere: as SAFE START)
     }
     // No resume after HARD RESET (the point is starting over) nor after a
     // crash (SAFE START or not).
@@ -250,6 +255,7 @@ bool start_game(App* app, const FilePickerChoice* choice)
     app->files.played_content_path = app_devices_file(app, choice->content_path);
     std::snprintf(app->session.own_folder, sizeof(app->session.own_folder), "%s",
                   app_devices_own_folder(app, choice->content_path));
+    app_save_file_before_start(app, choice);
     bool started = core_session_start(&app->session, &app->shell, choice->core_path, app->files.played_content_path.c_str());
     update_settings_context(app);
     // Its save file there but unreadable (permissions): the game runs as new
@@ -261,7 +267,8 @@ bool start_game(App* app, const FilePickerChoice* choice)
         remap_prompt_game_started(&app->input_state.remap_prompt);   // nothing asked yet for this game
         app_link_ui_game_changed(app);   // the link cable's card asks again
         plug_port_devices(app);
-        if (resume)
+        bool same_save = app_save_file_started(app, choice);   // else its AUTO state is of another save
+        if (resume && same_save)
         {
             resume_state_on_start(app);
         }
@@ -321,24 +328,6 @@ static const CoreCatalogEntry* core_for_file(const App* app, const char* path)
         }
     }
     return nullptr;
-}
-
-// The save file `choice`'s start reads (and writes): the host's name for it
-// (libretro_host_set_memory_files), <saves>/<SCOPED SAVES' folder>/<game>.srm
-// with this start's SAVES and SCOPED SAVES. "" when saves aren't kept. The
-// browser's join panel puts the save it was given there before the start.
-static std::string start_save_path(const App* app, const FilePickerChoice* choice)
-{
-    char core[256] = {};
-    char game[LIBRETRO_PATH_MAX] = {};
-    if (app->session.saves_directory[0] == '\0' || choice->content_path[0] == '\0' ||
-        !libretro_core_short_name(choice->core_path, core, sizeof(core)) ||
-        !content_archive_game_name(choice->content_path, game, sizeof(game)) || game[0] == '\0')
-    {
-        return "";
-    }
-    std::string folder = core_session_saves_folder(saves_scope(app), core, game);
-    return std::string(app->session.saves_directory) + "/" + folder + "/" + game + ".srm";
 }
 
 void app_scan_cores(App* app)
@@ -425,7 +414,7 @@ void app_open_file(void* data, const char* path)
     request_start(app, core_path, content.c_str());
     if (PICCOLO_BROWSER)
     {
-        app->web.shell.opened_save = start_save_path(app, &app->game.pending_start);
+        app->web.shell.opened_save = app_save_file_path(app, &app->game.pending_start);
     }
 }
 

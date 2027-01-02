@@ -130,7 +130,8 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
     {
         return 0;
     }
-    bool sheet = place == ButtonGuidePlace::ports || place == ButtonGuidePlace::screen_manager || place == ButtonGuidePlace::slots;
+    bool sheet = place == ButtonGuidePlace::ports || place == ButtonGuidePlace::screen_manager || place == ButtonGuidePlace::slots ||
+                 place == ButtonGuidePlace::save_file;
     if (driver == ButtonGuideDriver::mouse && sheet)
     {
         return 0;   // a finger or the mouse: the note says where to tap (r2a046)
@@ -268,6 +269,11 @@ uint32_t button_guide_items(ButtonGuideDriver driver, const ButtonGuideNames* na
         add_key(items, &count, names->accept, ButtonGuideWord::pick, false);
         add_pages(items, &count, names, ButtonGuideWord::quick_switch);
         add_key(items, &count, names->back, ButtonGuideWord::close, held);
+        break;
+    case ButtonGuidePlace::save_file:
+        add_key(items, &count, facts->rows ? BUTTON_GUIDE_UP_DOWN : BUTTON_GUIDE_LEFT_RIGHT, ButtonGuideWord::select, false);
+        add_key(items, &count, names->accept, ButtonGuideWord::pick, false);
+        add_key(items, &count, names->back, facts->page_up ? ButtonGuideWord::back : ButtonGuideWord::close, held && !facts->page_up);
         break;
     case ButtonGuidePlace::slots:
         // SAVE SLOTS' line, SCREEN MANAGER's: ACCEPT does what has the focus,

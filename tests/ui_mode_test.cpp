@@ -177,6 +177,10 @@ static void test_derive()
     check(ui_derive(&state, &facts).keyboard_hotkeys_free && ui_derive(&state, &facts).interface_layer,
           "derive: SAVE SLOTS: F2 / F4 work, the game gets no input");
     ui_close(&state, UiLayer::slots);
+    ui_open(&state, UiLayer::save_file);
+    check(ui_derive(&state, &facts).interface_layer && ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::menu),
+          "derive: SAVE FILE: the game gets no input and waits");
+    ui_close(&state, UiLayer::save_file);
     facts.pause_in_menu = false;
     ui_open(&state, UiLayer::tour);
     check(ui_derive(&state, &facts).pause == ui_pause_bit(UiPause::menu) && ui_derive(&state, &facts).interface_layer,

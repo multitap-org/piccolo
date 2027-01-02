@@ -703,6 +703,7 @@ void app_ui_view(App* app, AppUiFrame* frame, UiView* view)
     app_link_ui_view(app, view);
     app_views_view(app, view);
     app_slots_view(app, view);
+    app_save_file_view(app, view);
     view->debug_shown = app->debug.show_debug_window && !view->game_alone;
     if (view->debug_shown)
     {
@@ -788,6 +789,7 @@ void app_ui_windows(App* app, UiWindows* windows)
     windows->continue_window = &app->continue_card.window;
     windows->screen_sheet = &app->views.manager_sheet;
     windows->slots_sheet = &app->slots.sheet;
+    windows->save_file_sheet = &app->save_file.sheet;
     windows->link_cable = &app->link_ui.memory;
 }
 
@@ -992,6 +994,9 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     case QuickMenuPress::screen_manager:
         app_toggle_widget(app, UiLayer::screen_manager);   // (QUICK MENU is on top: it opens)
         break;
+    case QuickMenuPress::save_file:
+        app_open_widget(app, UiLayer::save_file);
+        break;
     case QuickMenuPress::port_manager:
         app_toggle_widget(app, UiLayer::ports);   // (QUICK MENU is on top: it opens)
         break;
@@ -1165,6 +1170,7 @@ void app_apply_ui(App* app, const UiView* view, const AppUiFrame* frame, UiActio
     app_link_ui_apply(app, actions);
     app_views_apply(app, actions);
     app_slots_apply(app, actions);
+    app_save_file_apply(app, actions);
     // RECENT GAMES: its buttons start the card's game (which closes it), a
     // tile goes into the card, the arrows change the page.
     const ContinueWindowAction* recent = &actions->continue_window;

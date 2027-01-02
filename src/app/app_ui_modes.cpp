@@ -85,6 +85,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app->views.manager_open;
         case UiLayer::slots:
             return app->slots.open;
+        case UiLayer::save_file:
+            return app->save_file.open;
         case UiLayer::choose_shader:
             return app->shaders.picker.open;
         case UiLayer::settings_error:
@@ -121,6 +123,8 @@ static bool layer_flag(const App* app, UiLayer layer)
             return app_devices_window_open(app);
         case UiLayer::safe_start:
             return app->files.safe_start_open;
+        case UiLayer::newer_save:
+            return app->save_file.asking;
         case UiLayer::debug:
             return app->debug.show_debug_window;
         case UiLayer::about:
@@ -184,6 +188,9 @@ static void layer_close(App* app, UiLayer layer)
             break;
         case UiLayer::slots:
             app_slots_closed(app);   // the slot picked stays
+            break;
+        case UiLayer::save_file:
+            app_save_file_close(app);
             break;
         case UiLayer::choose_shader:
             app->shaders.picker.open = false;
@@ -249,6 +256,9 @@ static void layer_close(App* app, UiLayer layer)
             // the main loop answers (net_answer_load_refused).
             app->net.load_refused = true;
             break;
+        case UiLayer::newer_save:
+            app_save_file_stop_asking(app);   // no answer: the game doesn't start
+            break;
         case UiLayer::debug:
             app->debug.show_debug_window = false;
             break;
@@ -310,6 +320,9 @@ static bool layer_has_page(const App* app, UiLayer layer)
             return app->phone_ui && app->debug.help_window.reading;   // a page: the sections again
         case UiLayer::tour:
             return app->tour.widget.at > 0;
+        case UiLayer::save_file:
+        case UiLayer::newer_save:
+            return app_save_file_has_page(app);   // COPY's list, which save to replace
         case UiLayer::netplay:
         {
             // SHOW QR's window over it; in the one panel, a page up, or out of a join (the rooms again).
@@ -340,6 +353,10 @@ static bool layer_page_up(App* app, UiLayer layer)
             return true;
         case UiLayer::quick_menu:
             return quick_menu_back(&app->modes.quick_menu);
+        case UiLayer::save_file:
+        case UiLayer::newer_save:
+            app_save_file_page_up(app);
+            return true;
         case UiLayer::load_game:
         case UiLayer::choose_folder:
             return file_picker_back(&app->settings_state.picker);   // up a folder, or out of a list
@@ -690,6 +707,10 @@ void app_open_widget(App* app, UiLayer layer)
     if (layer == UiLayer::slots)
     {
         app_slots_open(app);
+    }
+    if (layer == UiLayer::save_file && !app_save_file_open(app))
+    {
+        return;   // no saves are kept
     }
     if (layer == UiLayer::ports && !app->input_state.ports_widget.open)
     {

@@ -31,22 +31,31 @@ std::string link_saves_name(const std::string* folder, const char* game)
     return name;
 }
 
-LinkSaves link_saves_choose(const std::string* folder, const char* game, uint32_t console, const std::vector<std::string>* taken)
+std::string link_saves_folder(const std::string* folder, uint32_t number)
 {
-    LinkSaves saves;
-    saves.normal = std::find(taken->begin(), taken->end(), link_saves_name(folder, game)) == taken->end();
-    saves.folder = saves.normal ? *folder : link_saves_own_directory(folder->c_str(), console);
-    return saves;
+    return number <= 1 ? *folder : link_saves_own_directory(folder->c_str(), number);
 }
 
-std::string link_saves_copy_path(uint32_t console, const std::string* path)
+static bool is_taken(const std::string* folder, const char* game, uint32_t number, const std::vector<std::string>* taken)
 {
-    size_t slash = path->find_last_of("/\\");
-    if (slash == std::string::npos)
+    std::string own = link_saves_folder(folder, number);
+    return std::find(taken->begin(), taken->end(), link_saves_name(&own, game)) != taken->end();
+}
+
+uint32_t link_saves_choose(const std::string* folder, const char* game, uint32_t console, const std::vector<std::string>* taken)
+{
+    if (!is_taken(folder, game, console, taken))
     {
-        return "";
+        return console;
     }
-    return link_saves_own_directory(path->substr(0, slash).c_str(), console) + path->substr(slash);
+    for (uint32_t number = 2; number <= LINK_SAVES_COUNT; number++)
+    {
+        if (!is_taken(folder, game, number, taken))
+        {
+            return number;
+        }
+    }
+    return 1;   // (four consoles, four saves: this one is free then)
 }
 
 bool link_saves_copy_file(const char* from, const char* to)

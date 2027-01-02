@@ -438,6 +438,11 @@ void ui_draw(const UiView* view, UiWindows* windows, RetroUiFont* pixel_font, in
     {
         slots_window_draw(&view->slots, windows->slots_sheet, pixel_font, scale, view->slots_opening, &actions->slots);
     }
+    // (The question about a newer save is the page's in the browser.)
+    if (view->save_file_shown && !(PICCOLO_BROWSER && ui_top(view->stack) == UiLayer::newer_save))
+    {
+        save_file_window_draw(&view->save_file, windows->save_file_sheet, pixel_font, scale, view->save_file_opening, &actions->save_file);
+    }
     if (window_shown(view, UiLayer::continue_window))
     {
         continue_window_draw(windows->continue_window, &view->continue_window, pixel_font, scale, &actions->continue_window);

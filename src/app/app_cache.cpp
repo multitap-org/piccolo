@@ -80,8 +80,8 @@ std::vector<std::string> app_cache_open_games(App* app)
     }
     // A LINK CABLE room's other game, found here for its console: as its host, or as its guest.
     content_cache_keep_game(&keep, app->rollback.finder.path.c_str(), app->join.host_game.path.c_str());
-    // A start that came and waits for SAFE START's answer.
-    if ((app->game.has_pending_start || app->files.safe_start_open) && !app->devices.here_path.empty())
+    // A start that came and waits for an answer (SAFE START, a newer save).
+    if ((app->game.has_pending_start || app_start_asks(app)) && !app->devices.here_path.empty())
     {
         content_cache_keep_game(&keep, app->devices.here_path.c_str(), app->devices.here_path.c_str());
     }

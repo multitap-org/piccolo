@@ -133,6 +133,7 @@ enum class QuickMenuPress
     invite,       // the browser's page shows NETPLAY's room: the link's title and picture
     screen_manager,   // GAME's widgets and PICTURE > SCREEN LAYOUT: SCREEN MANAGER, as its hotkey (over the menu)
     port_manager,     // GAME's widgets: PORT MANAGER, as its hotkey (over the menu)
+    save_file,        // ... SAVE FILE (over the menu)
     touch_controls,   // GAME: SHOW / HIDE INPUT OVERLAY
     edit_layout,           // EDIT LAYOUT: the touch controls' editor
     rotate,           // ... ROTATE
